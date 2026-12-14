@@ -214,15 +214,17 @@ harness is built so that **the feedback loop does the heavy lifting, not the mod
 type errors, compile errors, runtime errors and screenshots catch and point at mistakes,
 so a cheaper model needs more turns, not more intelligence.
 
-- **Harness:** our own tool loop, written in TypeScript and running in the host's
-  privileged JS over the engine's `fetch` and streams. It has its own neutral format for
-  messages, tool calls and results; providers sit behind adapters.
+- **Harness:** our own tool loop with its own neutral format for messages, tool calls and
+  results; providers sit behind adapters. Built in Swift (`SwiftJSXAgent`), not in the
+  host's JS as first planned: its tools, `EditSession`, the Keychain, `URLSession`
+  streaming and the screens around it are all Swift (see Decisions).
 - **Adapters:**
   - *OpenAI-compatible chat completions:* one adapter covers OpenAI, OpenRouter (one key,
     hundreds of models), Groq, Together, DeepSeek, Mistral, Fireworks, and local servers
     (Ollama, LM Studio) by base URL.
-  - *Anthropic Messages API* (the official SDK, if it runs in JSC): prompt caching and
-    thinking matter enough for cost and quality to be worth a native adapter.
+  - *Anthropic Messages API* over HTTP (there's no Swift SDK): prompt caching, effort,
+    server-side refusal fallbacks and thinking blocks replayed unchanged matter enough for
+    cost and quality to be worth a native adapter.
   - *Google Gemini*, native.
   - *Apple's on-device Foundation Models* (via a Swift bridge): free and offline, but small.
     Probably not for building apps; good for side jobs like naming an app, picking an icon
@@ -329,6 +331,11 @@ Every one of these is something the manifest asks for and the user grants per ap
   they live in spaces.
 - **Our own agent harness, provider-agnostic**, not a hosted agent service and not tied
   to one model vendor.
+- **The harness is Swift, not host JS** (M3). Everything it drives is Swift (the edit
+  session, compiler and checker wrappers, Keychain, networking, the create screen), so
+  a JS harness would have added a bridge for every tool call and stream. Reversible: the
+  neutral message and tool types are small, if the host's own UI moves to SwiftJSX
+  and wants the loop in JS.
 - **Guests never get `native`.** Only the host's own UI does.
 - **Valibot, not zod, as the preinstalled schema library** (for size and load time:
   85 KB against 563 KB, ~1 ms to load in JSC without a JIT against ~10 ms). Reversible:
@@ -379,7 +386,12 @@ Every one of these is something the manifest asks for and the user grants per ap
   who can see an app.
 - **Agent quality**, especially on cheap models: the compact reference, templates, typed
   feedback and the text tool protocol are the levers; measure every preset model with the
-  eval set of app prompts once M3 works, and be honest in settings about which ones work.
+  eval set (`swift run AgentEval`), and be honest in settings about which ones work.
+- **Context trimming vs. preserved thinking:** when a conversation passes 60% of the
+  model's context, the harness elides old tool output and drops old thinking blocks.
+  Anthropic's newest models check that replayed history wasn't edited; with 1M-token
+  contexts this is rare, but long sessions should move to server-side compaction
+  or a fresh conversation from a summary.
 - **Guest misbehaviour:** spam, scams and abuse in shared apps. Report/hide in the host,
   atproto labelers for moderation, and a CID blocklist the host checks.
 
@@ -401,17 +413,30 @@ Each ends with something to show on a phone, with no Mac involved from M3 on.
 ## Next session
 
 M0 is done except confirming widget memory inside the extension (add the "SwiftJSX
-memory spike" widget from `spikes/widget`; it draws its own numbers). M1 and M2 are done:
-`Apps/Host` runs the examples as guests and builds a tip splitter in five scripted turns
-on the phone (each turn ~0.2 s: build ~0.1 s, type check ~0.08 s). Next is M3, the agent
-on the phone:
+memory spike" widget from `spikes/widget`; it draws its own numbers). M1, M2 and M3 are
+done:
 
-1. The harness in TypeScript in the host's privileged JS: neutral messages and tool calls,
-   an Anthropic Messages adapter and an OpenAI-compatible one, streaming, usage.
-2. Tools over `EditSession`: read/write/delete files, `set_manifest`, and the
-   `EditReport` summary (build and type errors with code frames, runtime errors) after
-   every write; `view_tree` (`ViewTreeNode.outline()`); `screenshot` for vision models.
-3. Keys in the Keychain, a provider picker, and the chat in the create screen driven by
-   the agent instead of `ScriptStep` (keep the script as a test and a demo).
-4. Snapshots per agent turn and undo; tokens and estimated cost per app.
-5. An eval set of app prompts, run against a frontier and a cheap model.
+- **The agent on the phone:** it builds apps from a description on the phone. Claude Opus 5.5 made
+  a tip calculator in 14 s for $0.07 on an iPhone 15 Pro Max.
+- **The eval set:** `swift run AgentEval`, ten app prompts. Claude Opus 5.5 passes 10/10
+  for about $0.08 an app; DeepSeek V4.1 Flash (through OpenRouter) passes most of them
+  for about 2 cents an app, taking more calls. The latest numbers are in `evals/agent/README.md`.
+
+Next:
+
+1. **Cheap-model failures from the eval** (see `evals/agent/README.md`):
+   - Cheap models lose track of their own files across replies and loop on screenshots until they hit the step limit.
+   - Try a plan step before the first edit, writing every file of a change in one reply, and a cap on screenshots per turn.
+   - Re-measure after each change.
+2. **On the phone:** run the eval prompts on the device (`--agent`), check memory with the
+   agent, compiler and checker open, and keep the chat across app restarts (the history is
+   in memory only).
+3. **The rest of M3's polish:**
+   - A guided key flow in Settings (an in-app browser to the provider's key page).
+   - A "rating" per preset from the eval, shown in the model list.
+   - Server-side compaction (or a summary) for long sessions instead of eliding old output.
+4. **Then M4, atproto:**
+   - Log in.
+   - Publish into a space in your PDS (record and blobs), shared with chosen people.
+   - Share links with access requests, "Shared with you", install with a permissions sheet.
+   - Updates and remix.

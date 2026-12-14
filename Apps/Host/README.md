@@ -1,6 +1,6 @@
 # Host
 
-The iOS host app (M2 in `VISION.md`): a library of mini-apps, each run in its own
+The iOS host app (M2 and M3 in `VISION.md`): a library of mini-apps, each run in its own
 sandboxed guest runtime, and a create screen where an app is built on the phone.
 
 ```sh
@@ -13,13 +13,18 @@ open Host.xcodeproj                   # set your team to run on a device
   the first time each is opened, then from the on-disk build cache) and your own apps.
   Tap to open in a sheet; swipe down to close, which ends the app's runtime. Long-press
   for Edit, Remix or Delete.
-- **Create (+):** the live preview, then Chat / Problems / View Tree / Files. The
-  composer plays the scripted tip splitter (`ScriptStep.tipSplitter`) one turn at a time
-  (or ▶ for all). Turn 3 leaves a type error on purpose, and turn 4 fixes it. Save
-  adds the app to the library.
+- **Agent settings (gear):**
+  - Providers: OpenRouter (its public model catalog, with prices), Anthropic (the Claude presets), OpenAI, or any OpenAI-compatible server by base URL.
+  - Keys go in the Keychain, one per provider.
+- **Create (+):** the live preview, then Chat / Problems / View Tree / Files.
+  - With a model and key set up, you describe the app and the agent builds it. The chat shows its replies, what it did, the build status after each edit, and choices when it asks you something.
+  - Stop cancels the agent; Undo puts the app back to how it was before the last request.
+  - Under the chat: tokens and cost for this session and for the app.
+  - Without a key, the composer plays the scripted tip splitter (`ScriptStep.tipSplitter`). Turn 3 leaves a type error on purpose, and turn 4 fixes it.
+  - Save adds the app to the library.
 
-Everything except the SwiftUI lives in `SwiftJSXHost` and is covered by `swift test`
-(`MiniAppTests`, `EditSessionTests`).
+Everything except the SwiftUI lives in `SwiftJSXHost` and `SwiftJSXAgent`, covered by
+`swift test` (`MiniAppTests`, `EditSessionTests`, `AgentTests`, `ProviderTests`).
 
 ## Measuring on a device
 
@@ -36,6 +41,10 @@ xcrun devicectl device copy from --device <udid> --domain-type appDataContainer 
 - `--open <name>…`: opens each example twice (the second time from the build cache).
 - `--create-demo`: plays the whole script, a screenshot per turn, and saves the app.
 - `--cycle <n>`: opens and closes examples n times, with memory before and after.
+- `--agent-demo`: the same script played as a model (`DemoProvider`) through the real
+  agent loop and chat, with a screenshot per turn. No network, no cost.
+- `--agent <prompt>`: the model from Settings builds an app from the prompt. The log has
+  the outcome, model calls, tokens, cost, problems and the transcript.
 
 iPhone 15 Pro Max (no JIT), first run:
 

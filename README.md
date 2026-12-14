@@ -320,7 +320,35 @@ builds one and runs it as a guest with the policy from its manifest; `EditSessio
 editor's loop (rebuild, hot-update, re-check after each edit, with an `EditReport` for the
 agent). `Apps/Host` is the iOS app around them: a library grid that opens each app in its
 own runtime, and a create screen with a live preview, problems, the view tree and
-scripted edits. See `Apps/Host/README.md`.
+the agent. See `Apps/Host/README.md`.
+
+### The agent
+
+`SwiftJSXAgent` is the agent that builds mini-apps on the phone, on any model the user
+has a key for:
+
+- **The harness:** a tool loop with its own neutral messages and tools (`Agent`).
+- **Adapters:**
+  - `OpenAICompatibleProvider` covers OpenRouter, OpenAI, Ollama, LM Studio and other servers.
+  - `AnthropicProvider` adds prompt caching, effort and refusal fallbacks.
+  - `TextToolProvider` handles models without native tool calls.
+- **Presets:** each model's vision, tool calls, context, caching and prices (`ModelPreset`, `OpenRouterCatalog`).
+- **Tools over an `EditSession`:** files, `set_manifest`, templates, `check`, `view_tree`, `screenshot`, `logs`, `docs`, `ask_user`.
+- **Help:** a compact reference in the system prompt (`Resources/agent/reference.md`), topic pages and six starter templates.
+- **Tests:**
+  - `swift test` type-checks every example and template.
+  - It drives the loop with a scripted model.
+  - It checks both adapters against a mock server.
+
+The eval set runs the same code on a Mac with a real model:
+
+```sh
+ANTHROPIC_API_KEY=… swift run AgentEval --model claude-opus-5-5 --budget 5
+OPENROUTER_API_KEY=… swift run AgentEval --openrouter deepseek/deepseek-v4.1-flash
+```
+
+It runs `evals/agent/prompts.json` (ten apps) and reports pass/fail, calls, tokens and
+cost per app; see `evals/agent/README.md` for the latest numbers.
 
 ## How it works
 
