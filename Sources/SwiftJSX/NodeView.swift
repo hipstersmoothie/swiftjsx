@@ -71,6 +71,7 @@ public struct ReactView: View {
                           top: insets.top.rounded(), bottom: insets.bottom.rounded(),
                           leading: insets.leading.rounded(), trailing: insets.trailing.rounded())
         } action: { screen = $0 }
+        .background { HostViewAnchor(runtime: runtime) }
         .environment(\.jsxRuntime, runtime)
         // useEnvironment() / useColorScheme() in JS.
         .onChange(of: environment, initial: true) { _, values in runtime.setEnvironment(values) }
@@ -94,6 +95,15 @@ struct NodeView: View {
     @Environment(\.jsxRuntime) private var runtime
 
     var body: some View {
+        // Fixed for the runtime's life, so this never changes a view's identity.
+        if runtime?.recordsFrames == true {
+            decorated.modifier(FrameRecorder(node: node))
+        } else {
+            decorated
+        }
+    }
+
+    @ViewBuilder private var decorated: some View {
         // A wrapped Section stops being a section (List sees some other view):
         // its modifier props go to its rows instead (see the Section case).
         if node.type == "Section" { content } else { content.modifier(Decorations(node: node)) }

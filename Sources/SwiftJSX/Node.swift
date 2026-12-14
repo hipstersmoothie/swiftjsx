@@ -29,6 +29,9 @@ public final class Node: Identifiable {
     /// The last `scrollRequest` a scroll view carried out: a view that appears
     /// again (back from a pushed screen) doesn't replay it.
     @ObservationIgnored var handledScroll = 0
+    /// Where it was laid out (global coordinates), for `viewTree()`, in
+    /// runtimes that record frames.
+    @ObservationIgnored var inspectedFrame: CGRect?
     /// Last laid-out frame in window coordinates, for `ref.current.measure()`.
     @ObservationIgnored private(set) var frame: CGRect = .zero
     /// `measure()` calls made before the first layout, answered by it.

@@ -1,6 +1,11 @@
 import Foundation
 import Observation
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 /// Runs a React app (an app bundle built by `scripts/build.mjs`) and keeps a
 /// `NodeTree` in sync with what it renders. Mount it with `ReactView`.
@@ -26,6 +31,17 @@ public final class JSXRuntime {
     public let guest: GuestPolicy?
     /// After `close()`: the app is gone and this runtime can't be reused.
     public private(set) var isClosed = false
+    /// Whether every node's frame is recorded for `viewTree()` (a little
+    /// layout work per node; for previews the agent inspects, and tests).
+    @ObservationIgnored public let recordsFrames: Bool
+    /// When React last committed (nil: not yet since loading).
+    @ObservationIgnored public private(set) var lastCommit: ContinuousClock.Instant?
+    #if canImport(UIKit)
+    /// The view `ReactView` is drawn in (for `screenshot()`).
+    @ObservationIgnored weak var hostView: UIView?
+    #elseif canImport(AppKit)
+    @ObservationIgnored weak var hostView: NSView?
+    #endif
 
     /// - Parameter native: enable the `native` backend (direct Objective-C / C
     ///   access from JS via NativeScript). `nil` (the default) leaves it off.
@@ -37,17 +53,19 @@ public final class JSXRuntime {
     /// thread, may only do what `policy` allows, keeps its storage in the
     /// policy's folder, and never gets the `native` backend. Call `close()`
     /// when the user closes the app.
-    public convenience init(guest policy: GuestPolicy, threading: JSThreading = .background) {
+    public convenience init(guest policy: GuestPolicy, threading: JSThreading = .background, recordsFrames: Bool = false) {
         precondition(GuestPolicy.isValidAppID(policy.appID), "invalid guest app id \(policy.appID)")
-        self.init(threading: threading, native: nil, guest: policy)
+        self.init(threading: threading, native: nil, guest: policy, recordsFrames: recordsFrames)
     }
 
-    private init(threading: JSThreading, native: NativeOptions?, guest: GuestPolicy?) {
+    private init(threading: JSThreading, native: NativeOptions?, guest: GuestPolicy?, recordsFrames: Bool = false) {
         self.guest = guest
+        self.recordsFrames = recordsFrames
         asyncStorage = guest.map { KeyValueFiles.at($0.storageDirectory.appendingPathComponent("AsyncStorage")) } ?? .shared
         engine = JSEngine(threading: threading, native: native, guest: guest, callbacks: EngineCallbacks(
             commit: { [weak self] ops, animation, completion in
-                guard let self else { return }
+                guard let self, !isClosed else { return }
+                lastCommit = .now
                 if let animation = parseAnimation(animation) {
                     SwiftJSXDiagnostics.animatedCommits += 1
                     if completion > 0 {
@@ -174,6 +192,7 @@ public final class JSXRuntime {
     public func load(app: String, sourceURL: URL? = nil) {
         guard !isClosed else { return }
         tree.reset()
+        lastCommit = nil
         error = nil
         isProduction = app.hasPrefix(Self.productionBanner)
         loadStarted = .now
