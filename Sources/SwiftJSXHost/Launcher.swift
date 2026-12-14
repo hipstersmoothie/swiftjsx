@@ -22,6 +22,31 @@ public struct HostStorage: Sendable {
 
     /// Compiled files and builds (`GuestCompiler(cacheDirectory:)`).
     public var buildCache: URL { root.appendingPathComponent("build-cache") }
+
+    /// The apps the user made or remixed, one package folder each.
+    public var appsDirectory: URL { root.appendingPathComponent("apps") }
+
+    public func packageDirectory(for app: MiniApp) -> URL {
+        appsDirectory.appendingPathComponent(app.id)
+    }
+
+    /// The user's apps, by name. Packages that don't load are skipped.
+    public func installedApps() -> [MiniApp] {
+        let folders = (try? FileManager.default.contentsOfDirectory(at: appsDirectory, includingPropertiesForKeys: nil)) ?? []
+        return folders.compactMap { try? MiniApp.load(from: $0) }
+            .sorted { $0.manifest.name.localizedStandardCompare($1.manifest.name) == .orderedAscending }
+    }
+
+    /// Saves `app` as one of the user's apps (replacing an earlier version).
+    public func install(_ app: MiniApp) throws {
+        try app.save(to: packageDirectory(for: app))
+    }
+
+    /// Removes one of the user's apps and its data.
+    public func uninstall(_ app: MiniApp) throws {
+        try? FileManager.default.removeItem(at: dataDirectory(for: app))
+        try FileManager.default.removeItem(at: packageDirectory(for: app))
+    }
 }
 
 public enum LaunchError: Error, CustomStringConvertible {
@@ -39,14 +64,15 @@ public enum LaunchError: Error, CustomStringConvertible {
 /// A mini-app running in its own guest runtime, with the policy from its manifest.
 @MainActor
 public final class RunningMiniApp: Identifiable {
-    public let app: MiniApp
+    public private(set) var app: MiniApp
     public let runtime: JSXRuntime
     public private(set) var build: GuestBuild
-    public nonisolated var id: String { app.id }
+    public nonisolated let id: String
     private let sourceURL: URL
 
     private init(app: MiniApp, runtime: JSXRuntime, build: GuestBuild, sourceURL: URL) {
         self.app = app
+        id = app.id
         self.runtime = runtime
         self.build = build
         self.sourceURL = sourceURL
@@ -60,6 +86,12 @@ public final class RunningMiniApp: Identifiable {
         let problems = app.manifest.problems()
         guard problems.isEmpty else { throw LaunchError.invalidManifest(problems) }
         let build = try await compiler.build(files: app.buildFiles, entry: MiniApp.entryFile)
+        return try start(app, build: build, storage: storage, recordsFrames: recordsFrames)
+    }
+
+    /// Starts `app` from a build of it (`GuestCompiler.build(files: app.buildFiles, entry: MiniApp.entryFile)`).
+    public static func start(_ app: MiniApp, build: GuestBuild, storage: HostStorage,
+                             recordsFrames: Bool = false) throws -> RunningMiniApp {
         guard let bundle = build.bundle else { throw LaunchError.buildFailed(build.errors) }
         let policy = app.manifest.policy(storageDirectory: storage.dataDirectory(for: app))
         let runtime = JSXRuntime(guest: policy, recordsFrames: recordsFrames)
@@ -70,10 +102,12 @@ public final class RunningMiniApp: Identifiable {
         return running
     }
 
-    /// Applies a new build of the same app in place (React Refresh keeps
-    /// state; production builds reload).
-    public func update(to build: GuestBuild) {
+    /// Applies a new build of the same app (an edited version of it) in
+    /// place: React Refresh keeps state; production builds reload. The
+    /// runtime's policy stays the one it started with.
+    public func update(_ app: MiniApp, build: GuestBuild) {
         guard let bundle = build.bundle else { return }
+        self.app = app
         self.build = build
         useSourceMap(build)
         runtime.hotUpdate(app: bundle, sourceURL: sourceURL)
