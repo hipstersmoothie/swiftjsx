@@ -175,12 +175,20 @@ extension JSXRuntime {
     /// text fields, maps) draw as placeholders this way: for what's really on
     /// screen use `screenshot()`.
     public func renderImage(size: CGSize, scale: CGFloat = 2, colorScheme: ColorScheme = .light) -> CGImage? {
-        let renderer = ImageRenderer(content: ReactView(runtime: self)
+        let renderer = ImageRenderer(content: AnyView(ReactView(runtime: self)
             .frame(width: size.width, height: size.height)
             .environment(\.colorScheme, colorScheme)
-            .background(colorScheme == .dark ? Color.black : Color.white))
+            .background(colorScheme == .dark ? Color.black : Color.white)))
         renderer.scale = scale
-        return renderer.cgImage
+        let image = renderer.cgImage
+        // Take the app's views down inside a render pass before the renderer
+        // goes. Released with them still in its graph, SwiftUI removes them
+        // outside any update, and a view with an appear effect inside a
+        // list, scroll or text field view then hits a fatal error ("no
+        // current update to enqueue action to"), taking the process down.
+        renderer.content = AnyView(EmptyView())
+        _ = renderer.cgImage
+        return image
     }
 
     /// A PNG of the app as it is on screen now (sheets and alerts it presents

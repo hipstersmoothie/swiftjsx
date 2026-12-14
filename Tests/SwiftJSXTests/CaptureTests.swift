@@ -35,6 +35,20 @@ struct CaptureTests {
         #expect(distinctColors(image) > 2, "the image is blank")
     }
 
+    /// Releasing an ImageRenderer that drew views with appear effects inside
+    /// list, scroll or text field views used to crash SwiftUI ("no current
+    /// update to enqueue action to"): an agent's screenshot of a guest could
+    /// take the whole host down.
+    @Test func drawingOffscreenAgainAndAgainDoesntCrash() async throws {
+        let runtime = try fixture("RenderTeardown", threading: .background)
+        defer { runtime.close() }
+        #expect(await eventually { runtime.texts().contains("uno") })
+        for _ in 0..<5 {
+            #expect(runtime.renderImage(size: CGSize(width: 393, height: 852), scale: 1) != nil)
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
     /// How many different colors a sample of pixels has (a blank image: 1).
     private func distinctColors(_ image: CGImage) -> Int {
         let width = image.width, height = image.height
