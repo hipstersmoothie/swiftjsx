@@ -1,0 +1,13 @@
+{
+  "name": "gadgat-atproto-spike",
+  "private": true,
+  "type": "module",
+  "description": "Blob privacy in atproto spaces, against a local dev network (PLC + 2 PDSes).",
+  "scripts": {
+    "probe": "node blob-privacy.mjs"
+  },
+  "dependencies": {
+    "@atproto/api": "0.34.0",
+    "@atproto/dev-env": "0.9.0"
+  }
+}
