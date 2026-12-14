@@ -1,0 +1,17 @@
+{
+  "name": "swiftjsx-compiler-spike",
+  "private": true,
+  "type": "module",
+  "description": "Spike: Babel + React Compiler + worklets + refresh (and Sucrase) inside JavaScriptCore, as the phone would run them.",
+  "dependencies": {
+    "@babel/core": "^7.29.7",
+    "@babel/plugin-transform-typescript": "^7.28.0",
+    "@babel/plugin-transform-react-jsx-development": "^7.27.1",
+    "@babel/plugin-transform-react-jsx": "^7.27.1",
+    "@babel/plugin-transform-modules-commonjs": "^7.27.1",
+    "babel-plugin-react-compiler": "^1.0.0",
+    "react-refresh": "^0.19.0",
+    "sucrase": "^3.35.0",
+    "esbuild": "^0.28.2"
+  }
+}
