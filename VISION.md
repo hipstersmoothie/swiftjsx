@@ -19,7 +19,7 @@ toolkit for something else:
 > can reach into the OS: widgets, notifications, Shortcuts, Control Center, Live Activities.
 
 **It's for normal people.** No Mac, no developer setup, no server of ours in the loop:
-install the app, add an API key, describe what you want. The agent, the compiler and the
+install the app, add an API key for any model provider, describe what you want. The agent, the compiler and the
 running app all live on the phone.
 
 Identity and sharing come from **AT Protocol**: you log in with your Bluesky / atproto
@@ -49,7 +49,7 @@ What that changes about SwiftJSX:
  │  Host JS (privileged, SwiftJSX)        Compiler JSContext                │
  │  ┌──────────────────────────┐  TSX ┌──────────────────────────────┐      │
  │  │ Agent harness            │─────▶│ Babel: TS+JSX, React Compiler,│      │
- │  │ (@anthropic-ai/sdk over  │◀─────│ worklets, refresh; tiny linker│      │
+ │  │ (provider adapters over  │◀─────│ worklets, refresh; tiny linker│      │
  │  │  the engine's fetch)     │bundle└──────────────────────────────┘      │
  │  └───────┬──────────────────┘                                            │
  │          │ hot update, errors, logs, screenshots, view tree              │
@@ -58,9 +58,10 @@ What that changes about SwiftJSX:
  │  └──────────────┘ └──────────────┘                                       │
  │  Extensions: Widgets · Controls · Live Activities · App Intents · Share  │
  └───────┬──────────────────────────────────────────┬───────────────────────┘
-         │ Messages API (user's key)                │ atproto OAuth, records, blobs
+         │ any model provider (user's key)          │ atproto OAuth, records, blobs
          ▼                                          ▼
-   api.anthropic.com                     User's PDS: <ns>.app records
+   OpenAI-compatible · Anthropic ·       User's PDS: <ns>.app records
+   Gemini · on-device
                                          (bundle + source + preview blobs)
 ```
 
@@ -116,9 +117,15 @@ bundles to an IIFE; Babel runs the React Compiler, the worklets plugin
   `performReactRefresh()`. State survives edits, as with Fast Refresh today.
 - **Errors map to `file:line`** in the agent's workspace: parse errors, React Compiler
   bail-outs (as rules to fix, not warnings) and runtime errors with source positions.
-- **No type checking at first.** `tsc` in JSC without a JIT is likely too heavy. Lean on
-  parse errors, the React Compiler's diagnostics, and dev-mode prop validation in the
-  engine that names the prop and what it accepts. Measure `tsc` later.
+- **TypeScript type checking, on the phone.** Types are the agent's best feedback: a
+  wrong prop or a missing field is caught before anything runs, with the exact fix in the
+  message. A third JSContext keeps a TypeScript language service warm, so after an edit
+  only the changed file is re-checked. It loads only what guests can use: a small ES lib (no
+  DOM), React's types, SwiftJSX's `.d.ts`, and the preinstalled libraries' types. Checks
+  run beside the hot reload rather than blocking it: the preview updates at once, and the
+  diagnostics go back to the agent (the `typecheck` tool, and after every edit). Dev-mode
+  prop validation in the engine (naming the prop and what it accepts) still catches what
+  slips through at runtime.
 - **Compile time (measured, `spikes/compiler`):** on an iPhone 15 Pro Max with no JIT, the
   full Babel pipeline (React Compiler, worklets, Refresh, TS, JSX, modules) loads in
   163 ms (3.5 MB), builds a 337-line app in 0.64 s cold, and recompiles an edited file in
@@ -126,6 +133,10 @@ bundles to an IIFE; Babel runs the React Compiler, the worklets plugin
   The React Compiler is ~60% of it; skipping it while iterating is a 4–5x lever if ever
   needed. Sucrase (10–40x faster) isn't needed. An app compiled this way runs in
   `JSXRuntime` as is.
+- **Type-check time (spike):** target under a few seconds warm for a 300-line app, with
+  the cold start (loading `typescript.js` and the `.d.ts` files) paid once, in the
+  background, when the create screen opens. If the checker is too slow, trim the libs,
+  check only on demand, or snapshot a warmed-up program.
 
 ### 3. The mini-app format
 
@@ -154,32 +165,67 @@ An iOS app (XcodeGen like `Apps/iOS`, new target, say `Apps/Host`) with:
   with a host-owned way out (swipe down or a small close affordance).
 - **Share / install:** a link opens the host, shows the card and the permissions the app
   asks for, and installs on confirm.
-- **Settings:** API key, usage (tokens and estimated cost per app), atproto account.
+- **Settings:** model providers and keys, the builder and helper models, usage (tokens
+  and estimated cost per app), atproto account.
 
 The host's own screens are written in SwiftJSX (a privileged "system app", the only one
 allowed the `native` backend). It's the best dogfooding there is, and chat, library and
 settings are exactly the kind of UI the toolkit is good at. The launcher, sandboxing and
 extensions are Swift.
 
-### 5. The agent, on the phone
+### 5. The agent, on the phone, on any model
 
-- **Harness:** our own tool loop on the Messages API, written in TypeScript and running in
-  the host's privileged JS, using the official `@anthropic-ai/sdk` over the engine's
-  `fetch` and streams. First check that the SDK runs in JSC (it should: fetch, streaming
-  bodies, `TextDecoderStream` and `AbortController` are all there).
-- **Model:** `claude-opus-5-5`, adaptive thinking, streaming. Prompt-cache the big
-  system prompt (the SDK reference): it's the user's money, and caching is the biggest
-  saving. Enable the API's server-side refusal fallback. Show tokens and estimated cost.
-- **Tools, all local:** list/read/write/edit files in the app's workspace; `compile`;
-  `run` (hot-update the preview); `logs` and `errors`; `screenshot` (an image of the
-  preview); `view_tree`; `ask_user` (a question in the chat, with choices);
-  `set_manifest` (name, icon, capabilities, widgets).
-- **What it reads:** an SDK reference written for models, generated from the `.d.ts` files
-  plus the README's feature list and Gotchas; a few of the example apps as patterns; the
-  React Compiler bail-out list as rules.
-- **The key:** stored in the Keychain; it never goes anywhere but `api.anthropic.com`.
-  v1 is a guided flow: open the Claude Console in an in-app browser, create a key, paste.
-  That's still a hurdle for normal users; see the open questions.
+The agent isn't tied to one provider. The user brings a key for whichever model they want,
+from frontier models to the cheapest ones, and it should still produce working apps. The
+harness is built so that **the feedback loop does the heavy lifting, not the model**:
+type errors, compile errors, runtime errors and screenshots catch and point at mistakes,
+so a cheaper model needs more turns, not more intelligence.
+
+- **Harness:** our own tool loop, written in TypeScript and running in the host's
+  privileged JS over the engine's `fetch` and streams. It has its own neutral format for
+  messages, tool calls and results; providers sit behind adapters.
+- **Adapters:**
+  - *OpenAI-compatible chat completions:* one adapter covers OpenAI, OpenRouter (one key,
+    hundreds of models), Groq, Together, DeepSeek, Mistral, Fireworks, and local servers
+    (Ollama, LM Studio) by base URL.
+  - *Anthropic Messages API* (the official SDK, if it runs in JSC): prompt caching and
+    thinking matter enough for cost and quality to be worth a native adapter.
+  - *Google Gemini*, native.
+  - *Apple's on-device Foundation Models* (via a Swift bridge): free and offline, but small.
+    Probably not for building apps; good for side jobs like naming an app, picking an icon
+    or summarizing a change.
+  - Adding a provider means writing one adapter: request/response mapping, streaming, tool
+    calls, usage and errors.
+- **Capabilities, per model:** context size, native tool calling, vision, prompt caching,
+  streaming, price per token. The harness adapts to them: no vision means the `view_tree`
+  text dump instead of screenshots; no reliable native tool calling means a text protocol
+  (tool calls as tagged blocks in the reply, parsed leniently and re-asked on a bad parse);
+  a small context means the compact reference and more lookups. Known models ship with
+  presets; anything else gets conservative defaults the user can change.
+- **Built for weak models:**
+  - *A small core reference* (a few thousand tokens: the components and patterns most apps
+    need) in the system prompt, plus a `docs(topic)` tool for the rest of the SDK. That
+    keeps small contexts working, and caching cheap where it exists.
+  - *Whole-file writes* for small files: cheap models botch search/replace edits. Keep
+    the files the agent writes small, with a soft limit per file.
+  - *Starter templates* (list + detail, tracker, form, timer, canvas game, dashboard): the
+    agent picks one and fills it in instead of starting from nothing.
+  - *Short, specific errors*: one error at a time, with the fix spelled out, rather than
+    a wall of diagnostics.
+  - *Guardrails in the loop:* limits on turns and tokens per request, stopping when the
+    same error repeats, and asking the user rather than flailing.
+- **Model roles:** a *builder* model (the user's main choice) and an optional cheap
+  *helper* model for small jobs (names, icons, summaries, condensing long histories).
+- **Tools, all local:** list/read/write files in the app's workspace; `compile`;
+  `typecheck`; `run` (hot-update the preview); `logs` and `errors`; `screenshot` (an image of
+  the preview, vision models only); `view_tree`; `docs`; `ask_user` (a question in the
+  chat, with choices); `set_manifest` (name, icon, capabilities, widgets).
+- **Measured per model:** the eval set of app prompts runs against every model with a
+  preset, and settings show how well each does ("great", "good", "experimental") and what
+  a typical app costs on it.
+- **Keys:** one per provider, in the Keychain, sent only to that provider's endpoint. v1:
+  pick a provider, follow a short guided flow to create a key in an in-app browser, paste
+  it. OpenRouter is a good first suggestion for normal users: one account, every model.
 
 ### 6. AT Protocol, without a server
 
@@ -188,19 +234,42 @@ extensions are Swift.
 - **Lexicons:** under a namespace we own (needs a domain). `<ns>.app` is the published app
   (manifest fields, plus blobs for the bundle, source and preview, plus `forkedFrom` as a
   strong ref). Later: `<ns>.install`, `<ns>.like`.
-- **Sharing:** `https://<domain>/app/<did>/<rkey>`, a universal link into the host with a
-  static web fallback page (it can fetch the record from the PDS in the browser and show the
-  card). Installs pin a CID; a new version shows up as "update available" and never
-  changes silently.
+- **Apps live in a space in the author's PDS, never in public.** We never store anyone's
+  apps, and nothing about an app goes in the public repo. Publishing uploads the bundle,
+  source and preview as blobs and writes the `<ns>.app` record that references them,
+  both into an **atproto space** (permissioned data). The record keeps the blobs alive: a
+  PDS deletes unreferenced blobs after a grace period. Spaces went to public beta on
+  2026-12-01 and are enabled across the network, Bluesky's PDSes included.
+- **Who can see an app:** the space's members, and nobody else.
+  - The author's account is the space authority. Members are DIDs, so "share with…" is a
+    picker over the people you follow (or typed handles), and the host calls `putMembers`.
+  - One space per audience (say "Friends", "Family", or one just for a small group) rather
+    than one per app by default, since a space grants read access all-or-nothing. A new app
+    can start in a private space with only its author.
+  - *Reading* is all from the phone: the reader's PDS issues a short-lived delegation token;
+    the host exchanges it with the space host (`authorizeSpaceSync`) for a credential; then
+    `getRecord` and `space.getBlob` straight from the author's PDS. There's no relay for
+    spaces, so the host keeps its own copy of what it has installed and polls for updates.
+  - *Caveats to design around:* spaces control access but don't encrypt, so the author's
+    PDS operator can read them. Restricting a space to *our* app needs a client attestation
+    key, which wants a server, so we don't restrict by app. **Test early:** that a blob
+    referenced only from a space record is *not* served by the public
+    `com.atproto.sync.getBlob`, including between `uploadBlob` and the space write. If it
+    is, apps aren't private, and we'd encrypt blobs with a key kept in the space record.
+- **Sharing:** `https://<domain>/app/<did>/<space>/<rkey>`, a universal link into the host.
+  The link alone grants nothing: if you're a member, the app installs; if not, the host
+  sends an access request that the author approves in their app (our own invite flow;
+  spaces don't have one). The fallback web page is static and shows no app details, just
+  "open in the app". Installs pin a CID; a new version shows up as "update available"
+  and never changes silently.
 - **Remix:** "Remix" opens a create chat seeded with the app's source; the result records
   `forkedFrom`.
-- **Discovery:** by links, and by listing the `<ns>.app` records of people you follow, from
-  their PDSes. An AppView that indexes the firehose is optional and later.
+- **Discovery:** only through spaces you're in: the host lists the apps in every space
+  you're a member of ("Shared with you"), plus links. No public catalog or AppView.
 - **App data:** local and per-app by default. Shared data (a group shopping list, a
   leaderboard) goes through one host API (`useShared(...)` or so). Public data: records in
-  the user's repo. Private or group data: atproto permissioned data ("spaces"). **Research
-  its status first**; until it's usable, private shared data is out of scope rather than
-  a server of ours.
+  the user's repo. Private or group data: records in a space, the same machinery as
+  shared apps (a group shopping list is a space whose members are the group).
 
 ### 7. Reaching into the OS
 
@@ -223,8 +292,10 @@ Every one of these is something the manifest asks for and the user grants per ap
 
 - **Everything on the phone.** Creating, compiling, running and sharing need only the host
   app, the user's API key and their atproto account. Static files on our domain (OAuth
-  client metadata, share-link fallback page) are the only hosting.
-- **Our own agent harness on the Messages API**, not a hosted agent service.
+  client metadata, share-link fallback page) are the only hosting. Apps are never public:
+  they live in spaces.
+- **Our own agent harness, provider-agnostic**, not a hosted agent service and not tied
+  to one model vendor.
 - **Guests never get `native`.** Only the host's own UI does.
 - **Monorepo.** The engine stays in `Sources/SwiftJSX`. Add a Swift target for hosting
   guests (runtime pool, policy, package store) that the app and its extensions share;
@@ -237,8 +308,9 @@ Every one of these is something the manifest asks for and the user grants per ap
 
 1. **Name and domain.** Needed for the lexicon namespace, universal links and the OAuth
    client metadata URL.
-2. **API keys vs. normal users.** Pasting a Console key is a developer-ish step. Options:
-   keep it (power users first), or later offer an in-app subscription through a thin proxy
+2. **API keys vs. normal users.** Creating and pasting a provider key is a developer-ish
+   step, even with OpenRouter making it one account for every model. Options: keep it
+   (power users first), or later offer an in-app subscription through a thin proxy
    that only meters and forwards requests (the agent loop still runs on the phone). That
    proxy would be the one server, for billing only.
 3. **Network policy for guests.** Open `fetch` (simplest, more exfiltration risk) or hosts
@@ -250,6 +322,8 @@ Every one of these is something the manifest asks for and the user grants per ap
 
 ## Risks
 
+- **Type-check time on the phone** without a JIT (spike in M0; on-demand checking as the
+  fallback). Compile time is measured and fine (above).
 - **Widget memory** with a JS engine inside the extension: ~13 MB measured in an app
   process; still to confirm inside an extension (`spikes/widget`, add the large widget).
 - **A non-public JSC function** stops runaway guests (`JSContextGroupSetExecutionTimeLimit`,
@@ -257,9 +331,12 @@ Every one of these is something the manifest asks for and the user grants per ap
   spinning). Part of the App Review question.
 - **The API key hurdle** for normal users (open question 2).
 - **App Review** (above): the biggest unknown for the App Store, none for TestFlight.
-- **Permissioned data in atproto** may not be ready: shared private data waits for it.
-- **Agent quality** on long-tail APIs: the model-facing SDK reference and the screenshot /
-  view-tree feedback are the levers; measure with an eval set of app prompts once M3 works.
+- **Spaces are new** (public beta since 2026-12-01): expect API changes, and verify blob
+  privacy and the invite flow early in M4. They aren't encrypted; say so where users pick
+  who can see an app.
+- **Agent quality**, especially on cheap models: the compact reference, templates, typed
+  feedback and the text tool protocol are the levers; measure every preset model with the
+  eval set of app prompts once M3 works, and be honest in settings about which ones work.
 - **Guest misbehaviour:** spam, scams and abuse in shared apps. Report/hide in the host,
   atproto labelers for moderation, and a CID blocklist the host checks.
 
@@ -269,13 +346,13 @@ Each ends with something to show on a phone, with no Mac involved from M3 on.
 
 | | Milestone | Done when |
 |---|---|---|
-| **M0** | **Engine hosts guests + spikes** | Several runtimes in one process, each with its own storage, notification namespace and policy; native off for guests; clean teardown (50 open/close cycles back to baseline); a guest's crash or hang never takes the host down; headless render to a tree; screenshot and view-tree capture. Spikes measured on a device: Babel + React Compiler compile time in JSC, and JSC + runtime memory in a widget extension. |
-| **M1** | **Compiler on the phone** | A TSX workspace (several files) compiles in the compiler context to a bundle that runs as a guest; an edit to one file hot-updates the running guest; errors come back as `file:line`. |
+| **M0** | **Engine hosts guests + spikes** | Several runtimes in one process, each with its own storage, notification namespace and policy; native off for guests; clean teardown (50 open/close cycles back to baseline); a guest's crash or hang never takes the host down; headless render to a tree; screenshot and view-tree capture. Spikes measured on a device: Babel + React Compiler compile time and TypeScript check time (cold and warm) in JSC, and JSC + runtime memory in a widget extension. |
+| **M1** | **Compiler on the phone** | A TSX workspace (several files) compiles in the compiler context to a bundle that runs as a guest; an edit to one file hot-updates the running guest; the warm TypeScript checker re-checks it alongside; parse, type and runtime errors come back as `file:line`. |
 | **M2** | **Host app shell** | `Apps/Host`: library grid of example apps repackaged as mini-apps, launch and close each, a create screen with chat and live preview (no agent yet: edits come from a test script). |
-| **M3** | **Agent on the phone** | Paste a key, describe an app, and it appears and changes live in the preview; the agent sees screenshots and errors and fixes them; snapshots and undo; token/cost display. |
-| **M4** | **atproto** | Log in; publish to your repo; share link; install from a link with a permissions sheet; updates; remix. |
+| **M3** | **Agent on the phone** | Pick a provider and paste a key, describe an app, and it appears and changes live in the preview; the agent sees errors (and screenshots, on vision models) and fixes them; snapshots and undo; token/cost display. Works through the OpenAI-compatible and Anthropic adapters, and the eval set shows how a frontier model and a cheap model compare. |
+| **M4** | **atproto** | Log in; publish into a space in your PDS (record and blobs), shared with chosen people; share link with access requests; "Shared with you"; install with a permissions sheet; updates; remix. |
 | **M5** | **OS surfaces** | Widgets first, then App Intents, Control Center, Live Activities, Spotlight, share extension. |
-| **M6** | **Shared data** | Apps with data shared among friends, on atproto. |
+| **M6** | **Shared data** | Apps with data shared among friends, in atproto spaces. |
 | **M7** | **Hardening** | Moderation, reporting, abuse limits, App Store readiness. |
 
 ## Next session
@@ -290,10 +367,12 @@ compiler on the phone, starting from `spikes/compiler`:
 2. Preinstalled libraries in the runtime (zustand + middleware, TanStack Query, date-fns,
    zod, immer, nanoid, jotai) as `__swiftjsx_modules` entries, so the other example apps
    run when compiled on the phone.
-3. Incremental builds: cache each file's output by content hash, relink, and hot-update
+3. The warm type checker: a TypeScript language service in its own JSContext with the
+   guest libs, re-checking the edited file after each edit, beside the hot reload.
+4. Incremental builds: cache each file's output by content hash, relink, and hot-update
    the running guest (`hotUpdate` + `performReactRefresh()`), keeping state.
-4. Errors as `file:line`: Babel parse errors with code frames, React Compiler bail-outs
+5. Errors as `file:line`: Babel parse errors, type errors with code frames, React Compiler bail-outs
    as rules, and runtime errors mapped back through per-module line offsets (or source
    maps).
-5. Then M2: `manifest.json`, the example apps as mini-apps, `Apps/Host` with a library
+6. Then M2: `manifest.json`, the example apps as mini-apps, `Apps/Host` with a library
    grid launching each in its own guest runtime.
