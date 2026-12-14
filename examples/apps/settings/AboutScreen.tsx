@@ -11,7 +11,7 @@ const packages = [
   { name: "react", license: "MIT", url: "https://www.npmjs.com/package/react" },
   { name: "zustand", license: "MIT", url: "https://www.npmjs.com/package/zustand" },
   { name: "immer", license: "MIT", url: "https://www.npmjs.com/package/immer" },
-  { name: "zod", license: "MIT", url: "https://www.npmjs.com/package/zod" },
+  { name: "valibot", license: "MIT", url: "https://www.npmjs.com/package/valibot" },
   { name: "date-fns", license: "MIT", url: "https://www.npmjs.com/package/date-fns" },
 ];
 

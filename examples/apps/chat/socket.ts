@@ -3,7 +3,7 @@
 // stay "sending" in the store and go out when the socket reconnects.
 import { useEffect } from "react";
 import { create } from "zustand";
-import { z } from "zod";
+import * as v from "valibot";
 import { newMessage, queuedMessages, useChat, type Message } from "./store";
 import { replyTo } from "./bot";
 
@@ -12,14 +12,14 @@ const SERVER = "wss://echo.websocket.org";
 export type ConnectionStatus = "connecting" | "online" | "offline";
 export const useConnection = create<{ status: ConnectionStatus }>(() => ({ status: "connecting" }));
 
-const Wire = z.object({ id: z.string(), text: z.string(), from: z.literal("me"), to: z.string(), at: z.number() });
+const Wire = v.object({ id: v.string(), text: v.string(), from: v.literal("me"), to: v.string(), at: v.number() });
 
 let socket: WebSocket | null = null;
 
 function transmit(to: string, message: Message) {
   if (socket?.readyState !== WebSocket.OPEN) return;
   const { id, text, at } = message;
-  socket.send(JSON.stringify({ id, text, from: "me", to, at } satisfies z.infer<typeof Wire>));
+  socket.send(JSON.stringify({ id, text, from: "me", to, at } satisfies v.InferOutput<typeof Wire>));
 }
 
 export function sendMessage(contactId: string, text: string) {
@@ -37,9 +37,9 @@ function onEcho(data: unknown) {
   } catch {
     return;
   }
-  const parsed = Wire.safeParse(json);
+  const parsed = v.safeParse(Wire, json);
   if (!parsed.success) return;
-  const { id, to, text } = parsed.data;
+  const { id, to, text } = parsed.output;
   const { conversations, markSent } = useChat.getState();
   // A message resent after a reconnect can echo twice; only the first counts.
   // (Deleted while in flight: no message, no reply.)

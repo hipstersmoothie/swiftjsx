@@ -1,37 +1,37 @@
 // Open-Meteo (https://open-meteo.com): forecasts and city search, no API key.
-// Responses are validated with zod and reshaped into rows the UI can map over.
-import { z } from "zod";
+// Responses are validated with valibot and reshaped into rows the UI can map over.
+import * as v from "valibot";
 import { queryOptions } from "@tanstack/react-query";
 
 export type City = { id: number; name: string; region: string; latitude: number; longitude: number };
 
-const nums = z.array(z.number());
+const nums = v.array(v.number());
 
-const ForecastResponse = z
-  .object({
-    utc_offset_seconds: z.number(),
-    current: z.object({
-      time: z.string(),
-      temperature_2m: z.number(),
-      apparent_temperature: z.number(),
-      weather_code: z.number(),
-      wind_speed_10m: z.number(),
-      relative_humidity_2m: z.number(),
-      is_day: z.number(),
+const ForecastResponse = v.pipe(
+  v.object({
+    utc_offset_seconds: v.number(),
+    current: v.object({
+      time: v.string(),
+      temperature_2m: v.number(),
+      apparent_temperature: v.number(),
+      weather_code: v.number(),
+      wind_speed_10m: v.number(),
+      relative_humidity_2m: v.number(),
+      is_day: v.number(),
     }),
-    hourly: z.object({ time: z.array(z.string()), temperature_2m: nums, weather_code: nums, is_day: nums }),
-    daily: z.object({
-      time: z.array(z.string()),
+    hourly: v.object({ time: v.array(v.string()), temperature_2m: nums, weather_code: nums, is_day: nums }),
+    daily: v.object({
+      time: v.array(v.string()),
       weather_code: nums,
       temperature_2m_max: nums,
       temperature_2m_min: nums,
-      sunrise: z.array(z.string()),
-      sunset: z.array(z.string()),
-      precipitation_probability_max: z.array(z.number().nullable()),
+      sunrise: v.array(v.string()),
+      sunset: v.array(v.string()),
+      precipitation_probability_max: v.array(v.nullable(v.number())),
     }),
-  })
+  }),
   // Times are the city's local wall-clock time ("2026-10-27T14:00", no offset).
-  .transform(({ utc_offset_seconds, current, hourly, daily }) => ({
+  v.transform(({ utc_offset_seconds, current, hourly, daily }) => ({
     utcOffsetSeconds: utc_offset_seconds,
     current: {
       time: current.time,
@@ -57,28 +57,29 @@ const ForecastResponse = z
       sunset: daily.sunset[i],
       precipitation: daily.precipitation_probability_max[i],
     })),
-  }));
+  })),
+);
 
-export type Forecast = z.output<typeof ForecastResponse>;
+export type Forecast = v.InferOutput<typeof ForecastResponse>;
 export type Hour = Forecast["hours"][number];
 export type Day = Forecast["days"][number];
 
-const SearchResponse = z
-  .object({
-    results: z
-      .array(
-        z.object({
-          id: z.number(),
-          name: z.string(),
-          latitude: z.number(),
-          longitude: z.number(),
-          admin1: z.string().optional(),
-          country: z.string().optional(),
+const SearchResponse = v.pipe(
+  v.object({
+    results: v.optional(
+      v.array(
+        v.object({
+          id: v.number(),
+          name: v.string(),
+          latitude: v.number(),
+          longitude: v.number(),
+          admin1: v.optional(v.string()),
+          country: v.optional(v.string()),
         }),
-      )
-      .optional(),
-  })
-  .transform(({ results = [] }): City[] =>
+      ),
+    ),
+  }),
+  v.transform(({ results = [] }): City[] =>
     results.map(({ id, name, latitude, longitude, admin1, country }) => ({
       id,
       name,
@@ -86,13 +87,14 @@ const SearchResponse = z
       longitude,
       region: [admin1, country].filter((part) => part && part !== name).join(", "),
     })),
-  );
+  ),
+);
 
-async function get<T>(url: string, schema: { parse(data: unknown): T }, signal?: AbortSignal): Promise<T> {
+async function get<T>(url: string, schema: v.GenericSchema<unknown, T>, signal?: AbortSignal): Promise<T> {
   const response = await fetch(url, { signal });
   const body = await response.json().catch(() => null);
   if (!response.ok) throw new Error(body?.reason ?? `Open-Meteo: ${response.status} ${response.statusText}`);
-  return schema.parse(body);
+  return v.parse(schema, body);
 }
 
 export function fetchForecast(city: City, signal?: AbortSignal) {

@@ -1,6 +1,6 @@
 // Checkout: contact and shipping address (AutoFill content types, keyboard
 // types, Next to move between fields), a delivery date, card fields with
-// input masks and Luhn validation (zod), the order summary and Place Order.
+// input masks and Luhn validation (valibot), the order summary and Place Order.
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
 import {
   haptic,

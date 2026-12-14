@@ -5,7 +5,7 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import { atom, useAtom, Provider as JotaiProvider } from "jotai";
 import { QueryClient, QueryClientProvider, useQuery, useMutation } from "@tanstack/react-query";
 import useSWR, { SWRConfig } from "swr";
-import { z } from "zod";
+import * as v from "valibot";
 import { addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
 import { produce } from "immer";
 import { nanoid } from "nanoid";
@@ -16,12 +16,16 @@ import { runChecks, eq, type Checks, type ComponentChecks } from "./support/chec
 // MARK: Plain checks
 
 const checks: Checks = {
-  zod() {
-    const User = z.object({ name: z.string().min(1), age: z.number().int().positive(), email: z.email() });
-    eq(User.safeParse({ name: "Ada", age: 36, email: "ada@example.com" }).success, true);
-    const bad = User.safeParse({ name: "", age: -1, email: "nope" });
+  valibot() {
+    const User = v.object({
+      name: v.pipe(v.string(), v.minLength(1)),
+      age: v.pipe(v.number(), v.integer(), v.gtValue(0)),
+      email: v.pipe(v.string(), v.email()),
+    });
+    eq(v.safeParse(User, { name: "Ada", age: 36, email: "ada@example.com" }).success, true);
+    const bad = v.safeParse(User, { name: "", age: -1, email: "nope" });
     eq(bad.success, false);
-    eq(bad.error!.issues.length, 3);
+    eq(bad.issues!.length, 3);
   },
   "date-fns"() {
     const start = parseISO("2026-02-27");

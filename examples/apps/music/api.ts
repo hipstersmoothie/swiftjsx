@@ -1,6 +1,6 @@
 // The iTunes Search and Lookup APIs (no key): songs with 30-second AAC previews.
 // https://performance-partners.apple.com/search-api
-import { z } from "zod";
+import * as v from "valibot";
 import { format } from "swiftjsx";
 
 export type Track = {
@@ -37,39 +37,39 @@ export type Album = {
 
 export type Artist = { id: number; name: string; genre: string };
 
-const Result = z.object({
-  wrapperType: z.string().optional(),
-  kind: z.string().optional(),
-  trackId: z.number().optional(),
-  trackName: z.string().optional(),
-  artistId: z.number().optional(),
-  artistName: z.string().optional(),
-  collectionId: z.number().optional(),
-  collectionName: z.string().optional(),
-  artworkUrl100: z.string().optional(),
-  previewUrl: z.string().optional(),
-  trackTimeMillis: z.number().optional(),
-  trackNumber: z.number().optional(),
-  discNumber: z.number().optional(),
-  primaryGenreName: z.string().optional(),
-  releaseDate: z.string().optional(),
-  trackExplicitness: z.string().optional(),
-  collectionExplicitness: z.string().optional(),
-  trackCount: z.number().optional(),
-  copyright: z.string().optional(),
+const Result = v.object({
+  wrapperType: v.optional(v.string()),
+  kind: v.optional(v.string()),
+  trackId: v.optional(v.number()),
+  trackName: v.optional(v.string()),
+  artistId: v.optional(v.number()),
+  artistName: v.optional(v.string()),
+  collectionId: v.optional(v.number()),
+  collectionName: v.optional(v.string()),
+  artworkUrl100: v.optional(v.string()),
+  previewUrl: v.optional(v.string()),
+  trackTimeMillis: v.optional(v.number()),
+  trackNumber: v.optional(v.number()),
+  discNumber: v.optional(v.number()),
+  primaryGenreName: v.optional(v.string()),
+  releaseDate: v.optional(v.string()),
+  trackExplicitness: v.optional(v.string()),
+  collectionExplicitness: v.optional(v.string()),
+  trackCount: v.optional(v.number()),
+  copyright: v.optional(v.string()),
 });
-type Result = z.infer<typeof Result>;
+type Result = v.InferOutput<typeof Result>;
 
-const Response = z.object({ resultCount: z.number(), results: z.array(Result) });
+const Response = v.object({ resultCount: v.number(), results: v.array(Result) });
 
 const BASE = "https://itunes.apple.com/";
 
 async function get(path: string, signal?: AbortSignal): Promise<Result[]> {
   const response = await fetch(BASE + path, { signal });
   if (!response.ok) throw new Error(`iTunes: ${response.status} ${response.statusText}`);
-  const parsed = Response.safeParse(await response.json());
+  const parsed = v.safeParse(Response, await response.json());
   if (!parsed.success) throw new Error("iTunes sent a response this app doesn't understand.");
-  return parsed.data.results;
+  return parsed.output.results;
 }
 
 function toTrack(r: Result): Track | null {

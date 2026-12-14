@@ -1,4 +1,4 @@
-// Recipes: TheMealDB through TanStack Query + zod. Browse categories and
+// Recipes: TheMealDB through TanStack Query + valibot. Browse categories and
 // cuisines, search, a recipe page with a servings scaler and checklists, and
 // a hands-free cooking mode on the native backend: the screen stays awake
 // (UIApplication), steps are read aloud (AVSpeechSynthesizer), and kitchen

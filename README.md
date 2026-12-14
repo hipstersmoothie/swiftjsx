@@ -69,7 +69,7 @@ build reads `build/app.js` from the repo, so Fast Refresh works there too).
   `URLSession` off the JS thread; `window` fires `focus`, `visibilitychange`, `online` and
   `offline` from the app's lifecycle. There's no DOM (`document`).
 - **npm packages.** Install and import them as usual; the build bundles them. Tested here:
-  zustand (with `persist` to `localStorage`), jotai, TanStack Query, SWR, axios, zod,
+  zustand (with `persist` to `localStorage`), jotai, TanStack Query, SWR, axios, valibot,
   date-fns, immer and nanoid.
 - **React Compiler.** All your components and hooks (and the library's) are auto-memoized
   at build time — no `memo`, `useMemo` or `useCallback` needed. The build prints

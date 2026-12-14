@@ -1,10 +1,10 @@
 // Create or edit a habit, in a sheet: name, icon, color, schedule, a daily
-// target, and a reminder time. Validated with zod; errors show once a field
+// target, and a reminder time. Validated with valibot; errors show once a field
 // has been touched (or on Save). With unsaved changes the sheet can't be
 // swiped away, and Cancel asks first.
 import { useEffect, useState } from "react";
 import { set as setTime, startOfToday } from "date-fns";
-import { z } from "zod";
+import * as v from "valibot";
 import {
   withAnimation, haptic, Navigator, Screen, ToolbarItem, Form, Section, SectionFooter, VStack, HStack, LazyVGrid, Text, Image, TextField,
   Button, Picker, Stepper, Toggle, ColorPicker, Spacer, Sheet, Alert, ConfirmationDialog, DatePicker, IconTile, format,
@@ -44,20 +44,31 @@ function draftFrom(habit: Habit | undefined): Draft {
   };
 }
 
-const scheduleSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("daily") }),
-  z.object({ kind: z.literal("weekdays"), days: z.array(z.number().int().min(0).max(6)).min(1, "Pick at least one day.") }),
-  z.object({ kind: z.literal("weekly"), times: z.number().int().min(1).max(6, "Seven times a week is every day: choose Daily.") }),
+const scheduleSchema = v.variant("kind", [
+  v.object({ kind: v.literal("daily") }),
+  v.object({
+    kind: v.literal("weekdays"),
+    days: v.pipe(v.array(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(6))), v.minLength(1, "Pick at least one day.")),
+  }),
+  v.object({
+    kind: v.literal("weekly"),
+    times: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(6, "Seven times a week is every day: choose Daily.")),
+  }),
 ]);
 
-const habitSchema = z.object({
-  name: z.string().trim().min(1, "Give the habit a name.").max(40, "Keep the name under 40 characters."),
-  icon: z.string().min(1),
-  color: z.string().regex(/^#[0-9a-f]{6}$/i, "Pick a color."),
+const habitSchema = v.object({
+  name: v.pipe(v.string(), v.trim(), v.minLength(1, "Give the habit a name."), v.maxLength(40, "Keep the name under 40 characters.")),
+  icon: v.pipe(v.string(), v.minLength(1)),
+  color: v.pipe(v.string(), v.regex(/^#[0-9a-f]{6}$/i, "Pick a color.")),
   schedule: scheduleSchema,
-  target: z.number().int().min(1, "At least once a day.").max(99, "At most 99 a day."),
-  unit: z.string().trim().max(16, "Keep the unit short (16 characters)."),
-  reminder: z.object({ hour: z.number().int().min(0).max(23), minute: z.number().int().min(0).max(59) }).nullable(),
+  target: v.pipe(v.number(), v.integer(), v.minValue(1, "At least once a day."), v.maxValue(99, "At most 99 a day.")),
+  unit: v.pipe(v.string(), v.trim(), v.maxLength(16, "Keep the unit short (16 characters).")),
+  reminder: v.nullable(
+    v.object({
+      hour: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(23)),
+      minute: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(59)),
+    }),
+  ),
 });
 
 type Field = "name" | "schedule" | "target" | "unit";
@@ -69,7 +80,7 @@ function validate(draft: Draft, otherNames: string[]): { input: HabitInput | nul
     draft.kind === "daily" || (draft.kind === "weekdays" && draft.days.length === 7) ? { kind: "daily" }
     : draft.kind === "weekdays" ? { kind: "weekdays", days: [...draft.days].sort() }
     : { kind: "weekly", times: draft.times };
-  const result = habitSchema.safeParse({
+  const result = v.safeParse(habitSchema, {
     name: draft.name,
     icon: draft.icon,
     color: draft.color,
@@ -80,15 +91,15 @@ function validate(draft: Draft, otherNames: string[]): { input: HabitInput | nul
   });
   const errors: Partial<Record<Field, string>> = {};
   if (!result.success) {
-    for (const issue of result.error.issues) {
-      const field = String(issue.path[0]) as Field;
+    for (const issue of result.issues) {
+      const field = String(issue.path?.[0].key) as Field;
       errors[field] ??= issue.message;
     }
   }
   // Names identify habits on screen (and in UI tests): keep them unique.
   const name = draft.name.trim().toLowerCase();
   if (name && otherNames.some((n) => n.trim().toLowerCase() === name)) errors.name ??= "You already have a habit with this name.";
-  return { input: result.success && !Object.keys(errors).length ? (result.data as HabitInput) : null, errors };
+  return { input: result.success && !Object.keys(errors).length ? (result.output as HabitInput) : null, errors };
 }
 
 /** The sheet. With unsaved changes the form refuses the swipe down, and a swipe asks to discard. */

@@ -46,6 +46,10 @@
   },
   "devDependencies": {
     "@babel/generator": "^7.29.8",
+    "@babel/plugin-transform-modules-commonjs": "^7.29.17",
+    "@babel/plugin-transform-react-jsx": "^7.29.17",
+    "@babel/plugin-transform-react-jsx-development": "^7.29.17",
+    "@babel/plugin-transform-typescript": "^7.29.19",
     "@tanstack/react-query": "^5.105.0",
     "@types/babel__core": "^7.20.5",
     "@types/react": "^19.3.0",
@@ -59,7 +63,6 @@
     "swr": "^2.5.1",
     "typescript": "^7.0.2",
     "valibot": "^1.6.0",
-    "zod": "^4.6.7",
     "zustand": "^5.0.16"
   }
 }

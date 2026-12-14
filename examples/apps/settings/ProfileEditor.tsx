@@ -1,4 +1,4 @@
-// The profile editor: a sheet with Cancel / Save, live validation (zod, URL),
+// The profile editor: a sheet with Cancel / Save, live validation (valibot, URL),
 // an async username check, and a "discard changes?" confirmation.
 import { useState, type ReactNode } from "react";
 import {

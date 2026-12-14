@@ -1,7 +1,7 @@
-// Profile validation (zod + URL), input formatting, and a fake "is this
+// Profile validation (valibot + URL), input formatting, and a fake "is this
 // username taken?" service.
 import { useEffect, useState } from "react";
-import { z } from "zod";
+import * as v from "valibot";
 import { differenceInYears, format, isValid, parse, startOfToday, subYears } from "date-fns";
 import type { Profile } from "./store";
 
@@ -17,13 +17,14 @@ export const pronounOptions = [
 
 // MARK: Field rules
 
-export const usernameSchema = z
-  .string()
-  .min(3, "At least 3 characters")
-  .max(20, "At most 20 characters")
-  .regex(/^[a-z0-9._]+$/, "Only letters, numbers, “.” and “_”")
-  .regex(/^[a-z0-9]/, "Start with a letter or number")
-  .refine((name) => !name.endsWith(".") && !name.includes(".."), "Dots can’t repeat or end a username");
+export const usernameSchema = v.pipe(
+  v.string(),
+  v.minLength(3, "At least 3 characters"),
+  v.maxLength(20, "At most 20 characters"),
+  v.regex(/^[a-z0-9._]+$/, "Only letters, numbers, “.” and “_”"),
+  v.regex(/^[a-z0-9]/, "Start with a letter or number"),
+  v.check((name) => !name.endsWith(".") && !name.includes(".."), "Dots can’t repeat or end a username"),
+);
 
 /** "jordan.dev", "https://jordan.dev/about" → a full URL, or null if it isn't one. */
 export function parseWebsite(input: string): URL | null {
@@ -66,34 +67,40 @@ export function birthdayRange(now = startOfToday()) {
   return { min: subYears(latest, 100), max: latest };
 }
 
-const profileSchema = z.object({
-  name: z.string().trim().min(1, "Your name can’t be empty").max(60, "That name is too long"),
+const profileSchema = v.object({
+  name: v.pipe(v.string(), v.trim(), v.minLength(1, "Your name can’t be empty"), v.maxLength(60, "That name is too long")),
   username: usernameSchema,
-  email: z.string().trim().pipe(z.email("Enter a valid email address")),
-  phone: z.string().refine((phone) => {
-    const digits = phoneDigits(phone);
-    if (!digits) return true;
-    return phone.startsWith("+") ? digits.length >= 8 : digits.length === 10;
-  }, "Enter a 10-digit number, or start with + for international"),
-  bio: z.string().max(BIO_LIMIT, `At most ${BIO_LIMIT} characters`),
-  birthday: z.string().refine((value) => {
-    if (!value) return true;
-    const date = parseBirthday(value);
-    return !!date && differenceInYears(new Date(), date) >= 13;
-  }, "You need to be at least 13"),
-  pronouns: z.string(),
-  customPronouns: z.string().max(24, "Keep it short"),
-  website: z.string().refine((value) => !value.trim() || parseWebsite(value) !== null, "Enter a web address like example.com"),
+  email: v.pipe(v.string(), v.trim(), v.email("Enter a valid email address")),
+  phone: v.pipe(
+    v.string(),
+    v.check((phone) => {
+      const digits = phoneDigits(phone);
+      if (!digits) return true;
+      return phone.startsWith("+") ? digits.length >= 8 : digits.length === 10;
+    }, "Enter a 10-digit number, or start with + for international"),
+  ),
+  bio: v.pipe(v.string(), v.maxLength(BIO_LIMIT, `At most ${BIO_LIMIT} characters`)),
+  birthday: v.pipe(
+    v.string(),
+    v.check((value) => {
+      if (!value) return true;
+      const date = parseBirthday(value);
+      return !!date && differenceInYears(new Date(), date) >= 13;
+    }, "You need to be at least 13"),
+  ),
+  pronouns: v.string(),
+  customPronouns: v.pipe(v.string(), v.maxLength(24, "Keep it short")),
+  website: v.pipe(v.string(), v.check((value) => !value.trim() || parseWebsite(value) !== null, "Enter a web address like example.com")),
 });
 
 export type ProfileErrors = Partial<Record<keyof Profile, string>>;
 
 export function validateProfile(profile: Profile): ProfileErrors {
-  const result = profileSchema.safeParse(profile);
+  const result = v.safeParse(profileSchema, profile);
   const errors: ProfileErrors = {};
   if (result.success) return errors;
-  for (const issue of result.error.issues) {
-    const key = issue.path[0] as keyof Profile;
+  for (const issue of result.issues) {
+    const key = issue.path?.[0].key as keyof Profile;
     errors[key] ??= issue.message;
   }
   if (profile.pronouns === "custom" && !profile.customPronouns.trim()) errors.customPronouns = "Enter your pronouns";
@@ -146,13 +153,13 @@ export type UsernameStatus =
   | { state: "taken"; message: string; suggestions: string[] };
 
 /**
- * Live validation for the username field: the format right away (zod), then
+ * Live validation for the username field: the format right away (valibot), then
  * availability after a short debounce. Stale answers are dropped by keying
  * the result on the name it was for.
  */
 export function useUsernameStatus(username: string, current: string): UsernameStatus {
   const [result, setResult] = useState<{ username: string; available: boolean } | null>(null);
-  const parsed = usernameSchema.safeParse(username);
+  const parsed = v.safeParse(usernameSchema, username);
   const needsCheck = parsed.success && username !== current;
 
   useEffect(() => {
@@ -169,7 +176,7 @@ export function useUsernameStatus(username: string, current: string): UsernameSt
     };
   }, [username, needsCheck]);
 
-  if (!parsed.success) return { state: "invalid", message: parsed.error.issues[0]?.message ?? "Invalid username" };
+  if (!parsed.success) return { state: "invalid", message: parsed.issues[0]?.message ?? "Invalid username" };
   if (!needsCheck) return { state: "unchanged" };
   if (result?.username !== username) return { state: "checking" };
   if (result.available) return { state: "available" };
@@ -178,6 +185,6 @@ export function useUsernameStatus(username: string, current: string): UsernameSt
     state: "taken",
     message: `@${username} is already taken`,
     suggestions: [`${base}_${new Date().getFullYear() % 100}`, `${base}.app`, `the.${base}`]
-      .filter((s) => usernameSchema.safeParse(s).success && !taken.has(s)),
+      .filter((s) => v.safeParse(usernameSchema, s).success && !taken.has(s)),
   };
 }

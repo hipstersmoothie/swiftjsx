@@ -1,51 +1,52 @@
 // DummyJSON (https://dummyjson.com): a free fake store API. Responses are
-// checked with zod, which also drops the fields we don't use.
+// checked with valibot, which also drops the fields we don't use.
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
-import { z } from "zod";
+import * as v from "valibot";
 import { toCents, type Cents } from "./format";
 
 const API = "https://dummyjson.com";
 export const PAGE_SIZE = 30;
 
-const Review = z.object({
-  rating: z.number(),
-  comment: z.string(),
-  date: z.string(),
-  reviewerName: z.string(),
+const Review = v.object({
+  rating: v.number(),
+  comment: v.string(),
+  date: v.string(),
+  reviewerName: v.string(),
 });
 
-export const Product = z.object({
-  id: z.number(),
-  title: z.string(),
-  description: z.string(),
-  category: z.string(),
-  price: z.number(),
-  discountPercentage: z.number().default(0),
-  rating: z.number().default(0),
-  stock: z.number().default(0),
-  brand: z.string().optional(),
-  thumbnail: z.string(),
-  images: z.array(z.string()).default([]),
-  reviews: z.array(Review).default([]),
-  shippingInformation: z.string().optional(),
-  returnPolicy: z.string().optional(),
-  warrantyInformation: z.string().optional(),
+export const Product = v.object({
+  id: v.number(),
+  title: v.string(),
+  description: v.string(),
+  category: v.string(),
+  price: v.number(),
+  discountPercentage: v.optional(v.number(), 0),
+  rating: v.optional(v.number(), 0),
+  stock: v.optional(v.number(), 0),
+  brand: v.optional(v.string()),
+  thumbnail: v.string(),
+  // A function, so each product gets its own array.
+  images: v.optional(v.array(v.string()), () => []),
+  reviews: v.optional(v.array(Review), () => []),
+  shippingInformation: v.optional(v.string()),
+  returnPolicy: v.optional(v.string()),
+  warrantyInformation: v.optional(v.string()),
 });
-export type Product = z.infer<typeof Product>;
-export type Review = z.infer<typeof Review>;
+export type Product = v.InferOutput<typeof Product>;
+export type Review = v.InferOutput<typeof Review>;
 
-const ProductPage = z.object({ products: z.array(Product), total: z.number(), skip: z.number(), limit: z.number() });
-type ProductPage = z.infer<typeof ProductPage>;
+const ProductPage = v.object({ products: v.array(Product), total: v.number(), skip: v.number(), limit: v.number() });
+type ProductPage = v.InferOutput<typeof ProductPage>;
 
-const Category = z.object({ slug: z.string(), name: z.string() });
-export type Category = z.infer<typeof Category>;
+const Category = v.object({ slug: v.string(), name: v.string() });
+export type Category = v.InferOutput<typeof Category>;
 
-async function get<T>(path: string, schema: z.ZodType<T>, signal?: AbortSignal): Promise<T> {
+async function get<T>(path: string, schema: v.GenericSchema<unknown, T>, signal?: AbortSignal): Promise<T> {
   const response = await fetch(API + path, { signal });
   if (!response.ok) throw new Error(`DummyJSON: ${response.status} ${response.statusText}`);
-  const parsed = schema.safeParse(await response.json());
-  if (!parsed.success) throw new Error(`Unexpected response from ${path}: ${parsed.error.issues[0]?.message ?? "invalid"}`);
-  return parsed.data;
+  const parsed = v.safeParse(schema, await response.json());
+  if (!parsed.success) throw new Error(`Unexpected response from ${path}: ${parsed.issues[0]?.message ?? "invalid"}`);
+  return parsed.output;
 }
 
 const nextSkip = (page: ProductPage) => (page.skip + page.products.length < page.total ? page.skip + page.limit : undefined);
@@ -81,7 +82,7 @@ export const featuredQuery = queryOptions({
 
 export const categoriesQuery = queryOptions({
   queryKey: ["categories"],
-  queryFn: ({ signal }) => get("/products/categories", z.array(Category), signal),
+  queryFn: ({ signal }) => get("/products/categories", v.array(Category), signal),
   staleTime: Infinity,
 });
 

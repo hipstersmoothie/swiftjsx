@@ -5,7 +5,7 @@ import {
   type Color,
 } from "swiftjsx";
 
-const tags = ["react", "swiftui", "jsx", "hooks", "worklets", "fetch", "zustand", "tanstack-query", "zod", "date-fns"];
+const tags = ["react", "swiftui", "jsx", "hooks", "worklets", "fetch", "zustand", "tanstack-query", "valibot", "date-fns"];
 
 export function ControlsDemo() {
   const [email, setEmail] = useState("");

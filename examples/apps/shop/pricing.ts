@@ -1,5 +1,5 @@
 // Totals and promo codes.
-import { z } from "zod";
+import * as v from "valibot";
 import type { CartLine } from "./store";
 import type { Cents } from "./format";
 import { money } from "./format";
@@ -21,26 +21,27 @@ const promos: Record<string, Promo> = {
 };
 
 /** Promo codes: the format first (instant feedback), then whether it exists. */
-const PromoCode = z
-  .string()
-  .trim()
-  .toUpperCase()
-  .min(1, "Enter a code")
-  .regex(/^[A-Z0-9]+$/, "Codes are letters and numbers only")
-  .min(4, "Codes are at least 4 characters")
-  .max(12, "Codes are at most 12 characters")
-  .refine((code) => code in promos, "That code isn't valid");
+const PromoCode = v.pipe(
+  v.string(),
+  v.trim(),
+  v.toUpperCase(),
+  v.minLength(1, "Enter a code"),
+  v.regex(/^[A-Z0-9]+$/, "Codes are letters and numbers only"),
+  v.minLength(4, "Codes are at least 4 characters"),
+  v.maxLength(12, "Codes are at most 12 characters"),
+  v.check((code) => code in promos, "That code isn't valid"),
+);
 
 export type PromoResult = { ok: true; code: string; label: string } | { ok: false; error: string };
 
 export function checkPromo(input: string, subtotal: Cents): PromoResult {
-  const parsed = PromoCode.safeParse(input);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid code" };
-  const promo = promos[parsed.data];
+  const parsed = v.safeParse(PromoCode, input);
+  if (!parsed.success) return { ok: false, error: parsed.issues[0]?.message ?? "Invalid code" };
+  const promo = promos[parsed.output];
   if (promo.minimum && subtotal < promo.minimum) {
-    return { ok: false, error: `${parsed.data} needs a subtotal of ${money(promo.minimum)}` };
+    return { ok: false, error: `${parsed.output} needs a subtotal of ${money(promo.minimum)}` };
   }
-  return { ok: true, code: parsed.data, label: promo.label };
+  return { ok: true, code: parsed.output, label: promo.label };
 }
 
 export const promoHint = "Try SAVE10, WELCOME5, FREESHIP or JSX20";

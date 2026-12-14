@@ -1,4 +1,4 @@
-// A weather app: Open-Meteo through TanStack Query, zod-validated responses,
+// A weather app: Open-Meteo through TanStack Query, valibot-validated responses,
 // saved cities and units in zustand + localStorage, navigation-bar search,
 // condition gradients and frosted cards.
 import { useState } from "react";

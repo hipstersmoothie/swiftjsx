@@ -1,6 +1,6 @@
 // The checkout form: input masks (card number, expiry, postal code), card
-// brands, Luhn, and the zod schema that validates the whole thing.
-import { z } from "zod";
+// brands, Luhn, and the valibot schema that validates the whole thing.
+import * as v from "valibot";
 import { addDays, startOfDay } from "date-fns";
 
 export type CardBrand = { name: string; icon: string; lengths: number[]; cvc: number; groups: number[] };
@@ -108,66 +108,73 @@ export type CheckoutForm = {
 
 export type Field = keyof CheckoutForm;
 
-const required = (label: string) => z.string().trim().min(1, `${label} is required`);
+const required = (label: string) => v.pipe(v.string(), v.trim(), v.minLength(1, `${label} is required`));
 
-export const CheckoutSchema = z
-  .object({
-    email: required("Email").pipe(z.email("Enter a valid email")),
-    name: required("Full name").refine((s) => s.trim().includes(" "), "Enter your first and last name"),
-    street: required("Street address").min(5, "That address looks too short"),
-    apartment: z.string(),
+export const CheckoutSchema = v.pipe(
+  v.object({
+    email: v.pipe(required("Email"), v.email("Enter a valid email")),
+    name: v.pipe(required("Full name"), v.check((s) => s.trim().includes(" "), "Enter your first and last name")),
+    street: v.pipe(required("Street address"), v.minLength(5, "That address looks too short")),
+    apartment: v.string(),
     city: required("City"),
     region: required("State"),
-    postalCode: z.string().trim(),
-    country: z.enum(["US", "CA"]),
-    phone: z.string().refine((s) => s === "" || s.replace(/\D/g, "").length >= 10, "Enter a 10-digit phone number"),
-    deliveryDate: z.date(),
-    speed: z.enum(["standard", "express"]),
-    cardNumber: required("Card number")
-      .transform(digitsOnly)
-      .refine((d) => cardBrand(d).lengths.includes(d.length), "Card number is incomplete")
-      .refine(luhn, "That card number isn't valid"),
-    expiry: required("Expiry").regex(/^\d{2}\/\d{2}$/, "Use MM/YY"),
-    cvc: required("Security code").regex(/^\d+$/, "Digits only"),
+    postalCode: v.pipe(v.string(), v.trim()),
+    country: v.picklist(["US", "CA"]),
+    phone: v.pipe(v.string(), v.check((s) => s === "" || s.replace(/\D/g, "").length >= 10, "Enter a 10-digit phone number")),
+    deliveryDate: v.date(),
+    speed: v.picklist(["standard", "express"]),
+    cardNumber: v.pipe(
+      required("Card number"),
+      v.transform(digitsOnly),
+      v.check((d) => cardBrand(d).lengths.includes(d.length), "Card number is incomplete"),
+      v.check(luhn, "That card number isn't valid"),
+    ),
+    expiry: v.pipe(required("Expiry"), v.regex(/^\d{2}\/\d{2}$/, "Use MM/YY")),
+    cvc: v.pipe(required("Security code"), v.regex(/^\d+$/, "Digits only")),
     cardName: required("Name on card"),
-    saveCard: z.boolean(),
-  })
-  .superRefine((form, ctx) => {
+    saveCard: v.boolean(),
+  }),
+  // A raw check runs even when fields already have errors (a plain check
+  // waits until every field is valid); only a value of the wrong type stops it.
+  v.rawCheck(({ dataset, addIssue }) => {
+    if (dataset.issues?.some((issue) => issue.kind === "schema")) return;
+    const form = dataset.value as CheckoutForm;
+    const fail = (field: Field, message: string) =>
+      addIssue({ message, path: [{ type: "object", origin: "value", input: form, key: field, value: form[field] }] });
     const postal = form.country === "CA" ? /^[A-Z]\d[A-Z] \d[A-Z]\d$/ : /^\d{5}(-\d{4})?$/;
     if (!postal.test(form.postalCode)) {
-      ctx.addIssue({ code: "custom", path: ["postalCode"], message: form.country === "CA" ? "Use A1A 1A1" : "Use a 5-digit ZIP code" });
+      fail("postalCode", form.country === "CA" ? "Use A1A 1A1" : "Use a 5-digit ZIP code");
     }
     const [mm, yy] = form.expiry.split("/").map(Number);
-    if (mm && (mm < 1 || mm > 12)) ctx.addIssue({ code: "custom", path: ["expiry"], message: "Month must be 01–12" });
+    if (mm && (mm < 1 || mm > 12)) fail("expiry", "Month must be 01–12");
     else if (mm && yy !== undefined) {
       const now = new Date();
       const expires = new Date(2000 + yy, mm, 1); // first day of the month after
-      if (expires <= now) ctx.addIssue({ code: "custom", path: ["expiry"], message: "This card has expired" });
+      if (expires <= now) fail("expiry", "This card has expired");
     }
     const brand = cardBrand(form.cardNumber);
     if (form.cvc && form.cvc.length !== brand.cvc) {
-      ctx.addIssue({ code: "custom", path: ["cvc"], message: `${brand.name} codes have ${brand.cvc} digits` });
+      fail("cvc", `${brand.name} codes have ${brand.cvc} digits`);
     }
     const day = startOfDay(form.deliveryDate);
     if (day < earliestDelivery(form.speed)) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["deliveryDate"],
-        message:
-          form.speed === "express" ? "Express arrives tomorrow at the earliest" : "Standard takes at least 3 days; pick a later day or Express",
-      });
+      fail(
+        "deliveryDate",
+        form.speed === "express" ? "Express arrives tomorrow at the earliest" : "Standard takes at least 3 days; pick a later day or Express",
+      );
     } else if (day > latestDelivery()) {
-      ctx.addIssue({ code: "custom", path: ["deliveryDate"], message: "Deliveries can be scheduled up to 30 days out" });
+      fail("deliveryDate", "Deliveries can be scheduled up to 30 days out");
     }
-  });
+  }),
+);
 
 /** First error per field. */
 export function validateCheckout(form: CheckoutForm): Partial<Record<Field, string>> {
-  const result = CheckoutSchema.safeParse(form);
+  const result = v.safeParse(CheckoutSchema, form);
   if (result.success) return {};
   const errors: Partial<Record<Field, string>> = {};
-  for (const issue of result.error.issues) {
-    const field = issue.path[0] as Field | undefined;
+  for (const issue of result.issues) {
+    const field = issue.path?.[0].key as Field | undefined;
     if (field && !errors[field]) errors[field] = issue.message;
   }
   return errors;

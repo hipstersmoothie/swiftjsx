@@ -1,8 +1,8 @@
 // TheMealDB (https://www.themealdb.com/api.php): free, no key with the test
-// key "1". Responses are validated with zod and reshaped into what the UI
+// key "1". Responses are validated with valibot and reshaped into what the UI
 // wants: ingredient/measure pairs instead of strIngredient1…20, steps split
 // out of the instructions, tags as an array.
-import { z } from "zod";
+import * as v from "valibot";
 import { queryOptions } from "@tanstack/react-query";
 import { splitSteps } from "./steps";
 
@@ -26,26 +26,23 @@ export type Recipe = RecipeSummary & {
 
 export type Category = { id: string; name: string; thumb: string; description: string };
 
-/** "" and null both mean "not there" in TheMealDB. */
-const text = z
-  .string()
-  .nullish()
-  .transform((s) => s?.trim() || null);
+/** "" and null both mean "not there" in TheMealDB. (A missing key defaults to null, so it's transformed too.) */
+const text = v.pipe(v.nullish(v.string(), null), v.transform((s) => s?.trim() || null));
 
 // strIngredient1…20 / strMeasure1…20 are read off the loose object below.
-const MealSchema = z
-  .looseObject({
-    idMeal: z.string(),
-    strMeal: z.string(),
-    strMealThumb: z.string(),
+const MealSchema = v.pipe(
+  v.looseObject({
+    idMeal: v.string(),
+    strMeal: v.string(),
+    strMealThumb: v.string(),
     strCategory: text,
     strArea: text,
     strInstructions: text,
     strTags: text,
     strYoutube: text,
     strSource: text,
-  })
-  .transform((m): Recipe => {
+  }),
+  v.transform((m): Recipe => {
     const raw = m as Record<string, unknown>;
     const ingredients: Ingredient[] = [];
     for (let i = 1; i <= 20; i++) {
@@ -70,30 +67,29 @@ const MealSchema = z
       youtube: m.strYoutube,
       source: m.strSource,
     };
-  });
+  }),
+);
 
-const MealsResponse = z.object({ meals: z.array(MealSchema).nullable() });
+const MealsResponse = v.object({ meals: v.nullable(v.array(MealSchema)) });
 
-const SummaryResponse = z.object({
-  meals: z
-    .array(z.object({ idMeal: z.string(), strMeal: z.string(), strMealThumb: z.string() }))
-    .nullable(),
+const SummaryResponse = v.object({
+  meals: v.nullable(v.array(v.object({ idMeal: v.string(), strMeal: v.string(), strMealThumb: v.string() }))),
 });
 
-const CategoriesResponse = z.object({
-  categories: z.array(
-    z.object({ idCategory: z.string(), strCategory: z.string(), strCategoryThumb: z.string(), strCategoryDescription: text }),
+const CategoriesResponse = v.object({
+  categories: v.array(
+    v.object({ idCategory: v.string(), strCategory: v.string(), strCategoryThumb: v.string(), strCategoryDescription: text }),
   ),
 });
 
-const AreasResponse = z.object({ meals: z.array(z.object({ strArea: z.string() })).nullable() });
+const AreasResponse = v.object({ meals: v.nullable(v.array(v.object({ strArea: v.string() }))) });
 
-async function get<T>(path: string, schema: z.ZodType<T>, signal?: AbortSignal): Promise<T> {
+async function get<T>(path: string, schema: v.GenericSchema<unknown, T>, signal?: AbortSignal): Promise<T> {
   const response = await fetch(API + path, { signal });
   if (!response.ok) throw new Error(`TheMealDB: ${response.status} ${response.statusText}`);
-  const parsed = schema.safeParse(await response.json());
-  if (!parsed.success) throw new Error(`TheMealDB sent something unexpected (${parsed.error.issues[0]?.message ?? "invalid"})`);
-  return parsed.data;
+  const parsed = v.safeParse(schema, await response.json());
+  if (!parsed.success) throw new Error(`TheMealDB sent something unexpected (${parsed.issues[0]?.message ?? "invalid"})`);
+  return parsed.output;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
