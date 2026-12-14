@@ -1,0 +1,114 @@
+import Foundation
+import SwiftJSXCompiler
+
+/// What the agent knows about SwiftJSX: the core reference in its system
+/// prompt, topic pages and declarations on demand (the `docs` tool).
+public enum Docs {
+    /// The compact core reference (a few thousand tokens).
+    public static let reference: String = resource("reference.md") ?? ""
+
+    public static let topics: [String: String] = {
+        guard let folder = Bundle.module.url(forResource: "docs", withExtension: nil, subdirectory: "agent"),
+              let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { return [:] }
+        var topics: [String: String] = [:]
+        for name in names where name.hasSuffix(".md") {
+            topics[String(name.dropLast(3))] = try? String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8)
+        }
+        return topics
+    }()
+
+    public static var topicNames: [String] { topics.keys.sorted() }
+
+    /// A topic page, or the declaration (with its doc comment) of an export.
+    public static func lookup(_ query: String) -> String {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        if let page = topics[q.lowercased()] { return page }
+        let declarations = declaration(of: q)
+        if !declarations.isEmpty { return declarations.joined(separator: "\n\n") }
+        // Close topic names, then exports containing the word.
+        if let topic = topics.keys.first(where: { $0.contains(q.lowercased()) || q.lowercased().contains($0) }) { return topics[topic]! }
+        let similar = exportNames.filter { $0.lowercased().contains(q.lowercased()) }.prefix(20)
+        return "Nothing called \"\(q)\". Topics: \(topicNames.joined(separator: ", "))."
+            + (similar.isEmpty ? "" : " Exports with that in the name: \(similar.joined(separator: ", ")).")
+    }
+
+    /// Every name SwiftJSX exports (components, hooks, functions, types).
+    public static let exportNames: [String] = {
+        var names = Set<String>()
+        let pattern = try! Regex(#"export (?:declare )?(?:const|function|type|interface|class|let) ([A-Za-z_$][\w$]*)"#)
+        for (_, text) in GuestTypes.swiftJSX {
+            for match in text.matches(of: pattern) { names.insert(String(match.output[1].substring ?? "")) }
+        }
+        return names.sorted()
+    }()
+
+    /// The declaration of `name` in SwiftJSX's .d.ts files, with the doc comment before it.
+    static func declaration(of name: String) -> [String] {
+        guard !name.isEmpty, name.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" }) else { return [] }
+        var out: [String] = []
+        let start = try! Regex("^export (?:declare )?(?:const|function|type|interface|class|let) \(name)\\b")
+        for path in GuestTypes.swiftJSX.keys.sorted() {
+            let lines = GuestTypes.swiftJSX[path]!.split(separator: "\n", omittingEmptySubsequences: false)
+            for (i, line) in lines.enumerated() where line.firstMatch(of: start) != nil {
+                // The doc comment above it.
+                var first = i
+                if i > 0, lines[i - 1].trimmingCharacters(in: .whitespaces).hasSuffix("*/") {
+                    first = i - 1
+                    while first > 0, !lines[first].trimmingCharacters(in: .whitespaces).hasPrefix("/**") { first -= 1 }
+                }
+                // To the end of the declaration: brackets balanced and a ; or } at the end.
+                var depth = 0, last = i
+                for j in i..<min(lines.count, i + 80) {
+                    var previous: Character = " "
+                    for c in lines[j] {
+                        // `=>` isn't a closing bracket.
+                        if "({[<".contains(c) { depth += 1 } else if ")}]".contains(c) || c == ">" && previous != "=" { depth -= 1 }
+                        previous = c
+                    }
+                    last = j
+                    let trimmed = lines[j].trimmingCharacters(in: .whitespaces)
+                    if depth <= 0, trimmed.hasSuffix(";") || trimmed.hasSuffix("}") { break }
+                }
+                out.append(lines[first...last].joined(separator: "\n"))
+            }
+        }
+        return out
+    }
+
+    static func resource(_ name: String) -> String? {
+        Bundle.module.url(forResource: name, withExtension: nil, subdirectory: "agent")
+            .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+    }
+}
+
+/// Starting points the agent fills in instead of starting from nothing.
+public struct Template: Sendable {
+    public let name: String
+    public let summary: String
+    public let main: String
+    /// Path → source.
+    public let files: [String: String]
+}
+
+public enum Templates {
+    public static let all: [Template] = {
+        guard let folder = Bundle.module.url(forResource: "templates", withExtension: nil, subdirectory: "agent"),
+              let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { return [] }
+        return names.sorted().compactMap { name -> Template? in
+            let dir = folder.appendingPathComponent(name)
+            guard let meta = (try? Data(contentsOf: dir.appendingPathComponent("template.json"))).flatMap(JSON.parse) else { return nil }
+            var files: [String: String] = [:]
+            let enumerator = FileManager.default.enumerator(at: dir, includingPropertiesForKeys: nil)
+            while let url = enumerator?.nextObject() as? URL {
+                guard ["ts", "tsx"].contains(url.pathExtension) else { continue }
+                let path = String(url.standardizedFileURL.path.dropFirst(dir.standardizedFileURL.path.count + 1))
+                files[path] = try? String(contentsOf: url, encoding: .utf8)
+            }
+            return Template(name: name, summary: meta["summary"]?.string ?? "", main: meta["main"]?.string ?? "App.tsx", files: files)
+        }
+    }()
+
+    public static func named(_ name: String) -> Template? {
+        all.first { $0.name == name.lowercased() }
+    }
+}

@@ -1,0 +1,415 @@
+import Foundation
+import Testing
+@testable import SwiftJSX
+import SwiftJSXAgent
+import SwiftJSXHost
+
+/// A model that follows a script: each step sees the request and returns a
+/// reply. Requests are recorded, so tests can check what the model was sent.
+final class ScriptedProvider: ModelProvider, @unchecked Sendable {
+    typealias Step = @Sendable (ModelRequest) throws -> ModelReply
+    private let lock = NSLock()
+    private var steps: [Step]
+    private(set) var requests: [ModelRequest] = []
+
+    init(_ steps: [Step]) { self.steps = steps }
+
+    func send(_ request: ModelRequest, onEvent: @escaping @Sendable (StreamEvent) -> Void) async throws -> ModelReply {
+        let step: Step = try lock.withLock {
+            requests.append(request)
+            guard !steps.isEmpty else { throw ProviderError.badResponse("script ended") }
+            return steps.removeFirst()
+        }
+        let reply = try step(request)
+        if !reply.message.text.isEmpty { onEvent(.text(reply.message.text)) }
+        return reply
+    }
+
+    var requestCount: Int { lock.withLock { requests.count } }
+    var lastRequest: ModelRequest? { lock.withLock { requests.last } }
+}
+
+/// A reply with tool calls (`[(name, arguments)]`).
+func calls(_ list: [(String, JSON)], text: String = "", usage: Usage = Usage(input: 1_000, output: 200)) -> ScriptedProvider.Step {
+    let message = ChatMessage(role: .assistant, text: text, toolCalls: list.map { name, args in
+        ToolCall(id: "call_\(UUID().uuidString.prefix(8))", name: name, arguments: args.text)
+    })
+    return { _ in ModelReply(message: message, usage: usage, stop: .toolUse) }
+}
+
+/// A final reply with no tool calls.
+func done(_ text: String, usage: Usage = Usage(input: 1_000, output: 50)) -> ScriptedProvider.Step {
+    { _ in ModelReply(message: ChatMessage(role: .assistant, text: text), usage: usage, stop: .endTurn) }
+}
+
+let testModel = ModelPreset(id: "test-model", name: "Test", provider: .openRouter, contextTokens: 200_000,
+                            maxOutputTokens: 8_000, vision: false, nativeTools: true,
+                            prices: ModelPrices(input: 1, output: 5))
+
+let counterApp = """
+import { useState } from "react";
+import { VStack, Text, Button } from "swiftjsx";
+
+export default function App() {
+  const [count, setCount] = useState(0);
+  return (
+    <VStack spacing={12}>
+      <Text>Count: {count}</Text>
+      <Button title="Add" onPress={() => setCount(count + 1)} />
+    </VStack>
+  );
+}
+"""
+
+@MainActor
+@Suite(.serialized) struct AgentTests {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("SwiftJSXAgent-\(UUID().uuidString)")
+
+    func session() async -> EditSession {
+        let session = EditSession(app: .blank(id: "local.agent"), storage: HostStorage(root: root))
+        _ = await session.start()
+        return session
+    }
+
+    // MARK: The loop
+
+    @Test func writesAFileSeesTheResultAndFinishes() async throws {
+        let session = await session()
+        defer { session.close() }
+        let provider = ScriptedProvider([
+            calls([("set_manifest", ["name": "Counter", "icon_symbol": "plus.circle", "icon_color": "blue"]),
+                   ("write_file", ["path": "App.tsx", "content": .string(counterApp)])],
+                  text: "Making a counter."),
+            { request in
+                // The build result came back on the last edit's result.
+                let results = request.messages.suffix(2)
+                #expect(results.allSatisfy { $0.role == .tool })
+                #expect(results.last?.text.contains("no errors. The preview is updated.") == true, "\(results.last?.text ?? "")")
+                return try done("A counter: tap Add.")(request)
+            },
+        ])
+        let agent = Agent(session: session, model: testModel, provider: provider)
+        let outcome = await agent.send("make a counter")
+        #expect(outcome == .finished)
+        #expect(session.app.manifest.name == "Counter")
+        let runtime = try #require(session.runtime)
+        #expect(await eventually { runtime.texts().contains("Count: 0") }, "\(runtime.texts())")
+
+        // The system prompt carries the reference; the person's message carries the app's state.
+        let first = try #require(provider.requests.first)
+        #expect(first.system.contains("# SwiftJSX reference"))
+        #expect(first.messages.first?.text.contains("<app_state>") == true)
+        #expect(first.tools.map(\.name).contains("write_file"))
+        #expect(!first.tools.map(\.name).contains("screenshot"), "no vision, no screenshot tool")
+
+        // Usage and cost: 2 calls, (2,000 in × $1 + 250 out × $5) per million.
+        #expect(agent.usage.input == 2_000 && agent.usage.output == 250)
+        #expect(abs(agent.cost - (2_000 * 1 + 250 * 5) / 1_000_000) < 1e-12)
+        #expect(agent.turns.count == 1 && agent.turns[0].steps == 2)
+
+        // The chat: the person, the reply, what it did, the build status, the last reply.
+        let kinds = agent.transcript.map(\.kind)
+        #expect(kinds.first == .person("make a counter"))
+        #expect(kinds.contains(.activity("Wrote App.tsx", isError: false)))
+        #expect(kinds.contains(.status("Built, no errors", isError: false)))
+        #expect(kinds.last == .reply("A counter: tap Add."))
+    }
+
+    @Test func fixesAnErrorItWasShown() async throws {
+        let session = await session()
+        defer { session.close() }
+        let broken = counterApp.replacingOccurrences(of: "setCount(count + 1)", with: "setCount(count + \"1\")")
+        let provider = ScriptedProvider([
+            calls([("write_file", ["path": "App.tsx", "content": .string(broken)])]),
+            { request in
+                let result = request.messages.last?.text ?? ""
+                #expect(result.contains("App.tsx:"), "the problem has a file and line: \(result)")
+                #expect(result.contains("string"), "\(result)")
+                return try calls([("write_file", ["path": "App.tsx", "content": .string(counterApp)])])(request)
+            },
+            done("Fixed."),
+        ])
+        let agent = Agent(session: session, model: testModel, provider: provider)
+        #expect(await agent.send("make a counter") == .finished)
+        #expect(session.typeDiagnostics.isEmpty)
+        let statuses = agent.transcript.compactMap { entry -> Bool? in
+            if case .status(_, let isError) = entry.kind { return isError } else { return nil }
+        }
+        #expect(statuses == [true, false])
+    }
+
+    @Test func stopsWhenTheSameProblemComesBack() async throws {
+        let session = await session()
+        defer { session.close() }
+        let broken = "export default function App() { return <Nope />; }"
+        let write = calls([("write_file", ["path": "App.tsx", "content": .string(broken)])])
+        let provider = ScriptedProvider([write, write, write, write, write])
+        let agent = Agent(session: session, model: testModel, provider: provider)
+        let outcome = await agent.send("make something")
+        guard case .repeatedProblem(let problem) = outcome else { Issue.record("\(outcome)"); return }
+        #expect(problem.contains("Nope"))
+        #expect(provider.requestCount == 3)
+        if case .notice(let text) = agent.transcript.last?.kind {
+            #expect(text.hasPrefix("Stopped: the same problem"))
+        } else {
+            Issue.record("no notice")
+        }
+    }
+
+    @Test func stopsAfterTheStepLimitAndTheTokenBudget() async throws {
+        let session = await session()
+        defer { session.close() }
+        let look = calls([("list_files", [:])])
+        let provider = ScriptedProvider(Array(repeating: look, count: 10))
+        let agent = Agent(session: session, model: testModel, provider: provider)
+        agent.limits.maxSteps = 3
+        #expect(await agent.send("look around") == .tooManySteps)
+        #expect(provider.requestCount == 3)
+
+        let big = calls([("list_files", [:])], usage: Usage(input: 600_000, output: 1_000))
+        let expensive = ScriptedProvider(Array(repeating: big, count: 10))
+        agent.use(testModel, provider: expensive)
+        agent.limits.maxSteps = 30
+        agent.limits.maxTokens = 1_000_000
+        #expect(await agent.send("look again") == .tokenBudget)
+        #expect(expensive.requestCount == 2)
+    }
+
+    @Test func batchesEditsAndChecksThemTogether() async throws {
+        let session = await session()
+        defer { session.close() }
+        let main = """
+        import { Text } from "swiftjsx";
+        import { greeting } from "./greeting";
+        export default function App() { return <Text>{greeting("Ada")}</Text>; }
+        """
+        let helper = "export function greeting(name: string) { return `Hello, ${name}`; }\n"
+        let provider = ScriptedProvider([
+            // App.tsx first, importing a file that doesn't exist yet: checked together, it's fine.
+            calls([("write_file", ["path": "App.tsx", "content": .string(main)]),
+                   ("write_file", ["path": "greeting.ts", "content": .string(helper)]),
+                   ("read_file", ["path": "greeting.ts"])]),
+            { request in
+                let results = request.messages.suffix(3).map(\.text)
+                #expect(results[0].contains("results below"), "\(results[0])")
+                #expect(results[1].contains("no errors. The preview is updated."), "\(results[1])")
+                #expect(results[2].contains("Hello, ${name}"))
+                return try done("Done.")(request)
+            },
+        ])
+        let agent = Agent(session: session, model: testModel, provider: provider)
+        #expect(await agent.send("greet Ada") == .finished)
+        let runtime = try #require(session.runtime)
+        #expect(await eventually { runtime.texts().contains("Hello, Ada") })
+    }
+
+    @Test func rejectsBadPathsAndBadArguments() async throws {
+        let session = await session()
+        defer { session.close() }
+        let provider = ScriptedProvider([
+            { _ in
+                ModelReply(message: ChatMessage(role: .assistant, toolCalls: [
+                    ToolCall(id: "a", name: "write_file", arguments: #"{"path": "../evil.tsx", "content": "x"}"#),
+                    ToolCall(id: "b", name: "write_file", arguments: #"{"path": "styles.css", "content": "x"}"#),
+                    ToolCall(id: "c", name: "write_file", arguments: #"{"path": "App.tsx", "content": "trunc"#),
+                ]), usage: Usage(), stop: .maxTokens)
+            },
+            { request in
+                let results = request.messages.suffix(3)
+                #expect(results.allSatisfy { $0.isError })
+                #expect(results.last?.text.contains("output limit") == true)
+                return try done("Sorry.")(request)
+            },
+        ])
+        let agent = Agent(session: session, model: testModel, provider: provider)
+        #expect(await agent.send("go") == .finished)
+        #expect(session.app.sources.keys.sorted() == ["App.tsx"])
+    }
+
+    @Test func asksThePersonAndWaitsForTheAnswer() async throws {
+        let session = await session()
+        defer { session.close() }
+        let provider = ScriptedProvider([
+            calls([("ask_user", ["question": "Celsius or Fahrenheit?", "choices": ["Celsius", "Fahrenheit"]])]),
+            { request in
+                #expect(request.messages.last?.text == "They answered: Celsius")
+                return try done("Celsius it is.")(request)
+            },
+        ])
+        let agent = Agent(session: session, model: testModel, provider: provider)
+        let work = Task { await agent.send("a thermometer") }
+        #expect(await eventually { agent.question != nil })
+        #expect(agent.question?.choices == ["Celsius", "Fahrenheit"])
+        agent.answer("Celsius")
+        #expect(await work.value == .finished)
+        #expect(agent.question == nil)
+    }
+
+    @Test func undoPutsTheAppBackAndTellsTheModel() async throws {
+        let session = await session()
+        defer { session.close() }
+        let before = session.app
+        let provider = ScriptedProvider([
+            calls([("write_file", ["path": "App.tsx", "content": .string(counterApp)]),
+                   ("set_manifest", ["name": "Counter"])]),
+            done("Made it."),
+            { request in
+                #expect(request.messages.last?.text.contains("undid your changes") == true)
+                return try done("OK.")(request)
+            },
+        ])
+        let agent = Agent(session: session, model: testModel, provider: provider)
+        await agent.send("make a counter")
+        #expect(session.app.manifest.name == "Counter")
+        #expect(await agent.undo())
+        #expect(session.app.sources == before.sources)
+        #expect(session.app.manifest.name == before.manifest.name)
+        let runtime = try #require(session.runtime)
+        #expect(await eventually { runtime.texts().contains("Describe the app you want.") }, "\(runtime.texts())")
+        await agent.send("what now?")
+        #expect(await agent.undo())
+        #expect(await agent.undo() == false)
+    }
+
+    @Test func retriesWhenTheAPIIsBusyAndReportsFailures() async throws {
+        let session = await session()
+        defer { session.close() }
+        let provider = ScriptedProvider([
+            { _ in throw ProviderError.http(status: 529, message: "Overloaded") },
+            done("Hi."),
+            { _ in throw ProviderError.http(status: 401, message: "bad key") },
+        ])
+        let agent = Agent(session: session, model: testModel, provider: provider)
+        agent.limits.retryDelays = [.milliseconds(10)]
+        #expect(await agent.send("hello") == .finished)
+        #expect(agent.transcript.contains { if case .notice(let t) = $0.kind { t.contains("busy") } else { false } })
+        let outcome = await agent.send("again")
+        guard case .failed(let message) = outcome else { Issue.record("\(outcome)"); return }
+        #expect(message.contains("rejected"))
+    }
+
+    @Test func aRefusalStopsTheTurn() async throws {
+        let session = await session()
+        defer { session.close() }
+        let provider = ScriptedProvider([
+            { _ in ModelReply(message: ChatMessage(role: .assistant), usage: Usage(), stop: .refusal("Not that.")) },
+        ])
+        let agent = Agent(session: session, model: testModel, provider: provider)
+        #expect(await agent.send("something") == .refused("Not that."))
+    }
+
+    @Test func modelsWithoutNativeToolsUseTheTextProtocol() async throws {
+        let session = await session()
+        defer { session.close() }
+        let reply = """
+        I'll write it.
+        <tool name="write_file" path="App.tsx">
+        \(counterApp)
+        </tool>
+        """
+        let provider = ScriptedProvider([
+            { request in
+                // No native tools: they're described in the system prompt instead.
+                #expect(request.tools.isEmpty)
+                #expect(request.system.contains("<tool name=\"write_file\""))
+                return ModelReply(message: ChatMessage(role: .assistant, text: reply), usage: Usage(), stop: .endTurn)
+            },
+            { request in
+                // Results come back as a user message.
+                let last = try #require(request.messages.last)
+                #expect(last.role == .user)
+                #expect(last.text.contains("<tool_result name=\"write_file\""), "\(last.text)")
+                return ModelReply(message: ChatMessage(role: .assistant, text: "Done: a counter."), usage: Usage(), stop: .endTurn)
+            },
+        ])
+        let agent = Agent(session: session, model: .unknown("small-model", provider: .openRouter), provider: provider)
+        #expect(await agent.send("a counter") == .finished)
+        let runtime = try #require(session.runtime)
+        #expect(await eventually { runtime.texts().contains("Count: 0") })
+        // The tool block is hidden in the chat.
+        #expect(agent.transcript.contains { $0.kind == .reply("I'll write it.") })
+    }
+
+    @Test func templatesStartAnApp() async throws {
+        let session = await session()
+        defer { session.close() }
+        let provider = ScriptedProvider([
+            calls([("use_template", ["name": "list-detail"])]),
+            done("Started."),
+        ])
+        let agent = Agent(session: session, model: testModel, provider: provider)
+        #expect(await agent.send("a list app") == .finished)
+        #expect(session.app.sources.keys.sorted() == ["App.tsx", "model.ts"])
+        #expect(session.problems.isEmpty, "\(session.problems)")
+    }
+
+    // MARK: Help content
+
+    /// Every template builds, type-checks and runs without an error.
+    @Test func everyTemplateBuildsAndTypeChecks() async throws {
+        #expect(Templates.all.count >= 6)
+        let session = await session()
+        defer { session.close() }
+        for template in Templates.all {
+            let edits: [Edit] = session.app.sources.keys.filter { template.files[$0] == nil }.map { .delete($0) }
+                + template.files.map { .write($0.key, $0.value) }
+            let report = await session.apply(edits)
+            await session.settle()
+            #expect(report.errors.isEmpty, "\(template.name): \(report.summary)")
+            #expect(session.problems.isEmpty, "\(template.name): \(session.problems)")
+        }
+    }
+
+    /// The code in the reference and the topic pages compiles and type-checks
+    /// (so the agent isn't taught APIs that don't exist).
+    @Test func theDocsExamplesTypeCheck() async throws {
+        let pages = ["reference": Docs.reference].merging(Docs.topics) { a, _ in a }
+        #expect(pages.count >= 10)
+        let session = await session()
+        defer { session.close() }
+        for (name, page) in pages.sorted(by: { $0.key < $1.key }) {
+            for block in page.matches(of: /```tsx\n([\s\S]*?)```/) {
+                let code = String(block.output.1)
+                guard code.contains("export default function App") else { continue }
+                let report = await session.apply([.write("App.tsx", code)])
+                #expect(report.errors.isEmpty, "\(name): \(report.summary)")
+            }
+        }
+    }
+
+    @Test func docsLookup() {
+        #expect(Docs.lookup("canvas").contains("<Canvas"))
+        #expect(Docs.lookup("Sheet").contains("Sheet"))
+        #expect(Docs.lookup("useNavigation").contains("useNavigation"))
+        #expect(Docs.lookup("Gauge").contains("Nothing called"))
+        #expect(Docs.exportNames.contains("VStack"))
+    }
+
+    // MARK: The text tool protocol
+
+    @Test func parsesTextToolCalls() {
+        let tools = [
+            ToolSpec(name: "write_file", description: "", parameters: ["type": "object", "properties": ["path": ["type": "string"], "content": ["type": "string"]], "required": ["path", "content"]]),
+            ToolSpec(name: "set_manifest", description: "", parameters: ["type": "object", "properties": ["name": ["type": "string"]], "required": []]),
+            ToolSpec(name: "read_file", description: "", parameters: ["type": "object", "properties": ["path": ["type": "string"]], "required": ["path"]]),
+        ]
+        let text = """
+        Writing two files.
+        <tool name="write_file" path="App.tsx">
+        ```tsx
+        export default function App() { return null; }
+        ```
+        </tool>
+        <tool name="set_manifest">{"name": "Tips", "network": ["api.example.com"]}</tool>
+        <tool name="read_file" path="a.ts"></tool>
+        All done.
+        """
+        let (shown, calls) = TextToolProvider.parse(text, tools: tools)
+        #expect(calls.map(\.name) == ["write_file", "set_manifest", "read_file"])
+        #expect(calls[0].parsedArguments?["path"]?.string == "App.tsx")
+        #expect(calls[0].parsedArguments?["content"]?.string == "export default function App() { return null; }\n")
+        #expect(calls[1].parsedArguments?["network"]?[0]?.string == "api.example.com")
+        #expect(calls[2].parsedArguments?["path"]?.string == "a.ts")
+        #expect(shown.contains("Writing two files.") && shown.contains("All done.") && !shown.contains("<tool"))
+    }
+}

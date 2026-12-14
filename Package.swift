@@ -10,6 +10,8 @@ let package = Package(
         .library(name: "SwiftJSXCompiler", targets: ["SwiftJSXCompiler"]),
         // Hosting mini-apps: manifests, packages, launching guests.
         .library(name: "SwiftJSXHost", targets: ["SwiftJSXHost"]),
+        // The agent that builds mini-apps on the phone: provider adapters, tools, guardrails.
+        .library(name: "SwiftJSXAgent", targets: ["SwiftJSXAgent"]),
     ],
     targets: [
         .target(name: "SwiftJSX", dependencies: ["SwiftJSXNodeAPI"], resources: [.copy("Resources/runtime.js"), .copy("Resources/runtime.production.js"), .copy("Resources/libraries")]),
@@ -21,8 +23,9 @@ let package = Package(
             .copy("Resources/guest-libs.json"), .copy("Resources/swiftjsx-types.json"),
         ]),
         .target(name: "SwiftJSXHost", dependencies: ["SwiftJSX", "SwiftJSXCompiler"]),
+        .target(name: "SwiftJSXAgent", dependencies: ["SwiftJSX", "SwiftJSXCompiler", "SwiftJSXHost"], resources: [.copy("Resources/agent")]),
         .executableTarget(name: "Demo", dependencies: ["SwiftJSX"]),
-        .testTarget(name: "SwiftJSXTests", dependencies: ["SwiftJSX", "SwiftJSXCompiler", "SwiftJSXHost"]),
+        .testTarget(name: "SwiftJSXTests", dependencies: ["SwiftJSX", "SwiftJSXCompiler", "SwiftJSXHost", "SwiftJSXAgent"]),
     ],
     cxxLanguageStandard: .cxx20
 )

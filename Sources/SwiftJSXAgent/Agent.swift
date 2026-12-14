@@ -1,0 +1,393 @@
+import Foundation
+import Observation
+import SwiftJSXHost
+
+/// The agent that builds an app: our own tool loop over any model, with the
+/// app open in an `EditSession`. The feedback (build, type and runtime
+/// errors after every edit; the view tree; screenshots) does the heavy
+/// lifting, so a cheaper model needs more turns rather than more intelligence.
+@MainActor @Observable
+public final class Agent {
+    /// Guardrails for one request (one message from the person).
+    public struct Limits: Sendable {
+        /// Model calls per request.
+        public var maxSteps = 30
+        /// Tokens per request, cached input included.
+        public var maxTokens = 2_000_000
+        /// Stop when the same problem comes back this many times in a row.
+        public var maxRepeatedProblem = 3
+        /// Retries of a failed model call (rate limits, overload).
+        public var maxRetries = 3
+        public var retryDelays: [Duration] = [.seconds(2), .seconds(8), .seconds(20)]
+
+        public init() {}
+    }
+
+    /// What the chat shows.
+    public struct Entry: Identifiable, Sendable, Hashable {
+        public enum Kind: Sendable, Hashable {
+            case person(String)
+            /// The agent's words (streamed in as they're written).
+            case reply(String)
+            /// A tool it used, in a few words ("Wrote App.tsx").
+            case activity(String, isError: Bool)
+            /// The build result after its edits.
+            case status(String, isError: Bool)
+            /// A guardrail stopped it, an API failed, or the person undid a turn.
+            case notice(String)
+        }
+        public let id: Int
+        public var kind: Kind
+    }
+
+    /// One request and what it cost, with the app as it was before (undo).
+    public struct Turn: Sendable {
+        public let prompt: String
+        public let before: MiniApp
+        public var usage = Usage()
+        public var cost: Double?
+        public var steps = 0
+        public var outcome: Outcome = .finished
+    }
+
+    public enum Outcome: Sendable, Hashable {
+        case finished
+        case tooManySteps
+        case tokenBudget
+        case repeatedProblem(String)
+        case refused(String?)
+        case failed(String)
+        case cancelled
+    }
+
+    public let session: EditSession
+    public private(set) var model: ModelPreset
+    public var limits = Limits()
+    public private(set) var transcript: [Entry] = []
+    /// The conversation as the model sees it.
+    public private(set) var history: [ChatMessage] = []
+    public private(set) var turns: [Turn] = []
+    public private(set) var isRunning = false
+    /// A question from `ask_user`, waiting for `answer(_:)`.
+    public private(set) var question: (text: String, choices: [String])?
+    /// Everything this agent has used, and what it cost.
+    public private(set) var usage = Usage()
+    public private(set) var cost: Double = 0
+
+    @ObservationIgnored private var provider: ModelProvider
+    @ObservationIgnored private let toolbox: Toolbox
+    @ObservationIgnored private var nextID = 0
+    @ObservationIgnored private var pendingNote: String?
+    @ObservationIgnored private var answerContinuation: CheckedContinuation<String, Never>?
+    @ObservationIgnored private var task: Task<Outcome, Never>?
+
+    public init(session: EditSession, model: ModelPreset, provider: ModelProvider) {
+        self.session = session
+        self.model = model
+        self.provider = model.nativeTools ? provider : TextToolProvider(wrapping: provider)
+        toolbox = Toolbox(session: session, model: model)
+        toolbox.askUser = { [weak self] question, choices in
+            await self?.ask(question, choices) ?? "(no answer)"
+        }
+    }
+
+    /// The provider for a preset and its key.
+    public static func provider(for model: ModelPreset, key: String?, session: URLSession = .shared) -> ModelProvider {
+        switch model.provider.kind {
+        case .anthropic: AnthropicProvider(config: model.provider, key: key, session: session)
+        case .openAICompatible: OpenAICompatibleProvider(config: model.provider, key: key, session: session)
+        }
+    }
+
+    /// Switches model (the conversation carries over).
+    public func use(_ model: ModelPreset, provider: ModelProvider) {
+        self.model = model
+        self.provider = model.nativeTools ? provider : TextToolProvider(wrapping: provider)
+        toolbox.model = model
+    }
+
+    // MARK: Requests
+
+    /// Sends the person's message and works until the app does what they
+    /// asked, a guardrail stops it, or it's cancelled.
+    @discardableResult
+    public func send(_ text: String) async -> Outcome {
+        guard !isRunning else { return .failed("Already working") }
+        isRunning = true
+        let task = Task { await self.work(text) }
+        self.task = task
+        let outcome = await task.value
+        self.task = nil
+        isRunning = false
+        return outcome
+    }
+
+    /// Stops the current request (after the model call or tool in flight).
+    public func cancel() {
+        task?.cancel()
+        if let answerContinuation {
+            self.answerContinuation = nil
+            question = nil
+            answerContinuation.resume(returning: "(The person didn't answer and stopped you.)")
+        }
+    }
+
+    /// Answers the question from `ask_user`.
+    public func answer(_ text: String) {
+        guard let answerContinuation else { return }
+        self.answerContinuation = nil
+        question = nil
+        add(.person(text))
+        answerContinuation.resume(returning: text)
+    }
+
+    /// Puts the app back to how it was before the last request.
+    @discardableResult
+    public func undo() async -> Bool {
+        guard !isRunning, let turn = turns.popLast() else { return false }
+        await session.restore(turn.before)
+        add(.notice("Undid “\(turn.prompt)”"))
+        pendingNote = (pendingNote.map { $0 + "\n" } ?? "")
+            + "(The person undid your changes for “\(turn.prompt)”: the files are back to how they were before it.)"
+        return true
+    }
+
+    private func work(_ text: String) async -> Outcome {
+        add(.person(text))
+        var turn = Turn(prompt: text, before: session.app)
+        var message = text
+        if let pendingNote { message = pendingNote + "\n\n" + message }
+        pendingNote = nil
+        history.append(.user(message + "\n\n" + appState()))
+
+        var repeated = 0
+        var lastProblem: String?
+        var outcome = Outcome.finished
+        loop: while true {
+            if turn.steps >= limits.maxSteps { outcome = .tooManySteps; break }
+            if turn.usage.total >= limits.maxTokens { outcome = .tokenBudget; break }
+            if Task.isCancelled { outcome = .cancelled; break }
+            turn.steps += 1
+            let reply: ModelReply
+            do {
+                reply = try await call()
+            } catch is CancellationError {
+                outcome = .cancelled; break
+            } catch let error as URLError where error.code == .cancelled {
+                outcome = .cancelled; break
+            } catch {
+                outcome = .failed("\(error)"); break
+            }
+            turn.usage = turn.usage + reply.usage
+            usage = usage + reply.usage
+            let replyCost = reply.usage.cost(model.prices)
+            if let replyCost {
+                turn.cost = (turn.cost ?? 0) + replyCost
+                cost += replyCost
+            }
+            history.append(reply.message)
+            if case .refusal(let why) = reply.stop {
+                outcome = .refused(why); break
+            }
+            let calls = reply.message.toolCalls
+            if calls.isEmpty { outcome = .finished; break }
+            if Task.isCancelled {
+                history += calls.map { .toolResult($0, "(Cancelled by the person.)", isError: true) }
+                outcome = .cancelled; break
+            }
+            var results = await toolbox.run(calls)
+            if reply.stop == .maxTokens {
+                // A reply cut off mid-call: say why its arguments didn't parse.
+                results = results.map { r in
+                    guard r.isError else { return r }
+                    var r = r
+                    r.text += " Your reply hit the output limit: write smaller files, one per reply."
+                    return r
+                }
+            }
+            history += results
+            for (call, result) in zip(calls, results) { add(.activity(Self.describe(call, result), isError: result.isError)) }
+            if calls.contains(where: { Toolbox.editTools.contains($0.name) }) {
+                let failing = toolbox.lastProblem != nil
+                add(.status(session.lastBuild == nil ? "Not built" : (failing ? "Problem: " + (toolbox.lastProblem ?? "").split(separator: "\n").prefix(2).joined(separator: " ") : "Built, no errors"), isError: failing))
+                if let problem = toolbox.lastProblem, problem == lastProblem {
+                    repeated += 1
+                    if repeated + 1 >= limits.maxRepeatedProblem { outcome = .repeatedProblem(problem); break loop }
+                } else {
+                    repeated = 0
+                }
+                lastProblem = toolbox.lastProblem
+            }
+        }
+        turn.outcome = outcome
+        turns.append(turn)
+        if let notice = Self.notice(outcome) { add(.notice(notice)) }
+        return outcome
+    }
+
+    /// One model call, streamed into the transcript, retried when the API is busy.
+    private func call() async throws -> ModelReply {
+        let request = ModelRequest(system: systemPrompt(), messages: contextWindow(), tools: toolbox.specs, model: model)
+        var attempt = 0
+        while true {
+            let replyID = add(.reply(""))
+            let (stream, continuation) = AsyncStream<StreamEvent>.makeStream()
+            let pump = Task { @MainActor [weak self] in
+                for await event in stream {
+                    if case .text(let piece) = event { self?.append(piece, to: replyID) }
+                }
+            }
+            do {
+                let reply = try await provider.send(request) { continuation.yield($0) }
+                continuation.finish()
+                await pump.value
+                // The reply as the model wrote it (text protocol tool blocks are hidden in the UI).
+                let shown = model.nativeTools ? reply.message.text : TextToolProvider.parse(reply.message.text, tools: request.tools).text
+                setReply(shown, id: replyID)
+                return reply
+            } catch {
+                continuation.finish()
+                await pump.value
+                remove(replyID)
+                if let error = error as? ProviderError, error.isTransient, attempt < limits.maxRetries, !Task.isCancelled {
+                    let delay = limits.retryDelays[min(attempt, limits.retryDelays.count - 1)]
+                    attempt += 1
+                    add(.notice("The model's API is busy; trying again in \(Int(delay / .seconds(1))) s…"))
+                    try await Task.sleep(for: delay)
+                    continue
+                }
+                throw error
+            }
+        }
+    }
+
+    /// The history to send: all of it, unless it's getting too big for the
+    /// model's context, when old tool output (file contents, trees,
+    /// screenshots) is elided first.
+    private func contextWindow() -> [ChatMessage] {
+        let budget = Int(Double(model.contextTokens) * 0.6)
+        func estimate(_ messages: [ChatMessage]) -> Int {
+            messages.reduce(0) { $0 + ($1.text.utf8.count + $1.toolCalls.reduce(0) { $0 + $1.arguments.utf8.count }) / 3 + $1.images.count * 1_600 }
+        }
+        var messages = history
+        guard estimate(messages) > budget else { return messages }
+        let keep = 6
+        for i in messages.indices.dropLast(keep) where messages[i].role == .tool {
+            messages[i].text = "(Old output elided to save space: call the tool again if you need it.)"
+            messages[i].images = []
+        }
+        for i in messages.indices.dropLast(keep) where messages[i].role == .assistant {
+            for j in messages[i].toolCalls.indices where messages[i].toolCalls[j].arguments.count > 400 {
+                messages[i].toolCalls[j].arguments = "{\"note\":\"elided\"}"
+            }
+            messages[i].native = nil
+        }
+        return messages
+    }
+
+    // MARK: Prompt
+
+    public func systemPrompt() -> String {
+        Self.instructions + "\n\n# SwiftJSX reference\n\n" + Docs.reference
+    }
+
+    /// Where things stand, sent with each of the person's messages.
+    func appState() -> String {
+        let m = session.app.manifest
+        var lines = ["<app_state>", "Name: \(m.name). Main file: \(m.main). Permissions: [\(m.permissions.map(\.rawValue).joined(separator: ", "))]. Network: [\(m.network.joined(separator: ", "))].", "Files:"]
+        for path in session.app.sources.keys.sorted() {
+            lines.append("- \(path) (\(session.app.sources[path]!.split(separator: "\n", omittingEmptySubsequences: false).count) lines)")
+        }
+        let problems = session.problems
+        lines.append(problems.isEmpty ? "It builds and runs with no problems." : "Current problems:\n" + problems.prefix(3).joined(separator: "\n\n"))
+        lines.append("</app_state>")
+        return lines.joined(separator: "\n")
+    }
+
+    static let instructions = """
+    You are the builder inside SwiftJSX, an iPhone app where people describe a small app and you make it. You write it in TypeScript and React (TSX) with SwiftJSX components, which render as native SwiftUI. The person watches a live preview that updates after each of your edits. They aren't a developer: never show them code, and keep your replies short (a sentence or two on what you made or changed, and what to try).
+
+    # How to work
+
+    1. For a new app, start from the closest template (use_template) unless it's tiny, and give it a name and an icon (set_manifest).
+    2. Write whole files with write_file. Keep each file under 250 lines: put screens, components and logic in their own files.
+    3. After your edits you get the build, type and runtime results. Fix every error before you finish, one at a time.
+    4. When the layout matters, check it with view_tree (or screenshot).
+    5. When it works, reply with a short summary and no tool calls. Don't ask for confirmation of things you can decide.
+
+    # Rules
+
+    - The main file (App.tsx) must `export default function App()`.
+    - Imports: "react", "swiftjsx", and only these preinstalled libraries: zustand (and zustand/middleware), @tanstack/react-query, date-fns, valibot, immer, nanoid, jotai. Your own files by relative path ("./store"). Nothing else is installed.
+    - There is no DOM or HTML: no div, span, document, window or CSS. Lay out with VStack, HStack, ZStack, Form, List and ScrollView, and style with props.
+    - Save data that should outlast a restart with usePersistentState, localStorage, or zustand's persist middleware.
+    - fetch only reaches hosts listed in the manifest's network (set_manifest). Prefer apps that work offline; use only free APIs that need no key.
+    - The `native` APIs aren't available to apps.
+    - Use ask_user only when a choice really matters to the person.
+    """
+
+    // MARK: Transcript
+
+    @discardableResult
+    private func add(_ kind: Entry.Kind) -> Int {
+        nextID += 1
+        transcript.append(Entry(id: nextID, kind: kind))
+        return nextID
+    }
+
+    private func append(_ piece: String, to id: Int) {
+        guard let i = transcript.lastIndex(where: { $0.id == id }), case .reply(let text) = transcript[i].kind else { return }
+        transcript[i].kind = .reply(text + piece)
+    }
+
+    private func setReply(_ text: String, id: Int) {
+        guard let i = transcript.lastIndex(where: { $0.id == id }) else { return }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { transcript.remove(at: i) } else { transcript[i].kind = .reply(trimmed) }
+    }
+
+    private func remove(_ id: Int) {
+        transcript.removeAll { $0.id == id }
+    }
+
+    private func ask(_ text: String, _ choices: [String]) async -> String {
+        add(.reply(text + (choices.isEmpty ? "" : "\n" + choices.map { "• \($0)" }.joined(separator: "\n"))))
+        return await withCheckedContinuation { continuation in
+            answerContinuation = continuation
+            question = (text, choices)
+        }
+    }
+
+    static func describe(_ call: ToolCall, _ result: ChatMessage) -> String {
+        let args = call.parsedArguments
+        let path = args?["path"]?.string ?? ""
+        let failed = result.isError ? " (failed)" : ""
+        switch call.name {
+        case "write_file": return "Wrote \(path)\(failed)"
+        case "read_file": return "Read \(path)\(failed)"
+        case "delete_file": return "Deleted \(path)\(failed)"
+        case "set_manifest": return "Changed the name, icon or permissions\(failed)"
+        case "use_template": return "Started from the \(args?["name"]?.string ?? "") template\(failed)"
+        case "list_files": return "Looked at the files"
+        case "check": return "Checked for problems"
+        case "view_tree": return "Looked at the preview"
+        case "screenshot": return "Took a screenshot\(failed)"
+        case "logs": return "Read the console"
+        case "docs": return "Read the docs on \(args?["topic"]?.string ?? "")"
+        case "ask_user": return "Asked you a question"
+        default: return "\(call.name)\(failed)"
+        }
+    }
+
+    static func notice(_ outcome: Outcome) -> String? {
+        switch outcome {
+        case .finished: nil
+        case .tooManySteps: "Stopped: that took too many steps. Say “keep going” to continue, or describe what to change."
+        case .tokenBudget: "Stopped: this request used its token budget. Say “keep going” to continue."
+        case .repeatedProblem(let problem): "Stopped: the same problem came back three times. " + problem.split(separator: "\n").prefix(2).joined(separator: " ")
+        case .refused(let why): "The model declined" + (why.map { ": \($0)" } ?? ".")
+        case .failed(let message): message
+        case .cancelled: "Stopped."
+        }
+    }
+}

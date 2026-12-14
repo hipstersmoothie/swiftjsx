@@ -1,0 +1,292 @@
+import Foundation
+import SwiftJSX
+import SwiftJSXCompiler
+import SwiftJSXHost
+
+/// The agent's tools, all local, over the app open in an `EditSession`.
+///
+/// Edits made in one reply (write_file, delete_file, set_manifest,
+/// use_template) are applied together, then the app is rebuilt, hot-updated
+/// and type-checked once; the result goes back with the last of them. So a
+/// reply that writes three files that import each other is checked as a
+/// whole, not file by file.
+@MainActor
+public final class Toolbox {
+    public let session: EditSession
+    public var model: ModelPreset
+    /// Asks the person a question (with optional choices) and returns their answer.
+    public var askUser: (@MainActor (String, [String]) async -> String)?
+    /// The first problem after the last build (for the repeated-error guardrail).
+    public private(set) var lastProblem: String?
+    /// Files are kept small, so weak models can write them whole.
+    public static let softLineLimit = 250
+
+    public init(session: EditSession, model: ModelPreset) {
+        self.session = session
+        self.model = model
+    }
+
+    public static let editTools: Set<String> = ["write_file", "delete_file", "set_manifest", "use_template"]
+
+    public var specs: [ToolSpec] {
+        var tools: [ToolSpec] = [
+            ToolSpec(name: "list_files", description: "The app's manifest and its files with their line counts.",
+                     parameters: ["type": "object", "properties": [:], "required": []]),
+            ToolSpec(name: "read_file", description: "A file of the app, in full.",
+                     parameters: ["type": "object", "properties": ["path": ["type": "string", "description": "Like \"App.tsx\" or \"screens/Home.tsx\""]], "required": ["path"]]),
+            ToolSpec(name: "write_file",
+                     description: "Creates or replaces a file with its whole new content (.tsx or .ts). Keep files under \(Self.softLineLimit) lines: split bigger ones. After your edits the app rebuilds and you get the build, type and runtime errors.",
+                     parameters: ["type": "object", "properties": [
+                        "path": ["type": "string", "description": "Relative to the app, like \"App.tsx\" or \"components/Row.tsx\""],
+                        "content": ["type": "string", "description": "The whole file"],
+                     ], "required": ["path", "content"]]),
+            ToolSpec(name: "delete_file", description: "Deletes a file.",
+                     parameters: ["type": "object", "properties": ["path": ["type": "string"]], "required": ["path"]]),
+            ToolSpec(name: "set_manifest",
+                     description: "Changes the app's name, description, icon, permissions or network hosts. Only the fields you pass change.",
+                     parameters: ["type": "object", "properties": [
+                        "name": ["type": "string", "description": "Short, like a home screen name"],
+                        "description": ["type": "string"],
+                        "icon_symbol": ["type": "string", "description": "An SF Symbol name, like \"checklist\" or \"cup.and.saucer.fill\""],
+                        "icon_color": ["type": "string", "description": "red, orange, yellow, green, mint, teal, cyan, blue, indigo, purple, pink, brown, gray or #rrggbb"],
+                        "permissions": ["type": "array", "items": ["type": "string", "enum": ["notifications", "location", "clipboard"]],
+                                        "description": "The whole list of device features it needs"],
+                        "network": ["type": "array", "items": ["type": "string"],
+                                    "description": "The whole list of hosts it fetches from (images too), like \"api.example.com\" or \"*.example.com\". Others are blocked."],
+                     ], "required": []]),
+            ToolSpec(name: "use_template",
+                     description: "Replaces the app's files with a starter template to fill in: \(Templates.all.map { "\($0.name) (\($0.summary))" }.joined(separator: "; ")).",
+                     parameters: ["type": "object", "properties": ["name": ["type": "string", "enum": .array(Templates.all.map { .string($0.name) })]], "required": ["name"]]),
+            ToolSpec(name: "check", description: "Every current problem: build errors, all type errors, the runtime error, and warnings from the app's console.",
+                     parameters: ["type": "object", "properties": [:], "required": []]),
+            ToolSpec(name: "view_tree",
+                     description: "What the preview shows now, as an outline of views with their text, props and frames.",
+                     parameters: ["type": "object", "properties": [:], "required": []]),
+            ToolSpec(name: "logs", description: "The app's recent console output.",
+                     parameters: ["type": "object", "properties": [:], "required": []]),
+            ToolSpec(name: "docs",
+                     description: "SwiftJSX documentation: a topic (\(Docs.topicNames.joined(separator: ", "))) or the declaration of a component, hook or function by name (\"Sheet\", \"useNavigation\").",
+                     parameters: ["type": "object", "properties": ["topic": ["type": "string"]], "required": ["topic"]]),
+            ToolSpec(name: "ask_user",
+                     description: "Asks the person something you can't decide yourself, with a few choices when you can offer them. Use it rarely.",
+                     parameters: ["type": "object", "properties": [
+                        "question": ["type": "string"],
+                        "choices": ["type": "array", "items": ["type": "string"]],
+                     ], "required": ["question"]]),
+        ]
+        if model.vision {
+            tools.insert(ToolSpec(name: "screenshot", description: "An image of the preview as it is now.",
+                                  parameters: ["type": "object", "properties": [:], "required": []]), at: 8)
+        }
+        return tools
+    }
+
+    /// Runs one reply's tool calls in order, returning one result message per call.
+    public func run(_ calls: [ToolCall]) async -> [ChatMessage] {
+        var results: [ChatMessage?] = Array(repeating: nil, count: calls.count)
+        var pending: [(index: Int, call: ToolCall, edits: [Edit], note: String)] = []
+
+        func flush() async {
+            guard !pending.isEmpty else { return }
+            let edits = pending.flatMap(\.edits)
+            let report = await session.apply(edits)
+            await session.settle()
+            let summary = self.describe(report)
+            for (n, item) in pending.enumerated() {
+                let isLast = n == pending.count - 1
+                results[item.index] = .toolResult(item.call, isLast ? item.note + "\n\n" + summary : item.note + " (results below, with your last edit)")
+            }
+            pending = []
+        }
+
+        for (index, call) in calls.enumerated() {
+            guard let args = call.parsedArguments?.object else {
+                await flush()
+                results[index] = .toolResult(call, "The arguments aren't valid JSON (\(call.arguments.prefix(80))…). Call \(call.name) again with a JSON object.", isError: true)
+                continue
+            }
+            if Self.editTools.contains(call.name) {
+                switch edits(for: call.name, args) {
+                case .success(let (edits, note)): pending.append((index, call, edits, note))
+                case .failure(let message):
+                    await flush()
+                    results[index] = .toolResult(call, message.text, isError: true)
+                }
+                continue
+            }
+            await flush()
+            results[index] = await perform(call, args)
+        }
+        await flush()
+        return results.enumerated().map { $1 ?? .toolResult(calls[$0], "(not run)", isError: true) }
+    }
+
+    struct Message: Error { let text: String }
+
+    private func edits(for name: String, _ args: [String: JSON]) -> Result<([Edit], String), Message> {
+        switch name {
+        case "write_file":
+            guard let path = args["path"]?.string.map(Self.normalize), let content = args["content"]?.string else {
+                return .failure(Message(text: "write_file needs \"path\" and \"content\"."))
+            }
+            if let problem = Self.pathProblem(path) { return .failure(Message(text: problem)) }
+            let lines = content.split(separator: "\n", omittingEmptySubsequences: false).count
+            let note = "Wrote \(path) (\(lines) lines)." + (lines > Self.softLineLimit ? " It's long: split it into smaller files next time you change it." : "")
+            return .success(([.write(path, content)], note))
+        case "delete_file":
+            guard let path = args["path"]?.string.map(Self.normalize) else { return .failure(Message(text: "delete_file needs \"path\".")) }
+            guard session.app.sources[path] != nil else { return .failure(Message(text: "There's no \(path). Files: \(fileList)")) }
+            return .success(([.delete(path)], "Deleted \(path)."))
+        case "set_manifest":
+            var changes: [String] = []
+            let edit = Edit.manifest { manifest in
+                if let name = args["name"]?.string { manifest.name = name }
+                if let description = args["description"]?.string { manifest.description = description }
+                if let symbol = args["icon_symbol"]?.string { manifest.icon.symbol = symbol; manifest.icon.image = nil }
+                if let color = args["icon_color"]?.string { manifest.icon.color = color }
+                if let permissions = args["permissions"]?.array?.compactMap(\.string) {
+                    manifest.permissions = permissions.compactMap(GuestCapability.init(rawValue:))
+                }
+                if let network = args["network"]?.array?.compactMap(\.string) { manifest.network = network }
+            }
+            for key in ["name", "description", "icon_symbol", "icon_color", "permissions", "network"] where args[key] != nil { changes.append(key) }
+            if let unknown = args["permissions"]?.array?.compactMap(\.string).filter({ GuestCapability(rawValue: $0) == nil }), !unknown.isEmpty {
+                return .failure(Message(text: "Unknown permissions: \(unknown.joined(separator: ", ")). Use notifications, location or clipboard."))
+            }
+            return .success(([edit], changes.isEmpty ? "Nothing to change." : "Changed the manifest (\(changes.joined(separator: ", ")))."))
+        case "use_template":
+            guard let name = args["name"]?.string, let template = Templates.named(name) else {
+                return .failure(Message(text: "No such template. Templates: \(Templates.all.map(\.name).joined(separator: ", "))"))
+            }
+            var edits: [Edit] = session.app.sources.keys.filter { template.files[$0] == nil }.map { .delete($0) }
+            edits += template.files.map { .write($0.key, $0.value) }
+            let main = template.main
+            edits.append(.manifest { $0.main = main })
+            return .success((edits, "Started from the \(name) template: \(template.files.keys.sorted().joined(separator: ", ")). Read the files, then change them into the app the person asked for."))
+        default:
+            return .failure(Message(text: "Unknown edit tool \(name)."))
+        }
+    }
+
+    private func perform(_ call: ToolCall, _ args: [String: JSON]) async -> ChatMessage {
+        switch call.name {
+        case "list_files":
+            let m = session.app.manifest
+            var lines = ["Manifest: name \"\(m.name)\", main \(m.main), icon \(m.icon.symbol ?? "-") on \(m.icon.color ?? "-"), permissions [\(m.permissions.map(\.rawValue).joined(separator: ", "))], network [\(m.network.joined(separator: ", "))]", "Files:"]
+            for path in session.app.sources.keys.sorted() {
+                lines.append("- \(path) (\(session.app.sources[path]!.split(separator: "\n", omittingEmptySubsequences: false).count) lines)")
+            }
+            return .toolResult(call, lines.joined(separator: "\n"))
+        case "read_file":
+            guard let path = args["path"]?.string.map(Self.normalize) else { return .toolResult(call, "read_file needs \"path\".", isError: true) }
+            guard let text = session.app.sources[path] else {
+                return .toolResult(call, "There's no \(path). Files: \(fileList)", isError: true)
+            }
+            return .toolResult(call, text)
+        case "check":
+            await session.settle()
+            var lines = [session.lastBuild.map { _ in "Build and type check:" } ?? "Not built yet."]
+            let problems = session.problems
+            lines.append(problems.isEmpty ? "No problems." : problems.joined(separator: "\n\n"))
+            let warnings = (session.runtime?.logs ?? []).filter { $0.level == "warn" || $0.level == "error" }.suffix(10)
+            if !warnings.isEmpty { lines.append("Console warnings and errors:\n" + warnings.map { "[\($0.level)] \($0.message)" }.joined(separator: "\n")) }
+            return .toolResult(call, lines.joined(separator: "\n\n"))
+        case "view_tree":
+            guard let runtime = session.runtime else { return .toolResult(call, "The app isn't running (it hasn't built yet).", isError: true) }
+            await session.settle()
+            var outline = runtime.viewTree().outline()
+            if outline.count > 12_000 { outline = String(outline.prefix(12_000)) + "\n… (cut: the tree is long)" }
+            return .toolResult(call, outline.isEmpty ? "(nothing rendered)" : outline)
+        case "screenshot":
+            guard let runtime = session.runtime else { return .toolResult(call, "The app isn't running.", isError: true) }
+            await session.settle()
+            let png = runtime.screenshot(scale: 1) ?? runtime.renderImage(size: CGSize(width: 393, height: 852), scale: 1).flatMap(Self.png)
+            guard let png else { return .toolResult(call, "Couldn't take a screenshot; use view_tree.", isError: true) }
+            return .toolResult(call, "The preview:", images: [png])
+        case "logs":
+            let logs = (session.runtime?.logs ?? []).suffix(50)
+            return .toolResult(call, logs.isEmpty ? "(no console output)" : logs.map { "[\($0.level)] \($0.message)" }.joined(separator: "\n"))
+        case "docs":
+            let topic = args["topic"]?.string ?? ""
+            return .toolResult(call, Docs.lookup(topic))
+        case "ask_user":
+            guard let question = args["question"]?.string else { return .toolResult(call, "ask_user needs \"question\".", isError: true) }
+            let choices = args["choices"]?.array?.compactMap(\.string) ?? []
+            guard let askUser else { return .toolResult(call, "The person isn't available: decide yourself and say what you chose.") }
+            let answer = await askUser(question, choices)
+            return .toolResult(call, "They answered: \(answer)")
+        default:
+            return .toolResult(call, "There's no tool called \(call.name). Tools: \(specs.map(\.name).joined(separator: ", "))", isError: true)
+        }
+    }
+
+    /// The build/type/runtime result after edits: one problem at a time,
+    /// with a hint when there's an obvious fix.
+    func describe(_ report: EditReport) -> String {
+        var problems: [String] = report.errors.map { d in
+            let hint = Self.hint(for: d.message).map { "\nHint: \($0)" } ?? ""
+            return d.description + hint
+        }
+        if let error = session.runtime?.error { problems.append("Runtime error (the app crashed):\n\(error)") }
+        lastProblem = problems.first.map { String($0.prefix(300)) }
+        let status = report.statusLine
+        guard let first = problems.first else {
+            return "\(status). The preview is updated."
+        }
+        let more = problems.count > 1 ? "\n\n(\(problems.count - 1) more problem\(problems.count == 2 ? "" : "s"): fix this one first, or call check to see all.)" : ""
+        return "\(status). The first problem:\n\n\(first)\(more)"
+    }
+
+    /// The fix for errors weak models make over and over.
+    static func hint(for message: String) -> String? {
+        let m = message.lowercased()
+        if m.contains("cannot find module") || m.contains("can't resolve") || m.contains("could not resolve") {
+            return "Apps can import react, swiftjsx, the preinstalled libraries (zustand, @tanstack/react-query, date-fns, valibot, immer, nanoid, jotai) and their own files by relative path (\"./store\"). Nothing else is installed."
+        }
+        if m.contains("has no exported member") && m.contains("swiftjsx") {
+            return "That isn't part of SwiftJSX. Call docs with what you need (\"lists\", \"navigation\", \"controls\") to see what is."
+        }
+        if m.contains("document") && m.contains("cannot find name") || m.contains("'window'") {
+            return "There's no DOM: no document, div or CSS. Use SwiftJSX views (VStack, Text, Button…)."
+        }
+        if m.contains("jsx element type") && (m.contains("div") || m.contains("span")) || m.contains("property 'div'") {
+            return "There are no HTML elements. Use VStack/HStack for layout and Text for text."
+        }
+        if m.contains("must export the app's root component") {
+            return "The main file needs `export default function App() { … }`."
+        }
+        return nil
+    }
+
+    private var fileList: String { session.app.sources.keys.sorted().joined(separator: ", ") }
+
+    static func normalize(_ path: String) -> String {
+        var p = path.trimmingCharacters(in: .whitespaces)
+        while p.hasPrefix("./") || p.hasPrefix("/") { p = String(p.drop { $0 == "." || $0 == "/" }) }
+        if p.hasPrefix("source/") { p = String(p.dropFirst("source/".count)) }
+        return p
+    }
+
+    static func pathProblem(_ path: String) -> String? {
+        if path.isEmpty { return "The path is empty." }
+        if path.contains("..") { return "Paths stay inside the app (no \"..\")." }
+        if !(path.hasSuffix(".tsx") || path.hasSuffix(".ts")) { return "Only .tsx and .ts files: \(path) isn't one. (Data goes in a .ts file as an exported constant.)" }
+        if path == MiniApp.entryFile { return "\(path) is made by the host; use another name." }
+        return nil
+    }
+
+    static func png(_ image: CGImage) -> Data? {
+        #if canImport(UIKit)
+        UIImage(cgImage: image).pngData()
+        #else
+        let rep = NSBitmapImageRep(cgImage: image)
+        return rep.representation(using: .png, properties: [:])
+        #endif
+    }
+}
+
+#if canImport(UIKit)
+import UIKit
+#else
+import AppKit
+#endif
