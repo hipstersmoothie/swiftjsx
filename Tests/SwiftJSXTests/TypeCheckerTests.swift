@@ -27,6 +27,30 @@ import SwiftJSXCompiler
         #expect(error.frame?.contains("> 17 |") == true)
     }
 
+    /// A file that imports one that doesn't exist yet is re-checked once it
+    /// does (an agent often writes App.tsx before the files it imports).
+    @Test func addingAMissingFileReChecksItsImporters() async throws {
+        let checker = TypeChecker()
+        var files = ["App.tsx": """
+        import { Text } from "swiftjsx";
+        import { greeting } from "./lib/greeting";
+        export default function App() { return <Text>{greeting("Ada")}</Text>; }
+        """]
+        let missing = try await checker.check(files: files)
+        #expect(missing.errors.first?.message.contains("Cannot find module './lib/greeting'") == true, "\(missing.diagnostics)")
+
+        files["lib/greeting.ts"] = "export function greeting(name: string) { return `Hi ${name}`; }\n"
+        let added = try await checker.check(files: files)
+        #expect(added.checkedFiles.contains("App.tsx"), "\(added.checkedFiles)")
+        #expect(added.errors.isEmpty, "\(added.diagnostics)")
+
+        // And the other way: deleting it brings the error back to App.tsx.
+        files["lib/greeting.ts"] = nil
+        let deleted = try await checker.check(files: files)
+        #expect(deleted.checkedFiles.contains("App.tsx"), "\(deleted.checkedFiles)")
+        #expect(deleted.errors.count == 1, "\(deleted.diagnostics)")
+    }
+
     @Test func guestsGetOnlyGuestTypes() async throws {
         let checker = TypeChecker()
         let result = try await checker.check(files: ["App.tsx": """

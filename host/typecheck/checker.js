@@ -79,8 +79,13 @@
     function setFiles(app) {
       var changed = [];
       var next = Object.keys(app).filter(function (p) { return SOURCE.test(p); }).map(function (p) { return APP + p; });
+      var added = next.some(function (p) { return appFiles.indexOf(p) < 0; });
       appFiles.forEach(function (p) {
-        if (next.indexOf(p) < 0) { delete files[p]; delete imports[p]; versions[p] = (versions[p] || 0) + 1; changed.push(p); }
+        if (next.indexOf(p) < 0) {
+          // What imported a deleted file is affected too (the edge goes with the rescan below).
+          appFiles.forEach(function (f) { if ((imports[f] || []).indexOf(p) >= 0 && changed.indexOf(f) < 0) changed.push(f); });
+          delete files[p]; delete imports[p]; versions[p] = (versions[p] || 0) + 1; changed.push(p);
+        }
       });
       next.forEach(function (p) {
         var text = app[p.slice(APP.length)];
@@ -90,8 +95,12 @@
         versions[p] = (versions[p] || 0) + 1;
         changed.push(p);
       });
+      var removed = appFiles.some(function (p) { return next.indexOf(p) < 0; });
       appFiles = next;
-      next.forEach(function (p) { if (!imports[p] || changed.indexOf(p) >= 0) scanImports(p); });
+      // A new or deleted file changes how other files' imports resolve: an
+      // import of a file that didn't exist yet becomes an edge, so the file
+      // with it is re-checked as an importer.
+      next.forEach(function (p) { if (added || removed || !imports[p] || changed.indexOf(p) >= 0) scanImports(p); });
       return changed;
     }
 
