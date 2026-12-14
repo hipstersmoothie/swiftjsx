@@ -309,6 +309,18 @@ let types = try await checker.check(files: files) // the changed files and their
 - Apps can import `react`, `swiftjsx` and the preinstalled libraries
   (`cli/libraries.mjs`): zustand, TanStack Query, date-fns, valibot, immer, nanoid and
   jotai.
+- With `cacheDirectory:`, compiled files and whole builds are kept on disk by content, so
+  reopening an app that hasn't changed skips the compiler entirely.
+
+### Mini-apps and the host app
+
+`SwiftJSXHost` packages and runs mini-apps: a folder with `manifest.json` (id, name, icon,
+`main`, permissions, network hosts…) and `source/` (see `miniapps/`). `RunningMiniApp`
+builds one and runs it as a guest with the policy from its manifest; `EditSession` is the
+editor's loop (rebuild, hot-update, re-check after each edit, with an `EditReport` for the
+agent). `Apps/Host` is the iOS app around them: a library grid that opens each app in its
+own runtime, and a create screen with a live preview, problems, the view tree and
+scripted edits. See `Apps/Host/README.md`.
 
 ## How it works
 

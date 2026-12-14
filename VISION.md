@@ -163,6 +163,16 @@ A mini-app is a package of a few small files:
 | `source/` | the TSX the agent wrote, so anyone can remix it |
 | `preview.png` | a screenshot for share cards |
 
+As built (M2, `Sources/SwiftJSXHost`, the 17 packages in `miniapps/`): `manifest.json` has
+`id`, `name`, `version`, `description`, `sdkVersion`, `icon` (`symbol` + `color`, or
+`image`), `main` (the file whose default export is the app), `permissions`
+(`notifications`, `location`, `clipboard`), `network` (hosts, `*.` wildcards), `openURL`
+(`web`, `any`, `none`) and `forkedFrom`. `MiniAppManifest.problems()` explains what's wrong
+in words the agent can act on, and `policy(storageDirectory:)` is the `GuestPolicy` the
+runtime enforces. The host generates the entry that renders `main`'s default export; the
+bundle isn't stored yet (it's rebuilt from `source/`, then cached on disk by content), so
+`app.js` and `preview.png` arrive with publishing (M4).
+
 The host ships the runtime for each supported `sdkVersion`; a bundle names the one it was
 built against. Since compiling happens on the phone, the host can also recompile `source/`
 for a newer runtime. The entry point exports more than an `App`: `widgets`, `intents`,
@@ -181,6 +191,15 @@ An iOS app (XcodeGen like `Apps/iOS`, new target, say `Apps/Host`) with:
   asks for, and installs on confirm.
 - **Settings:** model providers and keys, the builder and helper models, usage (tokens
   and estimated cost per app), atproto account.
+
+As built (M2, `Apps/Host`): the library is a grid of the bundled examples and the user's
+own apps; tapping one builds it (from the on-disk cache after the first time) and opens it
+in its own guest runtime in a sheet, so swiping down is the way out and ends it. A long
+press offers Edit (your apps), Remix (a copy of an example, with `forkedFrom`) and Delete.
+The create screen is the live preview above a panel (Chat, Problems, View Tree with a
+screenshot button, Files) and a composer that plays scripted turns (`ScriptStep`) until
+the agent arrives. Its logic is `EditSession` in `SwiftJSXHost`, tested by `swift test`.
+These first screens are SwiftUI; moving them to SwiftJSX is still the plan.
 
 The host's own screens are written in SwiftJSX (a privileged "system app", the only one
 allowed the `native` backend). It's the best dogfooding there is, and chat, library and
@@ -343,6 +362,11 @@ Every one of these is something the manifest asks for and the user grants per ap
   checking time is measured and fine (above), but TypeScript 7 is native-only. If guests need
   newer language features, the options are a WebAssembly build (unmeasured, and JSC on
   iOS interprets WebAssembly) or living with the gap.
+- **Host memory after closing apps** stays ~65 MB above launch on the phone (25 MB at
+  launch, ~90 MB after opening and closing three apps), and doesn't grow over 40 open/close
+  cycles (98 → 115 MB, with swings while JSC collects). Per-guest image caches (M2) didn't
+  change it much, so it's likely JSC/malloc keeping freed pages; worth a closer look before
+  widgets and extensions share the budget.
 - **Widget memory** with a JS engine inside the extension: ~13 MB measured in an app
   process; still to confirm inside an extension (`spikes/widget`, add the large widget).
 - **A non-public JSC function** stops runaway guests (`JSContextGroupSetExecutionTimeLimit`,
@@ -377,18 +401,17 @@ Each ends with something to show on a phone, with no Mac involved from M3 on.
 ## Next session
 
 M0 is done except confirming widget memory inside the extension (add the "SwiftJSX
-memory spike" widget from `spikes/widget`; it draws its own numbers). M1 is done (above;
-`spikes/m1-device` shows it on a phone). Next is M2, the host app shell:
+memory spike" widget from `spikes/widget`; it draws its own numbers). M1 and M2 are done:
+`Apps/Host` runs the examples as guests and builds a tip splitter in five scripted turns
+on the phone (each turn ~0.2 s: build ~0.1 s, type check ~0.08 s). Next is M3, the agent
+on the phone:
 
-1. `manifest.json` (id, name, icon, entry, permissions, network hosts, version), and
-   the example apps repackaged as mini-apps (an entry file each; the Mac build can keep
-   using their exported components).
-2. `Apps/Host` (XcodeGen, like `Apps/iOS`): a library grid of the mini-apps, each
-   launched in its own guest runtime with the policy from its manifest, and closed
-   cleanly.
-3. The create screen: chat on one side, a live preview on the other. `GuestCompiler`
-   builds and hot-updates the preview, `TypeChecker` runs beside it, and diagnostics,
-   the view tree and screenshots are shown. Edits come from a test script until M3 adds
-   the agent.
-4. Cache compiled files on disk by content hash, so reopening a big app doesn't wait
-   4 s for its first build.
+1. The harness in TypeScript in the host's privileged JS: neutral messages and tool calls,
+   an Anthropic Messages adapter and an OpenAI-compatible one, streaming, usage.
+2. Tools over `EditSession`: read/write/delete files, `set_manifest`, and the
+   `EditReport` summary (build and type errors with code frames, runtime errors) after
+   every write; `view_tree` (`ViewTreeNode.outline()`); `screenshot` for vision models.
+3. Keys in the Keychain, a provider picker, and the chat in the create screen driven by
+   the agent instead of `ScriptStep` (keep the script as a test and a demo).
+4. Snapshots per agent turn and undo; tokens and estimated cost per app.
+5. An eval set of app prompts, run against a frontier and a cheap model.

@@ -1,0 +1,157 @@
+import Darwin
+import SwiftJSX
+import SwiftJSXHost
+import SwiftUI
+
+/// Runs that measure the host on a device without anyone tapping. Each
+/// writes Documents/host.log (and prints HOST lines) plus screenshots:
+///
+/// - `--open <name> [<name>…]`: opens each example twice (the second time
+///   from the build cache), with launch times, memory and a screenshot.
+/// - `--create-demo`: plays the scripted tip splitter in the create screen,
+///   a screenshot and timings per step, then saves it to the library.
+/// - `--cycle <n>`: opens and closes examples n times; memory before/after.
+@MainActor
+enum Automation {
+    static func runIfRequested(_ library: Library) async {
+        let args = ProcessInfo.processInfo.arguments
+        func values(after flag: String) -> [String] {
+            guard let i = args.firstIndex(of: flag) else { return [] }
+            return Array(args[(i + 1)...].prefix { !$0.hasPrefix("--") })
+        }
+        guard args.contains(where: { ["--open", "--create-demo", "--cycle"].contains($0) }) else { return }
+        try? FileManager.default.removeItem(at: logURL)
+        // A locked phone suspends the app mid-run.
+        UIApplication.shared.isIdleTimerDisabled = true
+        defer { UIApplication.shared.isIdleTimerDisabled = false }
+        try? await Task.sleep(for: .seconds(1))
+        log("device: \(UIDevice.current.model) \(UIDevice.current.systemVersion), footprint \(footprint())")
+        if args.contains("--open") { await open(values(after: "--open"), library) }
+        if args.contains("--create-demo") { await createDemo(library) }
+        if args.contains("--cycle") { await cycle(Int(values(after: "--cycle").first ?? "") ?? 20, library) }
+        log("done")
+    }
+
+    private static func open(_ names: [String], _ library: Library) async {
+        for name in names {
+            guard let app = library.examples.first(where: { $0.id == "dev.swiftjsx.\(name)" }) else {
+                log("\(name): no such example")
+                continue
+            }
+            for attempt in ["first open", "second open"] {
+                let start = ContinuousClock.now
+                guard let running = await library.open(app) else { log("\(name): didn't open"); break }
+                let built = start.duration(to: .now)
+                _ = await until { running.runtime.lastCommit != nil || running.runtime.error != nil }
+                let rendered = start.duration(to: .now)
+                log("\(name) \(attempt): built in \(ms(built))\(running.build.fromCache ? " (cache)" : " (compiled \(running.build.compiledFiles.count) files)"), first render at \(ms(rendered)), error: \(running.runtime.error ?? "none")")
+                try? await Task.sleep(for: .seconds(3))
+                log("  footprint with it open: \(footprint())")
+                if attempt == "first open" { saveScreenshot("open-\(name).png") }
+                library.closeRunning()
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+        log("footprint after closing: \(footprint())")
+        try? await Task.sleep(for: .seconds(10))
+        log("  10 s later: \(footprint())")
+    }
+
+    private static func createDemo(_ library: Library) async {
+        let before = footprint()
+        library.create()
+        guard let editor = library.editor else { return }
+        let opened = ContinuousClock.now
+        _ = await until(timeout: .seconds(30)) { editor.session.runtime?.lastCommit != nil }
+        log("create screen: blank app running \(ms(opened.duration(to: .now))) after opening; footprint \(before) → \(footprint())")
+        try? await Task.sleep(for: .seconds(2))
+        saveScreenshot("create-0.png")
+        var index = 0
+        while let step = editor.nextStep {
+            index += 1
+            let start = ContinuousClock.now
+            guard let report = await editor.playNext() else { break }
+            log("step \(index) \"\(step.prompt)\": \(ms(start.duration(to: .now))) total; \(report.statusLine)")
+            for problem in report.typeDiagnostics { log("  \(problem.file):\(problem.line): \(problem.message)") }
+            try? await Task.sleep(for: .seconds(2))
+            log("  footprint \(footprint()), app error: \(editor.session.runtime?.error ?? "none")")
+            saveScreenshot("create-\(index).png")
+        }
+        if let tree = editor.session.runtime?.viewTree().outline() {
+            try? tree.write(to: documents.appendingPathComponent("create-tree.txt"), atomically: true, encoding: .utf8)
+        }
+        if let png = editor.session.runtime?.screenshot() {
+            try? png.write(to: documents.appendingPathComponent("create-guest.png"))
+        }
+        editor.save()
+        try? await Task.sleep(for: .seconds(2))
+        log("saved; library has \(library.mine.map(\.manifest.name)); footprint after closing the editor \(footprint())")
+        saveScreenshot("create-library.png")
+    }
+
+    private static func cycle(_ count: Int, _ library: Library) async {
+        let names = ["todos", "calculator", "notes", "habits"]
+        let apps = names.compactMap { name in library.examples.first { $0.id == "dev.swiftjsx.\(name)" } }
+        // Once each first, so the cycles measure open/close, not compiling.
+        for app in apps {
+            await library.open(app)
+            library.closeRunning()
+        }
+        try? await Task.sleep(for: .seconds(2))
+        let baseline = footprint()
+        let start = ContinuousClock.now
+        for i in 0..<count {
+            let app = apps[i % apps.count]
+            guard let running = await library.open(app) else { continue }
+            _ = await until { running.runtime.lastCommit != nil }
+            try? await Task.sleep(for: .milliseconds(300))
+            library.closeRunning()
+            if (i + 1) % 10 == 0 { log("  after \(i + 1) cycles: \(footprint())") }
+        }
+        let elapsed = start.duration(to: .now)
+        try? await Task.sleep(for: .seconds(2))
+        log("cycle: \(count) open/close in \(ms(elapsed)), footprint \(baseline) → \(footprint())")
+        try? await Task.sleep(for: .seconds(10))
+        log("  10 s later: \(footprint())")
+    }
+
+    // MARK: -
+
+    private static var documents: URL { URL.documentsDirectory }
+    private static var logURL: URL { documents.appendingPathComponent("host.log") }
+
+    static func log(_ line: String) {
+        print("HOST \(line)")
+        let text = ((try? String(contentsOf: logURL, encoding: .utf8)) ?? "") + line + "\n"
+        try? text.write(to: logURL, atomically: true, encoding: .utf8)
+    }
+
+    private static func until(timeout: Duration = .seconds(15), _ condition: () -> Bool) async -> Bool {
+        let deadline = ContinuousClock.now + timeout
+        while !condition() {
+            if ContinuousClock.now > deadline { return false }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return true
+    }
+
+    /// The whole window (host UI and the app in it).
+    private static func saveScreenshot(_ name: String) {
+        guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first?.keyWindow else { return }
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        try? image.pngData()?.write(to: documents.appendingPathComponent(name))
+    }
+
+    static func ms(_ d: Duration) -> String { "\(Int((d / .milliseconds(1)).rounded())) ms" }
+
+    static func footprint() -> String {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+        }
+        return result == KERN_SUCCESS ? "\(info.phys_footprint >> 20) MB" : "?"
+    }
+}

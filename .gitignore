@@ -13,3 +13,7 @@ spikes/nativescript/ios/build/
 spikes/nativescript/ios/*.xcodeproj/
 .nativescript/
 dist/
+
+# The host app (generate with xcodegen; only project.yml is committed)
+Apps/Host/*.xcodeproj/
+Apps/Host/build/
