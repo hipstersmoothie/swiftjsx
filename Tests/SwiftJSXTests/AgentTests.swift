@@ -197,6 +197,38 @@ export default function App() {
         #expect(expensive.requestCount == 2)
     }
 
+    @Test func capsScreenshotsAndNudgesAWorkingAppToFinish() async throws {
+        let session = await session()
+        defer { session.close() }
+        var vision = testModel
+        vision.vision = true
+        let shot = calls([("screenshot", [:])])
+        let provider = ScriptedProvider([
+            calls([("write_file", ["path": "App.tsx", "content": .string(counterApp)])]),
+            shot, shot, shot, shot,
+            { request in
+                // The fourth screenshot is refused, and the app has been clean for 4 steps.
+                let result = request.messages.last?.text ?? ""
+                #expect(result.contains("screenshots for this request"), "\(result)")
+                #expect(result.contains("stop now"), "\(result)")
+                return try done("A counter.")(request)
+            },
+        ])
+        let agent = Agent(session: session, model: vision, provider: provider)
+        #expect(await agent.send("make a counter") == .finished)
+        // Three screenshots went through before the cap.
+        let images = provider.lastRequest?.messages.filter { !$0.images.isEmpty }.count ?? 0
+        #expect(images == 3)
+    }
+
+    @Test func warnsWhenTheStepsRunOut() {
+        #expect(Agent.stopNote(step: 5, maxSteps: 30, cleanSince: nil) == nil)
+        #expect(Agent.stopNote(step: 5, maxSteps: 30, cleanSince: 3) == nil)
+        #expect(Agent.stopNote(step: 7, maxSteps: 30, cleanSince: 3)?.contains("stop now") == true)
+        #expect(Agent.stopNote(step: 28, maxSteps: 30, cleanSince: nil)?.contains("2 model calls left") == true)
+        #expect(Agent.stopNote(step: 29, maxSteps: 30, cleanSince: nil)?.contains("1 model call left") == true)
+    }
+
     @Test func batchesEditsAndChecksThemTogether() async throws {
         let session = await session()
         defer { session.close() }

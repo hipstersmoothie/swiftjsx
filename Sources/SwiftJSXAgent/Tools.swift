@@ -20,6 +20,14 @@ public final class Toolbox {
     public private(set) var lastProblem: String?
     /// Files are kept small, so weak models can write them whole.
     public static let softLineLimit = 250
+    /// Screenshots per request: cheap models otherwise loop on them, polishing.
+    public static let screenshotLimit = 3
+    public private(set) var screenshotsThisRequest = 0
+
+    /// Called when the person sends a message.
+    public func beginRequest() {
+        screenshotsThisRequest = 0
+    }
 
     public init(session: EditSession, model: ModelPreset) {
         self.session = session
@@ -199,6 +207,10 @@ public final class Toolbox {
             return .toolResult(call, outline.isEmpty ? "(nothing rendered)" : outline)
         case "screenshot":
             guard let runtime = session.runtime else { return .toolResult(call, "The app isn't running.", isError: true) }
+            guard screenshotsThisRequest < Self.screenshotLimit else {
+                return .toolResult(call, "That's \(Self.screenshotLimit) screenshots for this request: no more. If it builds with no errors and does what the person asked, finish now with a short summary; otherwise use view_tree.", isError: true)
+            }
+            screenshotsThisRequest += 1
             await session.settle()
             let png = runtime.screenshot(scale: 1) ?? runtime.renderImage(size: CGSize(width: 393, height: 852), scale: 1).flatMap(Self.png)
             guard let png else { return .toolResult(call, "Couldn't take a screenshot; use view_tree.", isError: true) }

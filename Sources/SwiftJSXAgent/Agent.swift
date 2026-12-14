@@ -163,6 +163,9 @@ public final class Agent {
         var repeated = 0
         var lastProblem: String?
         var outcome = Outcome.finished
+        toolbox.beginRequest()
+        // The step its edits first left no errors (reset when errors come back).
+        var cleanSince: Int?
         loop: while true {
             if turn.steps >= limits.maxSteps { outcome = .tooManySteps; break }
             if turn.usage.total >= limits.maxTokens { outcome = .tokenBudget; break }
@@ -217,6 +220,12 @@ public final class Agent {
                     repeated = 0
                 }
                 lastProblem = toolbox.lastProblem
+                if toolbox.lastProblem == nil { cleanSince = cleanSince ?? turn.steps } else { cleanSince = nil }
+            }
+            // Cheap models keep polishing a working app until they run out of
+            // steps: say when it's time to stop, on the last result.
+            if let note = Self.stopNote(step: turn.steps, maxSteps: limits.maxSteps, cleanSince: cleanSince), let last = history.indices.last {
+                history[last].text += "\n\n" + note
             }
         }
         turn.outcome = outcome
@@ -285,6 +294,16 @@ public final class Agent {
         return messages
     }
 
+    /// A nudge to finish, when it's time.
+    public static func stopNote(step: Int, maxSteps: Int, cleanSince: Int?) -> String? {
+        let left = maxSteps - step
+        if left <= 2 { return "(You have \(left) model call\(left == 1 ? "" : "s") left for this request: finish now with a short summary of what works.)" }
+        if let clean = cleanSince, step - clean >= 4 {
+            return "(It has built and run with no errors for \(step - clean) steps. If it does what the person asked, stop now and reply with a short summary; don't polish beyond the request.)"
+        }
+        return nil
+    }
+
     // MARK: Prompt
 
     public func systemPrompt() -> String {
@@ -310,10 +329,11 @@ public final class Agent {
     # How to work
 
     1. For a new app, start from the closest template (use_template) unless it's tiny, and give it a name and an icon (set_manifest).
-    2. Write whole files with write_file. Keep each file under 250 lines: put screens, components and logic in their own files.
-    3. After your edits you get the build, type and runtime results. Fix every error before you finish, one at a time.
-    4. When the layout matters, check it with view_tree (or screenshot).
-    5. When it works, reply with a short summary and no tool calls. Don't ask for confirmation of things you can decide.
+    2. Plan before the first edit: which files, and what each one exports. Then write all the files of a change in one reply (several write_file calls), so imports and exports match.
+    3. Write whole files with write_file. Keep each file under 250 lines: put screens, components and logic in their own files.
+    4. After your edits you get the build, type and runtime results. Fix every error before you finish, one at a time.
+    5. Check the layout once with view_tree or a screenshot, not after every small change.
+    6. When it builds with no errors and does what the person asked, stop: reply with a short summary and no tool calls. Don't polish beyond the request, and don't ask for confirmation of things you can decide.
 
     # Rules
 
