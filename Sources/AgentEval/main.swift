@@ -13,20 +13,7 @@ import SwiftJSXHost
 /// evals/agent/results/<model>-<time>.json, with each app's files.
 @MainActor
 struct AgentEval {
-    struct Prompt: Decodable {
-        let id: String
-        let prompt: String
-        let expect: Expect
-
-        struct Expect: Decodable {
-            /// Each entry: node types, "A|B" for either, that must be on screen.
-            var nodes: [String]?
-            /// At least one of these must appear (case-insensitive) in the view tree.
-            var anyText: [String]?
-            /// A host the manifest must declare.
-            var network: String?
-        }
-    }
+    typealias Prompt = EvalPrompt
 
     struct Result: Encodable {
         let id: String
@@ -77,7 +64,7 @@ struct AgentEval {
             ?? ProcessInfo.processInfo.environment[envKey]
         guard let key, !key.isEmpty else { fail("No key: --key-file or \(envKey)") }
 
-        let prompts = try JSONDecoder().decode([Prompt].self, from: Data(contentsOf: root.appendingPathComponent("evals/agent/prompts.json")))
+        let prompts = try EvalPrompt.load(from: root.appendingPathComponent("evals/agent/prompts.json"))
             .filter { only?.contains($0.id) ?? true }
         let storage = HostStorage(root: FileManager.default.temporaryDirectory.appendingPathComponent("agent-eval-\(UUID().uuidString)"))
         print("\(model.name) (\(model.id)) on \(prompts.count) prompts")
@@ -124,23 +111,7 @@ struct AgentEval {
         await session.settle(quiet: .milliseconds(500), timeout: .seconds(5))
         let seconds = start.duration(to: .now) / .seconds(1)
 
-        var failures: [String] = []
-        if outcome != .finished { failures.append("outcome: \(outcome)") }
-        failures += session.errors.map { "problem: " + $0.split(separator: "\n").prefix(2).joined(separator: " ") }
-        let tree = session.runtime?.viewTree()
-        let outline = tree?.outline().lowercased() ?? ""
-        if tree == nil || outline.contains("describe the app you want") { failures.append("the app didn't change from the blank one") }
-        func types(_ node: ViewTreeNode) -> [String] { [node.type] + node.children.flatMap(types) }
-        let present = Set(tree.map(types) ?? [])
-        for wanted in prompt.expect.nodes ?? [] where !wanted.split(separator: "|").contains(where: { present.contains(String($0)) }) {
-            failures.append("no \(wanted) on screen")
-        }
-        if let words = prompt.expect.anyText, !words.contains(where: { outline.contains($0.lowercased()) }) {
-            failures.append("none of \(words) on screen")
-        }
-        if let host = prompt.expect.network, !session.app.manifest.network.contains(host) {
-            failures.append("\(host) isn't in the manifest's network list")
-        }
+        let failures = prompt.failures(session, outcome: outcome)
         return Result(
             id: prompt.id, passed: failures.isEmpty, failures: failures, outcome: "\(outcome)",
             steps: agent.turns.last?.steps ?? 0, seconds: seconds,
