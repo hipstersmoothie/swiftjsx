@@ -104,7 +104,8 @@ public enum OpenRouterCatalog {
             }
             return ModelPreset(id: id, name: m["name"]?.string ?? id, provider: .openRouter, contextTokens: context,
                                maxOutputTokens: min(maxOutput, 32_000), vision: inputs.contains("image"),
-                               nativeTools: parameters.contains("tools"), prices: prices)
+                               nativeTools: parameters.contains("tools"), prices: prices,
+                               rating: ModelPreset.evalRatings[id])
         }
         .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }

@@ -1,3 +1,4 @@
+import SafariServices
 import SwiftJSXAgent
 import SwiftUI
 
@@ -15,6 +16,7 @@ struct SettingsView: View {
     @State private var customModel = ""
     @State private var customTools = false
     @State private var customVision = false
+    @State private var keyPage: URL?
 
     init(library: Library) {
         self.library = library
@@ -52,11 +54,30 @@ struct SettingsView: View {
                 }
 
                 if provider.needsKey || provider.id == "custom" {
+                    if let guide = KeyGuide.for(provider.id), !APIKeys.has(provider.id) {
+                        Section("Get a key") {
+                            ForEach(Array(guide.steps.enumerated()), id: \.offset) { index, step in
+                                Label(step, systemImage: "\(index + 1).circle")
+                            }
+                            Button("Open \(guide.site)", systemImage: "safari") { keyPage = guide.url }
+                        }
+                    }
                     Section {
                         SecureField("API key", text: $key)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                             .onSubmit(saveKey)
-                        Button("Save Key", action: saveKey).disabled(key.isEmpty)
+                        HStack {
+                            Button("Save Key", action: saveKey).disabled(key.isEmpty)
+                            Spacer()
+                            // No paste prompt: the system button is the permission.
+                            PasteButton(payloadType: String.self) { strings in
+                                guard let pasted = strings.first?.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+                                key = pasted
+                                saveKey()
+                            }
+                            .labelStyle(.titleAndIcon).buttonBorderShape(.capsule)
+                        }
+                        .buttonStyle(.borderless)
                         if APIKeys.has(provider.id) {
                             Button("Remove Key", role: .destructive) {
                                 APIKeys.set(nil, for: provider.id)
@@ -79,6 +100,9 @@ struct SettingsView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             .task { loadKey() }
+            .sheet(item: $keyPage) { url in
+                SafariView(url: url).ignoresSafeArea()
+            }
             .task(id: provider.id) { await loadCatalog() }
         }
     }
@@ -128,8 +152,10 @@ struct SettingsView: View {
     private var filtered: [ModelPreset] {
         let q = search.lowercased()
         let list = q.isEmpty ? catalog : catalog.filter { $0.name.lowercased().contains(q) || $0.id.lowercased().contains(q) }
-        // Tool-calling models first.
-        return list.filter(\.nativeTools) + list.filter { !$0.nativeTools }
+        // Rated models, then tool-calling ones, then the rest.
+        let rated = list.filter { $0.rating != nil }.sorted { ($0.rating == "great" ? 0 : 1) < ($1.rating == "great" ? 0 : 1) }
+        let rest = list.filter { $0.rating == nil }
+        return rated + rest.filter(\.nativeTools) + rest.filter { !$0.nativeTools }
     }
 
     private func row(_ model: ModelPreset) -> some View {
@@ -140,6 +166,12 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(model.name).foregroundStyle(.primary)
                     Text(details(model)).font(.caption).foregroundStyle(.secondary)
+                }
+                if let label = model.ratingLabel {
+                    Text(label)
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(model.rating == "great" ? Color.green.opacity(0.18) : Color.blue.opacity(0.15), in: .capsule)
                 }
                 Spacer()
                 if chosen?.id == model.id && chosen?.provider.id == model.provider.id {
@@ -189,4 +221,45 @@ struct SettingsView: View {
             catalogError = "Couldn't load OpenRouter's models: \(error.localizedDescription)"
         }
     }
+}
+
+/// How to get a key, for people who've never made one.
+struct KeyGuide {
+    let site: String
+    let url: URL
+    let steps: [String]
+
+    static func `for`(_ provider: String) -> KeyGuide? {
+        switch provider {
+        case "openrouter":
+            KeyGuide(site: "OpenRouter", url: URL(string: "https://openrouter.ai/settings/keys")!, steps: [
+                "Sign in to OpenRouter (Apple or Google works).",
+                "Add a few dollars of credit: apps cost about a cent each with cheap models.",
+                "Create a key, copy it, and come back here to paste it.",
+            ])
+        case "anthropic":
+            KeyGuide(site: "the Claude Console", url: URL(string: "https://platform.claude.com/settings/keys")!, steps: [
+                "Sign in to the Claude Console.",
+                "Add credit under Billing: an app costs about 8 cents with Claude Opus.",
+                "Create a key, copy it, and come back here to paste it.",
+            ])
+        case "openai":
+            KeyGuide(site: "OpenAI", url: URL(string: "https://platform.openai.com/api-keys")!, steps: [
+                "Sign in to the OpenAI platform and add credit under Billing.",
+                "Create a secret key, copy it, and come back here to paste it.",
+            ])
+        default: nil
+        }
+    }
+}
+
+/// The in-app browser, so signing in to make a key doesn't leave the app.
+struct SafariView: UIViewControllerRepresentable {
+    let url: URL
+    func makeUIViewController(context: Context) -> SFSafariViewController { SFSafariViewController(url: url) }
+    func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
+}
+
+extension URL: @retroactive Identifiable {
+    public var id: String { absoluteString }
 }

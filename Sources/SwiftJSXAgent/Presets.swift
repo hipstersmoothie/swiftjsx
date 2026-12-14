@@ -108,12 +108,30 @@ public struct ModelPreset: Codable, Sendable, Hashable, Identifiable {
     /// Small contexts get the compact reference only and lose old tool output sooner.
     public var isSmallContext: Bool { contextTokens < 100_000 }
 
+    /// What the eval set (evals/agent) measured, by model id: "great" makes
+    /// every app; "good" makes most, cheaply. Unmeasured models have none.
+    public static let evalRatings: [String: String] = [
+        "claude-opus-5-5": "great",
+        "deepseek/deepseek-v4.1-flash": "good",
+    ]
+
+    /// How the rating reads in the model list.
+    public var ratingLabel: String? {
+        switch rating {
+        case "great": "Best results"
+        case "good": "Good and cheap"
+        case "experimental": "Experimental"
+        default: nil
+        }
+    }
+
     // MARK: Known models
 
     public static let claudeOpus = ModelPreset(
         id: "claude-opus-5-5", name: "Claude Opus 5.5", provider: .anthropic, contextTokens: 1_000_000,
         maxOutputTokens: 64_000, vision: true, nativeTools: true, caching: true, effort: "medium",
-        refusalFallback: true, prices: ModelPrices(input: 4, output: 20, cacheRead: 0.20, cacheWrite: 5))
+        refusalFallback: true, prices: ModelPrices(input: 4, output: 20, cacheRead: 0.20, cacheWrite: 5),
+        rating: "great")
     public static let claudeSonnet = ModelPreset(
         id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", provider: .anthropic, contextTokens: 1_000_000,
         maxOutputTokens: 64_000, vision: true, nativeTools: true, caching: true, effort: "medium",
