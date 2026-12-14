@@ -329,19 +329,29 @@ export class Project {
 
   /**
    * files: { "App.tsx": source, … } (paths relative to the app's folder);
-   * entry: the file that renders the app.
-   * Returns { bundle, modules, maps, diagnostics, compiled, timings }; `bundle`
-   * is null when there are errors (the last good one keeps running).
+   * entry: the file that renders the app; cached: { file: result } from an
+   * earlier session (GuestCompiler's disk cache; used as is, so the caller
+   * must key them by the file's source and the compiler's options).
+   * Returns { bundle, modules, maps, diagnostics, compiled, fresh, timings }:
+   * `bundle` is null when there are errors (the last good one keeps running);
+   * `fresh` holds the results compiled now, for the caller to cache.
    */
-  build(files, entry) {
+  build(files, entry, cached = {}) {
     const start = now();
     const names = Object.keys(files).filter((f) => SOURCE.test(f)).sort();
     for (const file of this.cache.keys()) if (!(file in files)) this.cache.delete(file);
     const compiled = [];
+    const fresh = {};
     for (const file of names) {
-      const cached = this.cache.get(file);
-      if (cached && cached.source === files[file]) continue;
-      this.cache.set(file, { source: files[file], result: compileFile(files[file], file, this.options) });
+      const known = this.cache.get(file);
+      if (known && known.source === files[file]) continue;
+      if (cached[file]) {
+        this.cache.set(file, { source: files[file], result: cached[file] });
+        continue;
+      }
+      const result = compileFile(files[file], file, this.options);
+      this.cache.set(file, { source: files[file], result });
+      fresh[file] = result;
       compiled.push(file);
     }
     const has = (f) => this.cache.has(f);
@@ -353,7 +363,7 @@ export class Project {
     if (!has(entry)) diagnostics.push({ severity: "error", kind: "import", file: entry, line: 1, column: 1, message: `The entry file ${entry} doesn't exist` });
     const compileTime = now() - start;
     if (diagnostics.some((d) => d.severity === "error")) {
-      return { bundle: null, modules: [], maps: {}, diagnostics, compiled, timings: { compile: compileTime, link: 0 } };
+      return { bundle: null, modules: [], maps: {}, diagnostics, compiled, fresh, timings: { compile: compileTime, link: 0 } };
     }
     const linkStart = now();
     const modules = {}, maps = {};
@@ -363,7 +373,7 @@ export class Project {
       maps[file] = result.map?.mappings ?? "";
     }
     const linked = link(modules, entry, this.options);
-    return { bundle: linked.bundle, modules: linked.modules, maps, diagnostics, compiled, timings: { compile: compileTime, link: now() - linkStart } };
+    return { bundle: linked.bundle, modules: linked.modules, maps, diagnostics, compiled, fresh, timings: { compile: compileTime, link: now() - linkStart } };
   }
 }
 
