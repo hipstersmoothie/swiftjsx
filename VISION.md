@@ -182,38 +182,38 @@ extensions are Swift.
 - **Lexicons:** under a namespace we own (needs a domain). `<ns>.app` is the published app
   (manifest fields, plus blobs for the bundle, source and preview, plus `forkedFrom` as a
   strong ref). Later: `<ns>.install`, `<ns>.like`.
-- **Apps are blobs in the author's PDS, always.** We never store anyone's apps. Publishing
-  uploads the bundle, source and preview with `uploadBlob` and writes a `<ns>.app` record
-  that references them. The record keeps the blobs alive: a PDS deletes unreferenced blobs
-  after a grace period.
-- **Who can see an app:**
-  - *Public:* the record lives in the user's public repo. Anyone can install it, and it
-    shows up for followers.
-  - *Shared with people or groups:* the record and its blobs live in an **atproto space**
-    (permissioned data). Spaces went to public beta on 2026-12-01 and are enabled across
-    the network, Bluesky's PDSes included. The author's account is the space authority;
-    members are DIDs, so "share with…" is a picker over the people you follow (or typed
-    handles), and the host calls `putMembers`. One space per audience (say "Friends",
-    "Family", or one per app for a small group) rather than one per app by default, since a
-    space grants read access all-or-nothing.
+- **Apps live in a space in the author's PDS, never in public.** We never store anyone's
+  apps, and nothing about an app goes in the public repo. Publishing uploads the bundle,
+  source and preview as blobs and writes the `<ns>.app` record that references them,
+  both into an **atproto space** (permissioned data). The record keeps the blobs alive: a
+  PDS deletes unreferenced blobs after a grace period. Spaces went to public beta on
+  2026-12-01 and are enabled across the network, Bluesky's PDSes included.
+- **Who can see an app:** the space's members, and nobody else.
+  - The author's account is the space authority. Members are DIDs, so "share with…" is a
+    picker over the people you follow (or typed handles), and the host calls `putMembers`.
+  - One space per audience (say "Friends", "Family", or one just for a small group) rather
+    than one per app by default, since a space grants read access all-or-nothing. A new app
+    can start in a private space with only its author.
   - *Reading* is all from the phone: the reader's PDS issues a short-lived delegation token;
     the host exchanges it with the space host (`authorizeSpaceSync`) for a credential; then
     `getRecord` and `space.getBlob` straight from the author's PDS. There's no relay for
     spaces, so the host keeps its own copy of what it has installed and polls for updates.
   - *Caveats to design around:* spaces control access but don't encrypt, so the author's
     PDS operator can read them. Restricting a space to *our* app needs a client attestation
-    key, which wants a server, so we don't restrict by app. An invite is our own flow: a
-    link that asks the author's app to add you, approved there. **Test before relying on
-    it:** whether a blob CID that's also referenced from a public record is served
-    publicly.
-- **Sharing:** `https://<domain>/app/<did>/<rkey>` (plus the space, for shared apps), a
-  universal link into the host. For public apps, a static web fallback page fetches the
-  record from the PDS in the browser and shows the card. Installs pin a CID; a new version
-  shows up as "update available" and never changes silently.
+    key, which wants a server, so we don't restrict by app. **Test early:** that a blob
+    referenced only from a space record is *not* served by the public
+    `com.atproto.sync.getBlob`, including between `uploadBlob` and the space write. If it
+    is, apps aren't private, and we'd encrypt blobs with a key kept in the space record.
+- **Sharing:** `https://<domain>/app/<did>/<space>/<rkey>`, a universal link into the host.
+  The link alone grants nothing: if you're a member, the app installs; if not, the host
+  sends an access request that the author approves in their app (our own invite flow;
+  spaces don't have one). The fallback web page is static and shows no app details, just
+  "open in the app". Installs pin a CID; a new version shows up as "update available"
+  and never changes silently.
 - **Remix:** "Remix" opens a create chat seeded with the app's source; the result records
   `forkedFrom`.
-- **Discovery:** by links, and by listing the `<ns>.app` records of people you follow, from
-  their PDSes. An AppView that indexes the firehose is optional and later.
+- **Discovery:** only through spaces you're in: the host lists the apps in every space
+  you're a member of ("Shared with you"), plus links. No public catalog or AppView.
 - **App data:** local and per-app by default. Shared data (a group shopping list, a
   leaderboard) goes through one host API (`useShared(...)` or so). Public data: records in
   the user's repo. Private or group data: records in a space, the same machinery as
@@ -240,7 +240,8 @@ Every one of these is something the manifest asks for and the user grants per ap
 
 - **Everything on the phone.** Creating, compiling, running and sharing need only the host
   app, the user's API key and their atproto account. Static files on our domain (OAuth
-  client metadata, share-link fallback page) are the only hosting.
+  client metadata, share-link fallback page) are the only hosting. Apps are never public:
+  they live in spaces.
 - **Our own agent harness on the Messages API**, not a hosted agent service.
 - **Guests never get `native`.** Only the host's own UI does.
 - **Monorepo.** The engine stays in `Sources/SwiftJSX`. Add a Swift target for hosting
@@ -290,7 +291,7 @@ Each ends with something to show on a phone, with no Mac involved from M3 on.
 | **M1** | **Compiler on the phone** | A TSX workspace (several files) compiles in the compiler context to a bundle that runs as a guest; an edit to one file hot-updates the running guest; the warm TypeScript checker re-checks it alongside; parse, type and runtime errors come back as `file:line`. |
 | **M2** | **Host app shell** | `Apps/Host`: library grid of example apps repackaged as mini-apps, launch and close each, a create screen with chat and live preview (no agent yet: edits come from a test script). |
 | **M3** | **Agent on the phone** | Paste a key, describe an app, and it appears and changes live in the preview; the agent sees screenshots and errors and fixes them; snapshots and undo; token/cost display. |
-| **M4** | **atproto** | Log in; publish to your PDS as blobs, publicly or into a space shared with chosen people; share link; install from a link with a permissions sheet; updates; remix. |
+| **M4** | **atproto** | Log in; publish into a space in your PDS (record and blobs), shared with chosen people; share link with access requests; "Shared with you"; install with a permissions sheet; updates; remix. |
 | **M5** | **OS surfaces** | Widgets first, then App Intents, Control Center, Live Activities, Spotlight, share extension. |
 | **M6** | **Shared data** | Apps with data shared among friends, in atproto spaces. |
 | **M7** | **Hardening** | Moderation, reporting, abuse limits, App Store readiness. |
