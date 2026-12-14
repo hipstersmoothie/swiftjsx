@@ -94,3 +94,16 @@ public struct TypeCheckResult: Sendable {
 
     public var errors: [Diagnostic] { diagnostics.filter { $0.severity == .error } }
 }
+
+/// The type declarations guests compile against, for documentation lookups.
+public enum GuestTypes {
+    /// SwiftJSX's .d.ts files: path ("/node_modules/swiftjsx/components.d.ts") → text.
+    public static let swiftJSX: [String: String] = load("swiftjsx-types")
+
+    private static func load(_ name: String) -> [String: String] {
+        guard let url = Bundle.module.url(forResource: name, withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let files = try? JSONDecoder().decode([String: String].self, from: data) else { return [:] }
+        return files
+    }
+}

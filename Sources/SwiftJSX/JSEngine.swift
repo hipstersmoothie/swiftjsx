@@ -44,6 +44,8 @@ struct EngineCallbacks: Sendable {
     var commit: @MainActor @Sendable ([[String: Any]], Any?, Int) -> Void
     var command: @MainActor @Sendable (_ id: Int, _ name: String, _ args: [String: Any], _ callback: Int) -> Void
     var fatal: @MainActor @Sendable (String) -> Void
+    /// console.log/info/debug/warn/error: (level, message).
+    var log: @MainActor @Sendable (String, String) -> Void = { _, _ in }
 }
 
 /// The JS thread: a plain thread running a CFRunLoop. (A GCD queue won't do:
@@ -454,8 +456,9 @@ final class JSEngine: @unchecked Sendable {
         let cancel: @convention(block) (Int) -> Void = { [weak self] id in
             self?.cancelTimer(id)
         }
-        let log: @convention(block) (String, String) -> Void = { level, message in
+        let log: @convention(block) (String, String) -> Void = { [weak self] level, message in
             print("[js:\(level)] \(message)")
+            self?.toMain { callbacks.log(level, message) }
         }
         let fatal: @convention(block) (String) -> Void = { [weak self] message in
             self?.toMain { callbacks.fatal(message) }

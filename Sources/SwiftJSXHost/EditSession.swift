@@ -94,6 +94,30 @@ public final class EditSession {
         return await rebuild(relaunch: relaunch, changed: changed)
     }
 
+    /// Puts the app back to `snapshot` (an earlier `app`): undo.
+    @discardableResult
+    public func restore(_ snapshot: MiniApp) async -> EditReport {
+        var edits: [Edit] = []
+        for path in app.sources.keys where snapshot.sources[path] == nil { edits.append(.delete(path)) }
+        for (path, text) in snapshot.sources where app.sources[path] != text { edits.append(.write(path, text)) }
+        if snapshot.manifest != app.manifest {
+            let manifest = snapshot.manifest
+            edits.append(.manifest { $0 = manifest })
+        }
+        return await apply(edits)
+    }
+
+    /// Waits until the running app has rendered and gone quiet (no commit
+    /// for `quiet`), or reported an error, up to `timeout`: so a runtime
+    /// error from the last edit is in `runtime.error` before it's reported.
+    public func settle(quiet: Duration = .milliseconds(250), timeout: Duration = .seconds(2)) async {
+        let deadline = ContinuousClock.now + timeout
+        while ContinuousClock.now < deadline, let runtime, runtime.error == nil {
+            if let last = runtime.lastCommit, last.duration(to: .now) >= quiet { return }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
     /// Saves the app to the user's library.
     public func save() throws {
         try storage.install(app)

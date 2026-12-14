@@ -40,6 +40,20 @@ public final class JSXRuntime {
     /// the host maps bundle positions back to the app's source files
     /// (`GuestBuild.sourceMap.symbolicate`).
     @ObservationIgnored public var symbolicate: ((String) -> String)?
+    /// The app's recent console output (the last 200 lines), oldest first.
+    @ObservationIgnored public private(set) var logs: [LogLine] = []
+
+    public struct LogLine: Sendable, Hashable {
+        /// "log", "info", "debug", "warn" or "error".
+        public let level: String
+        public let message: String
+    }
+
+    private func appendLog(_ level: String, _ message: String) {
+        logs.append(LogLine(level: level, message: message))
+        if logs.count > 200 { logs.removeFirst(logs.count - 200) }
+    }
+
     /// When React last committed (nil: not yet since loading).
     @ObservationIgnored public private(set) var lastCommit: ContinuousClock.Instant?
     #if canImport(UIKit)
@@ -93,7 +107,8 @@ public final class JSXRuntime {
                 }
             },
             command: { [weak self] id, name, args, callback in self?.handleCommand(id, name, args, callback) },
-            fatal: { [weak self] message in self?.report(message) }
+            fatal: { [weak self] message in self?.report(message) },
+            log: { [weak self] level, message in self?.appendLog(level, message) }
         ))
         worklets = WorkletRuntime(
             tree: tree,
