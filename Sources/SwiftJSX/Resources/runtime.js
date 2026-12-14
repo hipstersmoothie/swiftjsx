@@ -34937,7 +34937,10 @@ Content-Type: ${value.type || "application/octet-stream"}\r
   RefreshRuntime.injectIntoGlobalHook(globalThis);
   globalThis.__swiftjsx_refresh = {
     register: RefreshRuntime.register,
-    signature: RefreshRuntime.createSignatureFunctionForTransform
+    signature: RefreshRuntime.createSignatureFunctionForTransform,
+    // Bundles from the on-device compiler: does a module export only components
+    // (so a hot update can stop at it)? In the runtime, not in its types.
+    isLikelyComponentType: RefreshRuntime.isLikelyComponentType
   };
   globalThis.__swiftjsx_hotUpdate = () => {
     RefreshRuntime.performReactRefresh();
@@ -38138,16 +38141,16 @@ ${e.stack}` : String(e);
   function createNavigationRef() {
     let current3 = null;
     const queued = [];
-    const run = (fn) => current3 ? fn(current3) : queued.push(fn);
+    const run2 = (fn) => current3 ? fn(current3) : queued.push(fn);
     const ref = {
       get current() {
         return current3;
       },
       isReady: () => current3 !== null,
-      push: (screen) => run((nav) => nav.push(screen)),
-      pop: () => run((nav) => nav.pop()),
-      popToRoot: () => run((nav) => nav.popToRoot()),
-      replace: (screen) => run((nav) => nav.replace(screen)),
+      push: (screen) => run2((nav) => nav.push(screen)),
+      pop: () => run2((nav) => nav.pop()),
+      popToRoot: () => run2((nav) => nav.popToRoot()),
+      replace: (screen) => run2((nav) => nav.replace(screen)),
       get depth() {
         return current3?.depth ?? 0;
       }
@@ -39797,10 +39800,10 @@ ${e.stack}` : String(e);
   var g3 = globalThis;
   var state = g3.__swiftjsx_hot ?? (g3.__swiftjsx_hot = {
     data: {},
-    dispose: []
+    dispose: [],
+    byModule: {}
   });
-  g3.__swiftjsx_beforeHotUpdate = () => {
-    const callbacks2 = state.dispose.splice(0);
+  function run(callbacks2) {
     for (const callback of callbacks2) {
       try {
         callback();
@@ -39809,13 +39812,18 @@ ${e.stack}` : String(e);
 ${error.stack}` : String(error));
       }
     }
-  };
+  }
+  g3.__swiftjsx_beforeHotUpdate = () => run(state.dispose.splice(0));
+  g3.__swiftjsx_hotDisposeModule = (module) => run((state.byModule[module] ?? []).splice(0));
   var hot = {
     /** Kept across hot updates (the same object every run). */
     data: state.data,
     /** Runs once, right before the next hot update re-runs the bundle. */
     dispose(callback) {
-      state.dispose.push(callback);
+      var _a2;
+      const module = g3.__swiftjsx_hotModule;
+      if (module) ((_a2 = state.byModule)[module] ?? (_a2[module] = [])).push(callback);
+      else state.dispose.push(callback);
     }
   };
 

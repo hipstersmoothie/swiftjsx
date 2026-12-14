@@ -4,6 +4,7 @@
 //   Sources/SwiftJSX/Resources/runtime.production.js  the same with React's production build, minified
 //   Sources/SwiftJSX/Resources/libraries/*.js         the preinstalled libraries (cli/libraries.mjs), one
 //                                                     file each, loaded when an app first imports one
+//   Sources/SwiftJSXCompiler/Resources/compiler.js    the on-phone compiler (host/compiler)
 //   build/app.js                                      your app, with React Refresh registration
 //   build/app.production.js                           your app, minified, for release builds
 //   build/tests/*.js                                  Tests/Fixtures/*.tsx, for `swift test`
@@ -24,6 +25,7 @@
 import * as esbuild from "esbuild";
 import { readdir, rm } from "node:fs/promises";
 import { LIBRARIES, libraryFile } from "../cli/libraries.mjs";
+import { compilerBuild } from "../host/compiler/build.mjs";
 import {
   common, production, withoutRefresh, useRuntimeModules, babel, reportBuilds, appDevelopment, appProduction, PRODUCTION_BANNER,
 } from "../cli/bundler.mjs";
@@ -95,11 +97,13 @@ const fixturesProduction = await esbuild.context({
   plugins: [useRuntimeModules, babel({ refresh: false, dev: false, worklets: true })],
 });
 
+const compiler = await esbuild.context({ ...compilerBuild, outfile: "Sources/SwiftJSXCompiler/Resources/compiler.js" });
+
 if (watch) {
   await Promise.all([runtime, app, fixtures].map((c) => c.watch()));
-  await Promise.all(libraries.map((c) => c.rebuild()));
+  await Promise.all([...libraries, compiler].map((c) => c.rebuild()));
 } else {
-  const contexts = [runtime, app, fixtures, runtimeProduction, appRelease, fixturesProduction, ...libraries];
+  const contexts = [runtime, app, fixtures, runtimeProduction, appRelease, fixturesProduction, ...libraries, compiler];
   await Promise.all(contexts.map((c) => c.rebuild()));
   await Promise.all(contexts.map((c) => c.dispose()));
 }

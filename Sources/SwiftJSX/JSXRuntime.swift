@@ -34,6 +34,10 @@ public final class JSXRuntime {
     /// Whether every node's frame is recorded for `viewTree()` (a little
     /// layout work per node; for previews the agent inspects, and tests).
     @ObservationIgnored public let recordsFrames: Bool
+    /// Rewrites uncaught errors before they're shown and stored in `error`:
+    /// the host maps bundle positions back to the app's source files
+    /// (`GuestBuild.sourceMap.symbolicate`).
+    @ObservationIgnored public var symbolicate: ((String) -> String)?
     /// When React last committed (nil: not yet since loading).
     @ObservationIgnored public private(set) var lastCommit: ContinuousClock.Instant?
     #if canImport(UIKit)
@@ -471,6 +475,7 @@ public final class JSXRuntime {
     }
 
     private func report(_ message: String) {
+        let message = symbolicate?(message) ?? message
         print("[js:uncaught] \(message)")
         error = message
     }
@@ -501,8 +506,10 @@ public final class JSXRuntime {
         engine.evaluateForTests(script)
     }
 
-    /// Re-run an app bundle in the live context; React Refresh keeps state.
-    func hotUpdate(app: String, sourceURL: URL? = nil) {
+    /// Re-runs an updated app bundle in the live context: React Refresh swaps
+    /// the changed components in place and keeps their state. (Production
+    /// bundles reload from scratch instead.)
+    public func hotUpdate(app: String, sourceURL: URL? = nil) {
         // React Refresh only exists in the development runtime; reload instead.
         if isProduction || app.hasPrefix(Self.productionBanner) {
             return load(app: app, sourceURL: sourceURL)

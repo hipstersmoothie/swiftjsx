@@ -6,14 +6,17 @@ let package = Package(
     platforms: [.macOS(.v15), .iOS(.v18)],
     products: [
         .library(name: "SwiftJSX", targets: ["SwiftJSX"]),
+        // The on-device compiler and type checker, for the host app's editor.
+        .library(name: "SwiftJSXCompiler", targets: ["SwiftJSXCompiler"]),
     ],
     targets: [
         .target(name: "SwiftJSX", dependencies: ["SwiftJSXNodeAPI"], resources: [.copy("Resources/runtime.js"), .copy("Resources/runtime.production.js"), .copy("Resources/libraries")]),
         // Node-API on JavaScriptCore (from NativeScript/napi-ios, patched) and the
         // glue that loads NativeScript for the optional `native` backend.
         .target(name: "SwiftJSXNodeAPI", linkerSettings: [.linkedFramework("JavaScriptCore")]),
+        .target(name: "SwiftJSXCompiler", resources: [.copy("Resources/compiler.js")]),
         .executableTarget(name: "Demo", dependencies: ["SwiftJSX"]),
-        .testTarget(name: "SwiftJSXTests", dependencies: ["SwiftJSX"]),
+        .testTarget(name: "SwiftJSXTests", dependencies: ["SwiftJSX", "SwiftJSXCompiler"]),
     ],
     cxxLanguageStandard: .cxx20
 )
