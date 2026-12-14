@@ -65,9 +65,31 @@ Per app (calls, then dollars):
 - **A host crash:** taking a screenshot of a guest offscreen (`renderImage`) could take the whole process
   down (a SwiftUI fatal error when the renderer was released). It happened in 2 of 3 full DeepSeek runs; none since the fix.
 
-## Next for cheap models
+## Cheap models stop when the app works (2026-12-14, later)
 
-- **Stopping:** when it builds with no errors after a few polish rounds, tell the model to finish.
-- **Screenshots:** cap them per request.
-- **Planning:** a plan step (the files and what each exports) before the first edit, and writing every
-  file of a change in one reply.
+Four harness changes, each re-measured on DeepSeek V4.1 Flash:
+
+- **Stopping:** once the app has built with no errors for 4 steps, the last tool result
+  says to stop if it does what was asked. With 2 calls left in the request, it says so.
+- **Screenshots:** at most 3 per request; the 4th says to finish or use `view_tree`.
+- **Planning:** the instructions ask for a sentence of plan (files and their exports)
+  before the first edit, then every file of a change in one reply.
+- **Docs before the first edit:** the plan step alone sent DeepSeek reading the SDK
+  (45 docs lookups before writing a line on expenses, 444k input tokens). Lookups are now
+  capped at 8 until the first edit; after that they're free again.
+
+| DeepSeek V4.1 Flash | Before | Stop, screenshot cap, plan | Plus the docs cap |
+|---|---|---|---|
+| Passed | 8/10 | **10/10** | **10/10** |
+| Model calls per app | 7–30 (median 17) | 7–26 (median 9) | 6–16 (median 9.5) |
+| Cost, all ten | $0.102 | $0.108 | **$0.073** |
+| Per app | $0.010 | $0.011 | $0.007 |
+| Slowest app | 206 s | 207 s | 78 s |
+
+Claude Opus 5.5 with all four changes: **10/10** again, $0.80 for the ten ($0.080 an app,
+against $0.077 before), 2–8 calls per app (median 3.5, against 4.5). The changes cost the
+frontier model nothing measurable.
+
+**On the phone's harness:** `--agent-eval` runs the same prompts in the host app
+(`Apps/Host`), graded by the same code (`EvalPrompt`). In the simulator, DeepSeek passed
+tip-calculator (4 calls) and dice (5 calls) for $0.005.

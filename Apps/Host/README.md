@@ -45,6 +45,11 @@ xcrun devicectl device copy from --device <udid> --domain-type appDataContainer 
   agent loop and chat, with a screenshot per turn. No network, no cost.
 - `--agent <prompt>`: the model from Settings builds an app from the prompt. The log has
   the outcome, model calls, tokens, cost, problems and the transcript.
+- `--agent-eval [id…]`: the agent eval (`evals/agent/prompts.json`, bundled) with the
+  model from Settings: PASS/FAIL, calls, time, cost and peak memory per app, graded as
+  `swift run AgentEval` grades it. Add `--agent-model openrouter:<id>` (or
+  `anthropic:<preset>`) with the key in `SWIFTJSX_AGENT_KEY` to set the agent up first.
+- `--settings`: opens the agent settings at the end (for a screenshot).
 
 iPhone 15 Pro Max (no JIT), first run:
 

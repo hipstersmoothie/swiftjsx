@@ -249,6 +249,11 @@ so a cheaper model needs more turns, not more intelligence.
     a wall of diagnostics.
   - *Guardrails in the loop:* limits on turns and tokens per request, stopping when the
     same error repeats, and asking the user rather than flailing.
+  - *Telling it when to stop* (as built, from the eval): cheap models polish a working app
+    until they run out of steps. Once it has built clean for 4 steps, the tool result says
+    to stop if it does what was asked; 3 screenshots per request; a sentence of plan, then
+    every file of a change in one reply; at most 8 docs lookups before the first edit.
+    DeepSeek V4.1 Flash went from 8/10 to 10/10 (twice), at fewer calls and $0.007 an app.
 - **Model roles:** a *builder* model (the user's main choice) and an optional cheap
   *helper* model for small jobs (names, icons, summaries, condensing long histories).
 - **Tools, all local:** list/read/write files in the app's workspace; `compile`;
@@ -257,10 +262,21 @@ so a cheaper model needs more turns, not more intelligence.
   chat, with choices); `set_manifest` (name, icon, capabilities, widgets).
 - **Measured per model:** the eval set of app prompts runs against every model with a
   preset, and settings show how well each does ("great", "good", "experimental") and what
-  a typical app costs on it.
+  a typical app costs on it. As built: a badge in the model list ("Best results" for
+  Claude Opus 5.5, "Good and cheap" for DeepSeek V4.1 Flash) and rated models listed first.
+  `--agent-eval` runs the same eval in the host on a phone.
+- **Long sessions:** before a request, a conversation past half the context (at most 120k
+  tokens, since every call resends it) is replaced by the model's own summary of it. The
+  files are the real state and go with every request. The summary call reuses the cached
+  prefix. Eliding old output stays as the fallback within a request.
+- **The chat is kept with the app:** saved with the app on Save (`chats/<id>.json`), and as
+  a draft (app and chat) after every request, so a killed app picks up where it was.
+  Close throws the draft away. Screenshots aren't kept; undo still reaches earlier turns.
 - **Keys:** one per provider, in the Keychain, sent only to that provider's endpoint. v1:
   pick a provider, follow a short guided flow to create a key in an in-app browser, paste
   it. OpenRouter is a good first suggestion for normal users: one account, every model.
+  As built: the steps for each provider, its key page in an in-app Safari sheet, and a
+  system Paste button (no clipboard prompt) that saves the key.
 
 ### 6. AT Protocol, without a server
 
@@ -390,8 +406,8 @@ Every one of these is something the manifest asks for and the user grants per ap
 - **Context trimming vs. preserved thinking:** when a conversation passes 60% of the
   model's context, the harness elides old tool output and drops old thinking blocks.
   Anthropic's newest models check that replayed history wasn't edited; with 1M-token
-  contexts this is rare, but long sessions should move to server-side compaction
-  or a fresh conversation from a summary.
+  contexts this is rare. Long sessions now start a fresh conversation from a summary
+  between requests, which sidesteps it.
 - **Guest misbehaviour:** spam, scams and abuse in shared apps. Report/hide in the host,
   atproto labelers for moderation, and a CID blocklist the host checks.
 
@@ -414,28 +430,25 @@ Each ends with something to show on a phone, with no Mac involved from M3 on.
 
 M0 is done except confirming widget memory inside the extension (add the "SwiftJSX
 memory spike" widget from `spikes/widget`; it draws its own numbers). M1, M2 and M3 are
-done:
+done, with M3's polish:
 
-- **The agent on the phone:** it builds apps from a description on the phone. Claude Opus 5.5 made
-  a tip calculator in 14 s for $0.07 on an iPhone 15 Pro Max.
-- **The eval set:** `swift run AgentEval`, ten app prompts. Claude Opus 5.5 passes 10/10
-  for about $0.08 an app; DeepSeek V4.1 Flash (through OpenRouter) passes most of them
-  for about 2 cents an app, taking more calls. The latest numbers are in `evals/agent/README.md`.
+- **The eval:** both models pass 10/10 on the Mac, in the same harness as the phone.
+  Claude Opus 5.5 costs $0.08 an app. DeepSeek V4.1 Flash (OpenRouter) now costs $0.007
+  an app at a median of 9.5 calls, after the stop, screenshot, plan and docs changes in §5.
+  Numbers are in `evals/agent/README.md`.
+- **Chat:** it's kept with each app, and a draft survives a killed app.
+- **Long sessions:** compacted into a summary between requests.
+- **Settings:** a guided key flow (in-app browser, Paste) and eval ratings in the model list.
 
 Next:
 
-1. **Cheap-model failures from the eval** (see `evals/agent/README.md`):
-   - Cheap models lose track of their own files across replies and loop on screenshots until they hit the step limit.
-   - Try a plan step before the first edit, writing every file of a change in one reply, and a cap on screenshots per turn.
-   - Re-measure after each change.
-2. **On the phone:** run the eval prompts on the device (`--agent`), check memory with the
-   agent, compiler and checker open, and keep the chat across app restarts (the history is
-   in memory only).
-3. **The rest of M3's polish:**
-   - A guided key flow in Settings (an in-app browser to the provider's key page).
-   - A "rating" per preset from the eval, shown in the model list.
-   - Server-side compaction (or a summary) for long sessions instead of eliding old output.
-4. **Then M4, atproto:**
+1. **On the phone, with it unlocked:** `--agent-model openrouter:deepseek/deepseek-v4.1-flash
+   --agent-eval` (about $0.10). It gives pass/fail and peak memory per app with the agent,
+   compiler and checker open; the simulator peaked at 348 MB, but it has a JIT and the
+   phone doesn't. Then `--open todos hacker-news recipes --cycle 40` for the retained-memory
+   rerun.
+2. **Then M4, atproto,** once open question 1 (name/domain) settles the lexicon namespace
+   and OAuth client metadata:
    - Log in.
    - Publish into a space in your PDS (record and blobs), shared with chosen people.
    - Share links with access requests, "Shared with you", install with a permissions sheet.
