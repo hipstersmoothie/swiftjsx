@@ -29,8 +29,13 @@ final class Editor: Identifiable {
     var nextStep: ScriptStep? { stepsDone < script.count ? script[stepsDone] : nil }
 
     init(app: MiniApp, library: Library, script: [ScriptStep]) {
-        session = EditSession(app: app, storage: library.storage)
+        // Unsaved work from a launch that ended without Save or Close comes back.
+        let draft = library.storage.loadDraft(for: app.id)
+        session = EditSession(app: draft?.app ?? app, storage: library.storage)
         agent = library.makeAgent(for: session)
+        if let agent, let chat = draft?.chat ?? library.storage.loadChat(for: app.id) {
+            agent.restore(chat)
+        }
         self.library = library
         self.script = agent == nil ? script : []
         let isNew = app.sources.count <= 1 && app.manifest.forkedFrom == nil && !library.mine.contains { $0.id == app.id }
@@ -49,6 +54,8 @@ final class Editor: Identifiable {
             let tokensBefore = agent.usage.total
             await agent.send(text)
             UsageLog.add(appID: session.app.id, cost: agent.cost - before, tokens: agent.usage.total - tokensBefore)
+            guard !session.isClosed, let library else { return }
+            try? library.storage.saveDraft(.init(app: session.app, chat: agent.saved))
         }
     }
 
@@ -80,6 +87,10 @@ final class Editor: Identifiable {
     func save() {
         do {
             try session.save()
+            if let library {
+                if let agent { try? library.storage.saveChat(agent.saved, for: session.app.id) }
+                library.storage.removeDraft(for: session.app.id)
+            }
             library?.reload()
             close()
         } catch {
@@ -87,8 +98,10 @@ final class Editor: Identifiable {
         }
     }
 
+    /// Closes without saving: the unsaved edits and conversation go.
     func close() {
         agent?.cancel()
+        library?.storage.removeDraft(for: session.app.id)
         session.close()
         library?.editor = nil
     }

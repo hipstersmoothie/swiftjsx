@@ -19,6 +19,10 @@ import SwiftUI
 ///   `--agent-model anthropic:<preset id>` or `openrouter:<id>` with the key
 ///   in the SWIFTJSX_AGENT_KEY environment variable sets the agent up first
 ///   (the key goes in the Keychain, as Settings does).
+/// - `--agent-eval [id…]`: the eval set (evals/agent/prompts.json, bundled)
+///   on the phone with the configured agent: pass/fail, calls, time, cost
+///   and memory per app, with the agent, compiler and checker open.
+/// - `--settings`: opens the agent settings at the end.
 @MainActor
 enum Automation {
     static func runIfRequested(_ library: Library) async {
@@ -27,7 +31,7 @@ enum Automation {
             guard let i = args.firstIndex(of: flag) else { return [] }
             return Array(args[(i + 1)...].prefix { !$0.hasPrefix("--") })
         }
-        guard args.contains(where: { ["--open", "--create-demo", "--cycle", "--agent-demo", "--agent"].contains($0) }) else { return }
+        guard args.contains(where: { ["--open", "--create-demo", "--cycle", "--agent-demo", "--agent", "--agent-eval", "--settings"].contains($0) }) else { return }
         try? FileManager.default.removeItem(at: logURL)
         // A locked phone suspends the app mid-run.
         UIApplication.shared.isIdleTimerDisabled = true
@@ -39,7 +43,10 @@ enum Automation {
         if args.contains("--agent-demo") { await agentDemo(library) }
         if let spec = values(after: "--agent-model").first { await setUpAgent(spec, library) }
         if args.contains("--agent") { await agentRun(values(after: "--agent").joined(separator: " "), library) }
+        if args.contains("--agent-eval") { await agentEval(Set(values(after: "--agent-eval")), library) }
         if args.contains("--cycle") { await cycle(Int(values(after: "--cycle").first ?? "") ?? 20, library) }
+        // Last, so it's what's on screen afterwards (for a screenshot).
+        if args.contains("--settings") { library.showSettings = true }
         log("done")
     }
 
@@ -154,6 +161,47 @@ enum Automation {
         if let png = editor.session.runtime?.screenshot() { try? png.write(to: documents.appendingPathComponent("agent-guest.png")) }
     }
 
+    private static func agentEval(_ only: Set<String>, _ library: Library) async {
+        guard library.agentReady != nil else { log("eval: agent not set up (no model or key)"); return }
+        guard let url = Bundle.main.url(forResource: "prompts", withExtension: "json"),
+              let prompts = try? EvalPrompt.load(from: url).filter({ only.isEmpty || only.contains($0.id) }) else {
+            log("eval: no prompts.json in the app"); return
+        }
+        let baseline = footprint()
+        var passed = 0, cost = 0.0, peak = 0
+        log("eval: \(prompts.count) prompts, footprint \(baseline)")
+        for prompt in prompts {
+            library.create()
+            guard let editor = library.editor, let agent = editor.agent else { return }
+            _ = await until(timeout: .seconds(30)) { editor.session.runtime?.lastCommit != nil }
+            // Memory while it works: sampled every half second.
+            let sampler = Task { @MainActor in
+                var top = 0
+                while !Task.isCancelled {
+                    top = max(top, footprintMB())
+                    try? await Task.sleep(for: .milliseconds(500))
+                }
+                return top
+            }
+            let start = ContinuousClock.now
+            let outcome = await agent.send(prompt.prompt)
+            await editor.session.settle(quiet: .milliseconds(500), timeout: .seconds(5))
+            let elapsed = start.duration(to: .now)
+            sampler.cancel()
+            let top = await sampler.value
+            peak = max(peak, top)
+            let failures = prompt.failures(editor.session, outcome: outcome)
+            if failures.isEmpty { passed += 1 }
+            cost += agent.cost
+            log("\(failures.isEmpty ? "PASS" : "FAIL") \(prompt.id): \(agent.turns.last?.steps ?? 0) calls, \(ms(elapsed)), \(agent.usage.total) tokens, $\(String(format: "%.4f", agent.cost)), peak \(top) MB, after \(footprint())")
+            for failure in failures { log("  " + failure.prefix(300)) }
+            saveScreenshot("eval-\(prompt.id).png")
+            editor.close()
+            try? await Task.sleep(for: .seconds(2))
+        }
+        log("eval: \(passed)/\(prompts.count) passed, $\(String(format: "%.3f", cost)) total, peak \(peak) MB, footprint \(baseline) → \(footprint())")
+    }
+
     private static func cycle(_ count: Int, _ library: Library) async {
         let names = ["todos", "calculator", "notes", "habits"]
         let apps = names.compactMap { name in library.examples.first { $0.id == "dev.swiftjsx.\(name)" } }
@@ -210,6 +258,15 @@ enum Automation {
     }
 
     static func ms(_ d: Duration) -> String { "\(Int((d / .milliseconds(1)).rounded())) ms" }
+
+    static func footprintMB() -> Int {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+        }
+        return result == KERN_SUCCESS ? Int(info.phys_footprint >> 20) : 0
+    }
 
     static func footprint() -> String {
         var info = task_vm_info_data_t()

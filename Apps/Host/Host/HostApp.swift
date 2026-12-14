@@ -98,6 +98,11 @@ final class Library {
 
     /// A new app, from the blank starting point.
     func create() {
+        // A new app that was never saved, from a launch that ended mid-edit.
+        if let draft = storage.unsavedDrafts().first {
+            editor = Editor(app: draft.app, library: self, script: [])
+            return
+        }
         editor = Editor(app: .blank(), library: self, script: agentReady == nil && !demoAgent ? ScriptStep.tipSplitter : [])
     }
 
@@ -116,6 +121,7 @@ final class Library {
     func delete(_ app: MiniApp) {
         do {
             try storage.uninstall(app)
+            storage.removeChat(for: app.id)
         } catch {
             alert = "Couldn't delete \(app.manifest.name): \(error)"
         }

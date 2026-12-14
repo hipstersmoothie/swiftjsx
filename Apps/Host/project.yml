@@ -29,6 +29,9 @@ targets:
       - path: ../../miniapps
         type: folder
         buildPhase: resources
+      # The agent's eval prompts, for `--agent-eval`.
+      - path: ../../evals/agent/prompts.json
+        buildPhase: resources
     dependencies:
       - package: SwiftJSX
         product: SwiftJSXHost
