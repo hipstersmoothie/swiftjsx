@@ -2,6 +2,8 @@
 //
 //   Sources/SwiftJSX/Resources/runtime.js             React (development) + renderer + components
 //   Sources/SwiftJSX/Resources/runtime.production.js  the same with React's production build, minified
+//   Sources/SwiftJSX/Resources/libraries/*.js         the preinstalled libraries (cli/libraries.mjs), one
+//                                                     file each, loaded when an app first imports one
 //   build/app.js                                      your app, with React Refresh registration
 //   build/app.production.js                           your app, minified, for release builds
 //   build/tests/*.js                                  Tests/Fixtures/*.tsx, for `swift test`
@@ -20,7 +22,8 @@
 // simulators and devices (cli/dev-server.mjs, port 8081 or SWIFTJSX_PORT).
 
 import * as esbuild from "esbuild";
-import { readdir } from "node:fs/promises";
+import { readdir, rm } from "node:fs/promises";
+import { LIBRARIES, libraryFile } from "../cli/libraries.mjs";
 import {
   common, production, withoutRefresh, useRuntimeModules, babel, reportBuilds, appDevelopment, appProduction, PRODUCTION_BANNER,
 } from "../cli/bundler.mjs";
@@ -59,6 +62,28 @@ const runtimeProduction = await esbuild.context({
 
 const appRelease = await appProduction(entry, "build/app.production.js");
 
+// Each library imports React, and the other libraries it uses (zustand's immer
+// middleware → immer), through __swiftjsx_require, so there is one copy of each.
+const libraryOutput = "Sources/SwiftJSX/Resources/libraries";
+if (!watch) await rm(libraryOutput, { recursive: true, force: true });
+const libraries = await Promise.all(LIBRARIES.map((name) => esbuild.context({
+  ...production,
+  logLevel: "warning",
+  stdin: { contents: `globalThis.__swiftjsx_modules[${JSON.stringify(name)}] = require(${JSON.stringify(name)});`, resolveDir: "." },
+  outfile: `${libraryOutput}/${libraryFile(name)}.js`,
+  plugins: [{
+    name: "swiftjsx-library-imports",
+    setup(build) {
+      const shared = new Set(["react", "react/jsx-runtime", ...LIBRARIES.filter((other) => other !== name)]);
+      build.onResolve({ filter: /^[^./]/ }, (args) => shared.has(args.path) && args.importer !== "<stdin>"
+        ? { path: args.path, namespace: "swiftjsx-shared" } : undefined);
+      build.onLoad({ filter: /.*/, namespace: "swiftjsx-shared" }, (args) => ({
+        contents: `module.exports = globalThis.__swiftjsx_require(${JSON.stringify(args.path)});`, loader: "js",
+      }));
+    },
+  }],
+})));
+
 // One fixture in production mode, to test the production runtime.
 const fixturesProduction = await esbuild.context({
   ...production,
@@ -72,8 +97,9 @@ const fixturesProduction = await esbuild.context({
 
 if (watch) {
   await Promise.all([runtime, app, fixtures].map((c) => c.watch()));
+  await Promise.all(libraries.map((c) => c.rebuild()));
 } else {
-  const contexts = [runtime, app, fixtures, runtimeProduction, appRelease, fixturesProduction];
+  const contexts = [runtime, app, fixtures, runtimeProduction, appRelease, fixturesProduction, ...libraries];
   await Promise.all(contexts.map((c) => c.rebuild()));
   await Promise.all(contexts.map((c) => c.dispose()));
 }

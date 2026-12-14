@@ -39819,13 +39819,35 @@ ${error.stack}` : String(error));
     }
   };
 
+  // cli/libraries.mjs
+  var LIBRARIES = [
+    "zustand",
+    "zustand/vanilla",
+    "zustand/shallow",
+    "zustand/react/shallow",
+    "zustand/middleware",
+    "zustand/middleware/immer",
+    "@tanstack/react-query",
+    "date-fns",
+    "valibot",
+    "immer",
+    "nanoid",
+    "jotai",
+    "jotai/utils"
+  ];
+
   // js/runtime-entry.ts
-  globalThis.__swiftjsx_modules = {
+  var modules = globalThis.__swiftjsx_modules = {
     react: React,
     "react/jsx-runtime": JSXRuntime,
     "react/jsx-dev-runtime": JSXDevRuntime,
     // Memo cache used by React Compiler output.
     "react/compiler-runtime": CompilerRuntime,
     swiftjsx: index_exports
+  };
+  globalThis.__swiftjsx_require = (name) => {
+    if (name in modules) return modules[name];
+    if (LIBRARIES.includes(name) && globalThis.__native.loadLibrary(name) && name in modules) return modules[name];
+    throw new Error(`The module "${name}" isn't available. Apps can import react, swiftjsx and the preinstalled libraries: ${LIBRARIES.join(", ")}.`);
   };
 })();

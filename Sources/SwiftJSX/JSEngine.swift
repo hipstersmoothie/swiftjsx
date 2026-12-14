@@ -446,6 +446,13 @@ final class JSEngine: @unchecked Sendable {
         let fatal: @convention(block) (String) -> Void = { [weak self] message in
             self?.toMain { callbacks.fatal(message) }
         }
+        // A preinstalled library (cli/libraries.mjs), the first time app code
+        // imports it: evaluates its file, which adds it to __swiftjsx_modules.
+        let loadLibrary: @convention(block) (String) -> Bool = { name in
+            guard let context = JSContext.current(), let script = Libraries.script(name) else { return false }
+            context.evaluateScript(script, withSourceURL: URL(string: "swiftjsx://libraries/\(name).js"))
+            return context.exception == nil
+        }
 
         native.setObject(commit, forKeyedSubscript: "commit" as NSString)
         native.setObject(command, forKeyedSubscript: "command" as NSString)
@@ -453,6 +460,7 @@ final class JSEngine: @unchecked Sendable {
         native.setObject(cancel, forKeyedSubscript: "cancel" as NSString)
         native.setObject(log, forKeyedSubscript: "log" as NSString)
         native.setObject(fatal, forKeyedSubscript: "fatal" as NSString)
+        native.setObject(loadLibrary, forKeyedSubscript: "loadLibrary" as NSString)
         ctx.setObject(native, forKeyedSubscript: "__native" as NSString)
     }
 
@@ -618,4 +626,23 @@ final class JSEngine: @unchecked Sendable {
 struct UncheckedSendable<T>: @unchecked Sendable {
     let value: T
     init(_ value: T) { self.value = value }
+}
+
+/// The preinstalled libraries' scripts (Resources/libraries, built by
+/// scripts/build.mjs from cli/libraries.mjs), read once and shared by all runtimes.
+enum Libraries {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var scripts: [String: String] = [:]
+
+    static func script(_ name: String) -> String? {
+        lock.lock()
+        defer { lock.unlock() }
+        if let script = scripts[name] { return script }
+        // Same mapping as libraryFile() in cli/libraries.mjs.
+        let file = String(name.drop(while: { $0 == "@" })).replacingOccurrences(of: "/", with: "__")
+        guard let url = Bundle.module.url(forResource: file, withExtension: "js", subdirectory: "libraries"),
+              let script = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+        scripts[name] = script
+        return script
+    }
 }

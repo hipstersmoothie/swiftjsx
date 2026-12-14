@@ -16,6 +16,7 @@ import workletsPlugin, { markAutoWorklets } from "./worklets-plugin.mjs";
 import nativeGlobalsPlugin from "./native-globals-plugin.mjs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { LIBRARIES } from "./libraries.mjs";
 
 export const common = {
   bundle: true,
@@ -44,16 +45,19 @@ export const withoutRefresh = {
   },
 };
 
-const SHARED = ["react", "react/jsx-runtime", "react/jsx-dev-runtime", "react/compiler-runtime", "swiftjsx"];
+const SHARED = ["react", "react/jsx-runtime", "react/jsx-dev-runtime", "react/compiler-runtime", "swiftjsx", ...LIBRARIES];
 
-/** Resolve shared modules to the runtime's instances instead of bundling them. */
+/**
+ * Resolve shared modules (React, SwiftJSX and the preinstalled libraries) to
+ * the runtime's instances instead of bundling them.
+ */
 export const useRuntimeModules = {
   name: "swiftjsx-runtime-modules",
   setup(build) {
     const filter = new RegExp(`^(${SHARED.map((m) => m.replace(/[/]/g, "\\/")).join("|")})$`);
     build.onResolve({ filter }, (args) => ({ path: args.path, namespace: "swiftjsx-runtime" }));
     build.onLoad({ filter: /.*/, namespace: "swiftjsx-runtime" }, (args) => ({
-      contents: `module.exports = globalThis.__swiftjsx_modules[${JSON.stringify(args.path)}];`,
+      contents: `module.exports = globalThis.__swiftjsx_require(${JSON.stringify(args.path)});`,
       loader: "js",
     }));
   },
