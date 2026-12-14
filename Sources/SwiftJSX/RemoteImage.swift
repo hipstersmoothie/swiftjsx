@@ -22,8 +22,9 @@ struct RemoteImage: View {
 
     var body: some View {
         let url = node.string("src").flatMap(URL.init(string:))
+        let refusal = url.flatMap { runtime?.loadRefusal($0) }
         // Cache hits render on the first frame, with no placeholder flash.
-        let image = url.flatMap { url in loaded?.url == url ? loaded?.image : ImageLoader.shared.cached(url) }
+        let image = refusal != nil ? nil : url.flatMap { url in loaded?.url == url ? loaded?.image : ImageLoader.shared.cached(url) }
         ZStack {
             if let image {
                 if node.string("contentMode") == "fill" {
@@ -48,6 +49,12 @@ struct RemoteImage: View {
         .animation(.easeOut(duration: 0.2), value: loaded?.url)
         .task(id: url) {
             guard let url else { return }
+            if let refusal {
+                // A guest's image from a host its manifest doesn't list.
+                failed = url
+                report(url, "onError", ["message": refusal])
+                return
+            }
             do {
                 let image = try await ImageLoader.shared.load(url)
                 if loaded?.url != url { loaded = (url, image) }

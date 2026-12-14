@@ -243,6 +243,13 @@ public final class JSXRuntime {
     }
 
     /// Refuses a command from a guest: its promise rejects with `message`.
+    /// Why this runtime may not load `url` for an image or a video (nil: it
+    /// may). Guests load only from their manifest's network hosts.
+    func loadRefusal(_ url: URL) -> String? {
+        guard let guest, !guest.network.allows(url) else { return nil }
+        return GuestDenial.network(url, appID: guest.appID)
+    }
+
     private func deny(_ callback: Int, _ message: String) {
         print("[swiftjsx] \(guest?.appID ?? "app"): \(message)")
         engine.resolve(callback: callback, value: ["__swiftjsxDenied": message])

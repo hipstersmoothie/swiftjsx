@@ -32,7 +32,7 @@ struct VideoHost: View {
             }
         }
         .overlay {
-            if !started, let poster = node.string("poster").flatMap(URL.init(string:)) {
+            if !started, let poster = node.string("poster").flatMap(URL.init(string:)), runtime?.loadRefusal(poster) == nil {
                 PosterImage(url: poster, fill: node.string("contentMode") == "fill")
                     .allowsHitTesting(false)
             }
@@ -50,6 +50,12 @@ struct VideoHost: View {
 
     private func load(_ src: String?) {
         guard let url = src.flatMap(URL.init(string:)) else { return }
+        if let refusal = runtime?.loadRefusal(url) {
+            // A guest's video from a host its manifest doesn't list.
+            print("[swiftjsx] \(refusal)")
+            player.replaceCurrentItem(with: nil)
+            return
+        }
         let item = AVPlayerItem(url: url)
         player.replaceCurrentItem(with: item)
         if let observer { player.removeTimeObserver(observer) }

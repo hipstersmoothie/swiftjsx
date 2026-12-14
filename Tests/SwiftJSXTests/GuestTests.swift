@@ -25,6 +25,18 @@ import Testing
         try await expectChecksPass(runtime)
     }
 
+    @Test func imagesAndVideosFollowTheNetworkPolicy() {
+        let runtime = JSXRuntime(guest: policy("guest.media", network: .hosts(["cdn.test"])))
+        defer { runtime.close() }
+        #expect(runtime.loadRefusal(URL(string: "https://cdn.test/a.png")!) == nil)
+        #expect(runtime.loadRefusal(URL(string: "data:image/png;base64,AA==")!) == nil)
+        #expect(runtime.loadRefusal(URL(string: "https://tracker.test/pixel.gif")!)?.contains("tracker.test") == true)
+        #expect(runtime.loadRefusal(URL(string: "file:///etc/hosts")!) != nil)
+        let host = JSXRuntime()
+        defer { host.close() }
+        #expect(host.loadRefusal(URL(string: "https://tracker.test/pixel.gif")!) == nil)
+    }
+
     @Test func networkPolicyMatchesHosts() {
         let policy = GuestNetworkPolicy.hosts(["api.example.com", "*.cdn.test"])
         #expect(policy.allows(URL(string: "https://api.example.com/x")!))
