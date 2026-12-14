@@ -14,8 +14,9 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     CODE_SIGN_STYLE: Automatic
-    # Simulator builds don't need a team; set DEVELOPMENT_TEAM to run on a device.
-    CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]: NO
+    # Simulator builds are signed locally (no team needed; the Keychain needs a
+    # signature). Set DEVELOPMENT_TEAM to run on a device.
+    CODE_SIGN_IDENTITY[sdk=iphonesimulator*]: "-"
 
 targets:
   Host:

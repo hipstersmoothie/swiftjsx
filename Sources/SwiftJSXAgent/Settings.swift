@@ -23,8 +23,14 @@ public enum APIKeys {
         var item = base(provider)
         item[kSecValueData as String] = Data(key.utf8)
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
+        let status = SecItemAdd(item as CFDictionary, nil)
+        lastStatus = status
+        return status == errSecSuccess
     }
+
+    /// The Keychain's answer to the last save (-34018: the app isn't signed
+    /// with a Keychain entitlement, like an unsigned simulator build).
+    nonisolated(unsafe) public private(set) static var lastStatus: OSStatus = errSecSuccess
 
     public static func has(_ provider: String) -> Bool { get(provider) != nil }
 

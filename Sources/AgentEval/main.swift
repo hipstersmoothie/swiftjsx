@@ -115,7 +115,9 @@ struct AgentEval {
         let session = EditSession(app: app, storage: storage)
         defer { session.close() }
         _ = await session.start()
-        let agent = Agent(session: session, model: model, provider: Agent.provider(for: model, key: key))
+        let checkpoint = FileManager.default.temporaryDirectory.appendingPathComponent("agent-eval-current/\(prompt.id)")
+        let agent = Agent(session: session, model: model, provider: Checkpointing(
+            base: Agent.provider(for: model, key: key), folder: checkpoint, files: { session.app.sources }))
         agent.limits.maxSteps = maxSteps
         let start = ContinuousClock.now
         let outcome = await agent.send(prompt.prompt)
@@ -151,6 +153,25 @@ struct AgentEval {
     static func fail(_ message: String) -> Never {
         FileHandle.standardError.write(Data((message + "\n").utf8))
         exit(1)
+    }
+}
+
+/// Saves the app's files before each model call (in the temporary folder),
+/// so a crash leaves the app that caused it behind.
+struct Checkpointing: ModelProvider {
+    let base: ModelProvider
+    let folder: URL
+    let files: @MainActor @Sendable () -> [String: String]
+
+    func send(_ request: ModelRequest, onEvent: @escaping @Sendable (StreamEvent) -> Void) async throws -> ModelReply {
+        let sources = await files()
+        try? FileManager.default.removeItem(at: folder)
+        for (path, text) in sources {
+            let url = folder.appendingPathComponent(path)
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? text.write(to: url, atomically: true, encoding: .utf8)
+        }
+        return try await base.send(request, onEvent: onEvent)
     }
 }
 

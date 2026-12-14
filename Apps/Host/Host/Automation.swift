@@ -16,6 +16,9 @@ import SwiftUI
 ///   agent loop and chat (no network, no cost).
 /// - `--agent <prompt>`: the configured agent (Settings) builds an app from
 ///   the prompt: outcome, steps, tokens, cost, problems and screenshots.
+///   `--agent-model anthropic:<preset id>` or `openrouter:<id>` with the key
+///   in the SWIFTJSX_AGENT_KEY environment variable sets the agent up first
+///   (the key goes in the Keychain, as Settings does).
 @MainActor
 enum Automation {
     static func runIfRequested(_ library: Library) async {
@@ -34,6 +37,7 @@ enum Automation {
         if args.contains("--open") { await open(values(after: "--open"), library) }
         if args.contains("--create-demo") { await createDemo(library) }
         if args.contains("--agent-demo") { await agentDemo(library) }
+        if let spec = values(after: "--agent-model").first { await setUpAgent(spec, library) }
         if args.contains("--agent") { await agentRun(values(after: "--agent").joined(separator: " "), library) }
         if args.contains("--cycle") { await cycle(Int(values(after: "--cycle").first ?? "") ?? 20, library) }
         log("done")
@@ -112,6 +116,25 @@ enum Automation {
             saveScreenshot("agent-demo-\(index + 1).png")
         }
         editor.close()
+    }
+
+    private static func setUpAgent(_ spec: String, _ library: Library) async {
+        let parts = spec.split(separator: ":", maxSplits: 1).map(String.init)
+        guard parts.count == 2 else { log("agent setup: use provider:model"); return }
+        let model: ModelPreset?
+        if parts[0] == "anthropic" {
+            model = ModelPreset.known.first { $0.id == parts[1] }
+        } else {
+            model = (try? await OpenRouterCatalog.load())?.first { $0.id == parts[1] }
+        }
+        guard let model else { log("agent setup: no model \(spec)"); return }
+        if let key = ProcessInfo.processInfo.environment["SWIFTJSX_AGENT_KEY"], !key.isEmpty {
+            if !APIKeys.set(key, for: model.provider.id) { log("agent setup: the Keychain refused the key (\(APIKeys.lastStatus))") }
+        } else {
+            log("agent setup: no SWIFTJSX_AGENT_KEY in the environment")
+        }
+        library.agentSettings.model = model
+        log("agent setup: \(model.name), key \(APIKeys.has(model.provider.id) ? "in the Keychain" : "missing")")
     }
 
     private static func agentRun(_ prompt: String, _ library: Library) async {
