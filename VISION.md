@@ -105,12 +105,21 @@ bundles to an IIFE; Babel runs the React Compiler, the worklets plugin
   `performReactRefresh()`. State survives edits, as with Fast Refresh today.
 - **Errors map to `file:line`** in the agent's workspace: parse errors, React Compiler
   bail-outs (as rules to fix, not warnings) and runtime errors with source positions.
-- **No type checking at first.** `tsc` in JSC without a JIT is likely too heavy. Lean on
-  parse errors, the React Compiler's diagnostics, and dev-mode prop validation in the
-  engine that names the prop and what it accepts. Measure `tsc` later.
-- **Risk and spike:** compile time without a JIT. Target under ~2 s per edit for a
-  300-line app on a recent iPhone. If Babel is too slow, use Sucrase for TS/JSX while
-  iterating and run the React Compiler only when the user keeps or shares the app.
+- **TypeScript type checking, on the phone.** Types are the agent's best feedback: a
+  wrong prop or a missing field is caught before anything runs, with the exact fix in the
+  message. A third JSContext keeps a TypeScript language service warm, so after an edit
+  only the changed file is re-checked. It loads only what guests can use: a small ES lib (no
+  DOM), React's types, SwiftJSX's `.d.ts`, and the preinstalled libraries' types. Checks
+  run beside the hot reload rather than blocking it: the preview updates at once, and the
+  diagnostics go back to the agent (the `typecheck` tool, and after every edit). Dev-mode
+  prop validation in the engine (naming the prop and what it accepts) still catches what
+  slips through at runtime.
+- **Risk and spike:** speed without a JIT. Targets on a recent iPhone, for a 300-line
+  app: compile under ~2 s per edit; type check under a few seconds warm, with the cold
+  start (loading `typescript.js` and the `.d.ts` files) paid once, in the background, when
+  the create screen opens. If Babel is too slow, use Sucrase for TS/JSX while iterating
+  and run the React Compiler only when the user keeps or shares the app. If the checker is
+  too slow, trim the libs, check only on demand, or snapshot a warmed-up program.
 
 ### 3. The mini-app format
 
@@ -156,7 +165,7 @@ extensions are Swift.
   system prompt (the SDK reference): it's the user's money, and caching is the biggest
   saving. Enable the API's server-side refusal fallback. Show tokens and estimated cost.
 - **Tools, all local:** list/read/write/edit files in the app's workspace; `compile`;
-  `run` (hot-update the preview); `logs` and `errors`; `screenshot` (an image of the
+  `typecheck`; `run` (hot-update the preview); `logs` and `errors`; `screenshot` (an image of the
   preview); `view_tree`; `ask_user` (a question in the chat, with choices);
   `set_manifest` (name, icon, capabilities, widgets).
 - **What it reads:** an SDK reference written for models, generated from the `.d.ts` files
@@ -173,19 +182,42 @@ extensions are Swift.
 - **Lexicons:** under a namespace we own (needs a domain). `<ns>.app` is the published app
   (manifest fields, plus blobs for the bundle, source and preview, plus `forkedFrom` as a
   strong ref). Later: `<ns>.install`, `<ns>.like`.
-- **Sharing:** `https://<domain>/app/<did>/<rkey>`, a universal link into the host with a
-  static web fallback page (it can fetch the record from the PDS in the browser and show the
-  card). Installs pin a CID; a new version shows up as "update available" and never
-  changes silently.
+- **Apps are blobs in the author's PDS, always.** We never store anyone's apps. Publishing
+  uploads the bundle, source and preview with `uploadBlob` and writes a `<ns>.app` record
+  that references them. The record keeps the blobs alive: a PDS deletes unreferenced blobs
+  after a grace period.
+- **Who can see an app:**
+  - *Public:* the record lives in the user's public repo. Anyone can install it, and it
+    shows up for followers.
+  - *Shared with people or groups:* the record and its blobs live in an **atproto space**
+    (permissioned data). Spaces went to public beta on 2026-12-01 and are enabled across
+    the network, Bluesky's PDSes included. The author's account is the space authority;
+    members are DIDs, so "share with…" is a picker over the people you follow (or typed
+    handles), and the host calls `putMembers`. One space per audience (say "Friends",
+    "Family", or one per app for a small group) rather than one per app by default, since a
+    space grants read access all-or-nothing.
+  - *Reading* is all from the phone: the reader's PDS issues a short-lived delegation token;
+    the host exchanges it with the space host (`authorizeSpaceSync`) for a credential; then
+    `getRecord` and `space.getBlob` straight from the author's PDS. There's no relay for
+    spaces, so the host keeps its own copy of what it has installed and polls for updates.
+  - *Caveats to design around:* spaces control access but don't encrypt, so the author's
+    PDS operator can read them. Restricting a space to *our* app needs a client attestation
+    key, which wants a server, so we don't restrict by app. An invite is our own flow: a
+    link that asks the author's app to add you, approved there. **Test before relying on
+    it:** whether a blob CID that's also referenced from a public record is served
+    publicly.
+- **Sharing:** `https://<domain>/app/<did>/<rkey>` (plus the space, for shared apps), a
+  universal link into the host. For public apps, a static web fallback page fetches the
+  record from the PDS in the browser and shows the card. Installs pin a CID; a new version
+  shows up as "update available" and never changes silently.
 - **Remix:** "Remix" opens a create chat seeded with the app's source; the result records
   `forkedFrom`.
 - **Discovery:** by links, and by listing the `<ns>.app` records of people you follow, from
   their PDSes. An AppView that indexes the firehose is optional and later.
 - **App data:** local and per-app by default. Shared data (a group shopping list, a
   leaderboard) goes through one host API (`useShared(...)` or so). Public data: records in
-  the user's repo. Private or group data: atproto permissioned data ("spaces"). **Research
-  its status first**; until it's usable, private shared data is out of scope rather than
-  a server of ours.
+  the user's repo. Private or group data: records in a space, the same machinery as
+  shared apps (a group shopping list is a space whose members are the group).
 
 ### 7. Reaching into the OS
 
@@ -235,11 +267,14 @@ Every one of these is something the manifest asks for and the user grants per ap
 
 ## Risks
 
-- **Compile time on the phone** without a JIT (spike in M0; Sucrase fallback).
+- **Compile and type-check time on the phone** without a JIT (spike in M0; Sucrase and
+  on-demand checking as fallbacks).
 - **Widget memory** with a JS engine inside the extension (spike in M0).
 - **The API key hurdle** for normal users (open question 2).
 - **App Review** (above): the biggest unknown for the App Store, none for TestFlight.
-- **Permissioned data in atproto** may not be ready: shared private data waits for it.
+- **Spaces are new** (public beta since 2026-12-01): expect API changes, and verify blob
+  privacy and the invite flow early in M4. They aren't encrypted; say so where users pick
+  who can see an app.
 - **Agent quality** on long-tail APIs: the model-facing SDK reference and the screenshot /
   view-tree feedback are the levers; measure with an eval set of app prompts once M3 works.
 - **Guest misbehaviour:** spam, scams and abuse in shared apps. Report/hide in the host,
@@ -251,13 +286,13 @@ Each ends with something to show on a phone, with no Mac involved from M3 on.
 
 | | Milestone | Done when |
 |---|---|---|
-| **M0** | **Engine hosts guests + spikes** | Several runtimes in one process, each with its own storage, notification namespace and policy; native off for guests; clean teardown (50 open/close cycles back to baseline); a guest's crash or hang never takes the host down; headless render to a tree; screenshot and view-tree capture. Spikes measured on a device: Babel + React Compiler compile time in JSC, and JSC + runtime memory in a widget extension. |
-| **M1** | **Compiler on the phone** | A TSX workspace (several files) compiles in the compiler context to a bundle that runs as a guest; an edit to one file hot-updates the running guest; errors come back as `file:line`. |
+| **M0** | **Engine hosts guests + spikes** | Several runtimes in one process, each with its own storage, notification namespace and policy; native off for guests; clean teardown (50 open/close cycles back to baseline); a guest's crash or hang never takes the host down; headless render to a tree; screenshot and view-tree capture. Spikes measured on a device: Babel + React Compiler compile time and TypeScript check time (cold and warm) in JSC, and JSC + runtime memory in a widget extension. |
+| **M1** | **Compiler on the phone** | A TSX workspace (several files) compiles in the compiler context to a bundle that runs as a guest; an edit to one file hot-updates the running guest; the warm TypeScript checker re-checks it alongside; parse, type and runtime errors come back as `file:line`. |
 | **M2** | **Host app shell** | `Apps/Host`: library grid of example apps repackaged as mini-apps, launch and close each, a create screen with chat and live preview (no agent yet: edits come from a test script). |
 | **M3** | **Agent on the phone** | Paste a key, describe an app, and it appears and changes live in the preview; the agent sees screenshots and errors and fixes them; snapshots and undo; token/cost display. |
-| **M4** | **atproto** | Log in; publish to your repo; share link; install from a link with a permissions sheet; updates; remix. |
+| **M4** | **atproto** | Log in; publish to your PDS as blobs, publicly or into a space shared with chosen people; share link; install from a link with a permissions sheet; updates; remix. |
 | **M5** | **OS surfaces** | Widgets first, then App Intents, Control Center, Live Activities, Spotlight, share extension. |
-| **M6** | **Shared data** | Apps with data shared among friends, on atproto. |
+| **M6** | **Shared data** | Apps with data shared among friends, in atproto spaces. |
 | **M7** | **Hardening** | Moderation, reporting, abuse limits, App Store readiness. |
 
 ## Next session
@@ -267,7 +302,9 @@ M0, then M1. Concretely:
 1. **Compile-time spike first** (it's the riskiest assumption): run standalone Babel with
    the TypeScript/JSX transforms, the React Compiler, `cli/worklets-plugin.mjs` and
    react-refresh in a JSContext on a device or simulator, compile one of `examples/apps`,
-   and report times (cold and per edit). Try Sucrase for comparison.
+   and report times (cold and per edit). Try Sucrase for comparison. Then the same for
+   type checking: a TypeScript language service in a JSContext with only the guest libs
+   (small ES lib, React, SwiftJSX's `.d.ts`), cold start and warm re-check after an edit.
 2. Audit the engine for process-wide singletons and per-bundle paths (notifications,
    AsyncStorage, localStorage, files, fonts, URL handling, haptics/speech/locator
    ownership; the image cache is fine to share) and make each per-runtime.
@@ -277,4 +314,5 @@ M0, then M1. Concretely:
    and check the other and memory.
 5. Headless render to a serializable tree; screenshot and view-tree capture of a guest.
 6. A widget extension spike measuring JSC + `runtime.production.js` under its memory limit.
-7. Then M1: the compiler context, the linker, hot updates and `file:line` errors.
+7. Then M1: the compiler context, the linker, the warm type checker, hot updates and
+   `file:line` errors.
