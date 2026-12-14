@@ -26,6 +26,9 @@ import * as esbuild from "esbuild";
 import { readdir, rm } from "node:fs/promises";
 import { LIBRARIES, libraryFile } from "../cli/libraries.mjs";
 import { compilerBuild } from "../host/compiler/build.mjs";
+import { buildTypeCheckerResources } from "../host/typecheck/build.mjs";
+import { execFileSync } from "node:child_process";
+import { copyFile } from "node:fs/promises";
 import {
   common, production, withoutRefresh, useRuntimeModules, babel, reportBuilds, appDevelopment, appProduction, PRODUCTION_BANNER,
 } from "../cli/bundler.mjs";
@@ -104,6 +107,10 @@ if (watch) {
   await Promise.all([...libraries, compiler].map((c) => c.rebuild()));
 } else {
   const contexts = [runtime, app, fixtures, runtimeProduction, appRelease, fixturesProduction, ...libraries, compiler];
+  // The type checker reads SwiftJSX's declarations (dist/types).
+  execFileSync("node", ["scripts/build-types.mjs"], { stdio: "ignore" });
+  await buildTypeCheckerResources("Sources/SwiftJSXCompiler/Resources");
+  await copyFile("host/typecheck/checker.js", "Sources/SwiftJSXCompiler/Resources/checker.js");
   await Promise.all(contexts.map((c) => c.rebuild()));
   await Promise.all(contexts.map((c) => c.dispose()));
 }

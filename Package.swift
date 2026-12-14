@@ -14,7 +14,10 @@ let package = Package(
         // Node-API on JavaScriptCore (from NativeScript/napi-ios, patched) and the
         // glue that loads NativeScript for the optional `native` backend.
         .target(name: "SwiftJSXNodeAPI", linkerSettings: [.linkedFramework("JavaScriptCore")]),
-        .target(name: "SwiftJSXCompiler", resources: [.copy("Resources/compiler.js")]),
+        .target(name: "SwiftJSXCompiler", resources: [
+            .copy("Resources/compiler.js"), .copy("Resources/typescript.js"), .copy("Resources/checker.js"),
+            .copy("Resources/guest-libs.json"), .copy("Resources/swiftjsx-types.json"),
+        ]),
         .executableTarget(name: "Demo", dependencies: ["SwiftJSX"]),
         .testTarget(name: "SwiftJSXTests", dependencies: ["SwiftJSX", "SwiftJSXCompiler"]),
     ],

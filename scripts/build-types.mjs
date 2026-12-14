@@ -5,7 +5,9 @@ import { execFileSync } from "node:child_process";
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 
 await rm("dist/types", { recursive: true, force: true });
-execFileSync("npx", ["tsc", "-p", "tsconfig.types.json"], { stdio: "inherit" });
+// TypeScript 7 by path: node_modules/.bin/tsc may be typescript6's (the
+// on-device type checker's pinned TypeScript, host/typecheck).
+execFileSync("node", ["node_modules/typescript/bin/tsc", "-p", "tsconfig.types.json"], { stdio: "inherit" });
 
 const handWritten = ["globals.d.ts", "web/globals.d.ts", "web/native.d.ts", "native-namespace.d.ts"];
 for (const file of handWritten) {

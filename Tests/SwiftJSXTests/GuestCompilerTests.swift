@@ -8,12 +8,12 @@ import SwiftJSXCompiler
 /// `file:line`.
 @MainActor
 @Suite(.serialized) struct GuestCompilerTests {
-    static let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    nonisolated static let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     let root = FileManager.default.temporaryDirectory.appendingPathComponent("SwiftJSXCompiler-\(UUID().uuidString)")
     let sourceURL = URL(string: "swiftjsx-app://test/app.js")!
 
     /// An app's .ts/.tsx files, keyed by path relative to its folder.
-    static func sources(_ folder: URL) throws -> [String: String] {
+    nonisolated static func sources(_ folder: URL) throws -> [String: String] {
         var files: [String: String] = [:]
         let enumerator = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)
         while let url = enumerator?.nextObject() as? URL {
@@ -24,17 +24,18 @@ import SwiftJSXCompiler
         return files
     }
 
-    static func counter() throws -> [String: String] {
+    nonisolated static func counter() throws -> [String: String] {
         try sources(repo.appendingPathComponent("Tests/Fixtures/apps/counter"))
     }
 
     /// Example apps export their root component (the gallery mounts them): add an entry that renders it.
-    static func example(_ name: String) throws -> [String: String] {
+    nonisolated static func example(_ name: String) throws -> [String: String] {
         var files = try sources(repo.appendingPathComponent("examples/apps/\(name)"))
         files["main.tsx"] = """
+        import type { FC } from "react";
         import * as app from "./App";
         import { render } from "swiftjsx";
-        const Root = Object.values(app).find((v) => typeof v === "function") as () => JSX.Element;
+        const Root = Object.values(app).find((v) => typeof v === "function") as FC;
         render(<Root />);
         """
         return files
