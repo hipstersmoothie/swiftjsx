@@ -1,0 +1,9 @@
+{
+  "name": "swiftjsx-typecheck-spike",
+  "private": true,
+  "type": "module",
+  "description": "Spike: a TypeScript language service in JavaScriptCore, with only what guest apps can use.",
+  "dependencies": {
+    "typescript": "6.0.3"
+  }
+}

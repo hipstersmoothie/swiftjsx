@@ -1,0 +1,35 @@
+name: TypecheckSpike
+
+options:
+  bundleIdPrefix: dev.swiftjsx
+  deploymentTarget:
+    iOS: "18.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    CODE_SIGN_STYLE: Automatic
+    CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]: NO
+
+targets:
+  TypecheckSpike:
+    type: application
+    platform: iOS
+    sources:
+      - path: TypecheckSpike
+      - path: ../Host.swift
+      - path: ../build/typescript.js
+        buildPhase: resources
+      - path: ../build/fs.json
+        buildPhase: resources
+      - path: ../bench.js
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.swiftjsx.typecheckspike
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Typecheck Spike
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"

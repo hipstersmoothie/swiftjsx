@@ -133,10 +133,22 @@ bundles to an IIFE; Babel runs the React Compiler, the worklets plugin
   The React Compiler is ~60% of it; skipping it while iterating is a 4–5x lever if ever
   needed. Sucrase (10–40x faster) isn't needed. An app compiled this way runs in
   `JSXRuntime` as is.
-- **Type-check time (spike):** target under a few seconds warm for a 300-line app, with
-  the cold start (loading `typescript.js` and the `.d.ts` files) paid once, in the
-  background, when the create screen opens. If the checker is too slow, trim the libs,
-  check only on demand, or snapshot a warmed-up program.
+- **Type-check time (measured, `spikes/typecheck`):** TypeScript 6.0.3's language service
+  (the last JS-based TypeScript; 7 is native Go) in a JSContext. It loads the ES2023 libs
+  with no DOM, React's types, SwiftJSX's `.d.ts` and the preinstalled libraries' types:
+  3,100 files, 5.9 MB, plus 8.7 MB for `typescript.js`.
+  - Timings on an iPhone 15 Pro Max with no JIT:
+    - loading takes 0.1–0.2 s;
+    - the first check of a 337-line app takes 1.3 s (cold);
+    - re-checking an edited file takes 70–260 ms;
+    - re-checking a whole 1,200-line app after an edit takes 0.3 s (1.9 s for 2,600
+      lines).
+  - Memory is 70–280 MB while the service is open.
+  - Well under target, so: warm it up in the background when the create screen opens.
+    After each edit, re-check the edited file and the files that import it (the whole
+    app for small apps), and dispose of the service when leaving the create screen.
+  - The JIT would make it 4–8x faster. The phone runs ~1.2x slower than a Mac with
+    `JSC_useJIT=false`.
 
 ### 3. The mini-app format
 
@@ -322,8 +334,10 @@ Every one of these is something the manifest asks for and the user grants per ap
 
 ## Risks
 
-- **Type-check time on the phone** without a JIT (spike in M0; on-demand checking as the
-  fallback). Compile time is measured and fine (above).
+- **Pinned to TypeScript 6**, the last JS-based TypeScript: checking time and compile time
+  are both measured and fine (above), but TypeScript 7 is native-only. If guests need
+  newer language features, the options are a WebAssembly build (unmeasured, and JSC on
+  iOS interprets WebAssembly) or living with the gap.
 - **Widget memory** with a JS engine inside the extension: ~13 MB measured in an app
   process; still to confirm inside an extension (`spikes/widget`, add the large widget).
 - **A non-public JSC function** stops runaway guests (`JSContextGroupSetExecutionTimeLimit`,
@@ -367,8 +381,9 @@ compiler on the phone, starting from `spikes/compiler`:
 2. Preinstalled libraries in the runtime (zustand + middleware, TanStack Query, date-fns,
    zod, immer, nanoid, jotai) as `__swiftjsx_modules` entries, so the other example apps
    run when compiled on the phone.
-3. The warm type checker: a TypeScript language service in its own JSContext with the
-   guest libs, re-checking the edited file after each edit, beside the hot reload.
+3. The warm type checker, starting from `spikes/typecheck`: a TypeScript language service
+   in its own JSContext with the guest libs, re-checking the edited file and its
+   importers after each edit, beside the hot reload.
 4. Incremental builds: cache each file's output by content hash, relink, and hot-update
    the running guest (`hotUpdate` + `performReactRefresh()`), keeping state.
 5. Errors as `file:line`: Babel parse errors, type errors with code frames, React Compiler bail-outs
