@@ -10,14 +10,22 @@ final class WebSocketHub: NSObject, URLSessionWebSocketDelegate, @unchecked Send
     private var tasks: [Int: URLSessionWebSocketTask] = [:]
     private var ids: [Int: Int] = [:]  // task identifier → JS id
     private var closed = Set<Int>()
-    private lazy var session = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
+    private var invalidated = false
+    /// Made on the first socket (under `lock`); it holds this hub as its
+    /// delegate until `closeAll()` invalidates it.
+    private var session: URLSession?
 
     func open(_ id: Int, url: URL, protocols: [String]) {
-        let task = session.webSocketTask(with: url, protocols: protocols)
-        lock.withLock {
+        let made = lock.withLock { () -> URLSessionWebSocketTask? in
+            guard !invalidated else { return nil }
+            let session = session ?? URLSession(configuration: .default, delegate: self, delegateQueue: nil)
+            self.session = session
+            let task = session.webSocketTask(with: url, protocols: protocols)
             tasks[id] = task
             ids[task.taskIdentifier] = id
+            return task
         }
+        guard let task = made else { return }
         receive(task, id)
         task.resume()
     }
@@ -31,6 +39,22 @@ final class WebSocketHub: NSObject, URLSessionWebSocketDelegate, @unchecked Send
     func close(_ id: Int, code: Int, reason: String) {
         let closeCode = URLSessionWebSocketTask.CloseCode(rawValue: code) ?? .normalClosure
         lock.withLock { tasks[id] }?.cancel(with: closeCode, reason: Data(reason.utf8))
+    }
+
+    /// Closes every socket and lets go of the session (which holds this
+    /// hub as its delegate until it's invalidated). The engine is closing.
+    func closeAll() {
+        let all = lock.withLock { () -> [URLSessionWebSocketTask] in
+            defer { tasks = [:]; ids = [:] }
+            return Array(tasks.values)
+        }
+        all.forEach { $0.cancel(with: .goingAway, reason: nil) }
+        let session = lock.withLock { () -> URLSession? in
+            invalidated = true
+            defer { self.session = nil }
+            return self.session
+        }
+        session?.invalidateAndCancel()
     }
 
     private func receive(_ task: URLSessionWebSocketTask, _ id: Int) {
@@ -66,6 +90,12 @@ final class WebSocketHub: NSObject, URLSessionWebSocketDelegate, @unchecked Send
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         guard let id = lock.withLock({ ids[task.taskIdentifier] }) else { return }
         if let error { fail(id, error) } else { finish(id, code: 1005, reason: "", clean: true) }
+    }
+
+    /// A socket that may not be opened: an error event, then a close.
+    func refuse(_ id: Int, _ message: String) {
+        emit(id, "error", message)
+        finish(id, code: 1006, reason: "", clean: false)
     }
 
     private func fail(_ id: Int, _ error: Error) {

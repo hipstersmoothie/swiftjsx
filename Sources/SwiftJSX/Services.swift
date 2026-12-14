@@ -13,15 +13,26 @@ import UIKit
 
 /// Owns UNUserNotificationCenter's delegate (process-wide): notifications
 /// show as banners while the app is open, and taps reach JS, including the
-/// tap that launched the app (held until a runtime has loaded).
+/// tap that launched the app (held until a runtime that wants it has loaded).
+///
+/// Guests' notifications are namespaced: their identifiers and categories
+/// are prefixed with `<appID>/` and tagged in `userInfo`, so each runtime
+/// sees, lists and cancels only its own, and events go only to runtimes of
+/// the app that scheduled them. The host's own app sees only untagged ones.
 final class NotificationHub: NSObject, UNUserNotificationCenterDelegate, @unchecked Sendable {
     @MainActor static let shared = NotificationHub()
 
     /// UNUserNotificationCenter needs an app bundle (it raises in `swift test`).
     static var isAvailable: Bool { Bundle.main.bundleURL.pathExtension == "app" }
 
+    /// `userInfo` key naming the guest app that scheduled a notification.
+    static let appKey = "swiftjsx.app"
+
     @MainActor private var runtimes: [Weak] = []
-    @MainActor private var pending: [(String, [String: Any])] = []
+    /// Events for apps with no live runtime yet, by namespace ("" is the host's).
+    @MainActor private var pending: [String: [(String, [String: Any])]] = [:]
+    /// Notification categories by namespace; the system gets their union.
+    @MainActor private var categories: [String: [UNNotificationCategory]] = [:]
     private struct Weak { weak var runtime: JSXRuntime? }
 
     /// Become the delegate. Call as early as possible (before launch ends) so
@@ -31,26 +42,53 @@ final class NotificationHub: NSObject, UNUserNotificationCenterDelegate, @unchec
         UNUserNotificationCenter.current().delegate = self
     }
 
-    /// A runtime has loaded: send it events from now on, and any held ones.
+    /// A runtime has loaded: send it its events from now on, and any held ones.
     @MainActor func attach(_ runtime: JSXRuntime) {
         install()
         runtimes.removeAll { $0.runtime == nil || $0.runtime === runtime }
         runtimes.append(Weak(runtime: runtime))
-        let held = pending
-        pending = []
+        let key = runtime.guest?.appID ?? ""
+        let held = pending.removeValue(forKey: key) ?? []
         for (name, payload) in held { runtime.emit(name, payload) }
     }
 
-    @MainActor private func emit(_ name: String, _ payload: [String: Any]) {
-        let live = runtimes.compactMap(\.runtime)
-        if live.isEmpty { pending.append((name, payload)) }
+    /// The runtime is closing: no more events for it.
+    @MainActor func detach(_ runtime: JSXRuntime) {
+        runtimes.removeAll { $0.runtime == nil || $0.runtime === runtime }
+    }
+
+    @MainActor func setCategories(_ list: [UNNotificationCategory], namespace: String?) {
+        categories[namespace ?? ""] = list
+        guard Self.isAvailable else { return }
+        UNUserNotificationCenter.current().setNotificationCategories(Set(categories.values.joined()))
+    }
+
+    @MainActor private func emit(_ name: String, _ payload: [String: Any], namespace: String?) {
+        let key = namespace ?? ""
+        let live = runtimes.compactMap(\.runtime).filter { ($0.guest?.appID ?? "") == key }
+        if live.isEmpty {
+            pending[key, default: []].append((name, payload))
+            if pending[key]!.count > 20 { pending[key]!.removeFirst() }
+            if let namespace, name == "notificationResponse" { GuestNotifications.onResponse?(namespace) }
+        }
         for runtime in live { runtime.emit(name, payload) }
+    }
+
+    /// The guest app a notification belongs to (nil: the host's own).
+    static func namespace(of content: UNNotificationContent) -> String? {
+        content.userInfo[appKey] as? String
+    }
+
+    /// An identifier as its app knows it (without the guest prefix).
+    static func localID(_ identifier: String, namespace: String?) -> String {
+        guard let namespace, identifier.hasPrefix(namespace + "/") else { return identifier }
+        return String(identifier.dropFirst(namespace.count + 1))
     }
 
     static func describe(_ notification: UNNotification) -> [String: Any] {
         let content = notification.request.content
         return [
-            "id": notification.request.identifier,
+            "id": localID(notification.request.identifier, namespace: namespace(of: content)),
             "title": content.title,
             "subtitle": content.subtitle,
             "body": content.body,
@@ -62,7 +100,8 @@ final class NotificationHub: NSObject, UNUserNotificationCenterDelegate, @unchec
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         completionHandler([.banner, .list, .sound])
         let payload = UncheckedSendable(Self.describe(notification))
-        DispatchQueue.main.async { MainActor.assumeIsolated { self.emit("notification", payload.value) } }
+        let namespace = Self.namespace(of: notification.request.content)
+        DispatchQueue.main.async { MainActor.assumeIsolated { self.emit("notification", payload.value, namespace: namespace) } }
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
@@ -72,16 +111,36 @@ final class NotificationHub: NSObject, UNUserNotificationCenterDelegate, @unchec
             : response.actionIdentifier == UNNotificationDismissActionIdentifier ? "dismiss" : response.actionIdentifier
         if let text = (response as? UNTextInputNotificationResponse)?.userText { payload["text"] = text }
         let sendable = UncheckedSendable(payload)
-        DispatchQueue.main.async { MainActor.assumeIsolated { self.emit("notificationResponse", sendable.value) } }
+        let namespace = Self.namespace(of: response.notification.request.content)
+        DispatchQueue.main.async { MainActor.assumeIsolated { self.emit("notificationResponse", sendable.value, namespace: namespace) } }
         completionHandler()
     }
 }
 
+/// Hooks for hosts running guest apps.
+public enum GuestNotifications {
+    /// Called when the user taps a guest app's notification and that app
+    /// isn't running: open it (`JSXRuntime(guest:)` with this app id), and
+    /// the tap is delivered to it once it loads.
+    @MainActor public static var onResponse: ((_ appID: String) -> Void)?
+}
+
 /// Notification commands from JS. `done` gets the result (on main).
+/// `namespace`: the guest app's id (its notifications are kept apart from
+/// everyone else's); `network`: where a guest's attachments may come from.
 @MainActor
-func handleNotificationCommand(_ name: String, _ args: [String: Any], done: @escaping @MainActor (Any) -> Void) {
+func handleNotificationCommand(_ name: String, _ args: [String: Any], namespace: String? = nil, network: GuestNetworkPolicy? = nil,
+                               done: @escaping @MainActor (Any) -> Void) {
+    if name == "notificationsCategories" {
+        let categories = (args["categories"] as? [[String: Any]] ?? []).map { notificationCategory($0, namespace: namespace) }
+        NotificationHub.shared.setCategories(categories, namespace: namespace)
+        return done(NSNull())
+    }
     guard NotificationHub.isAvailable else { return done(name == "notificationsStatus" ? "unavailable" : NSNull()) }
     let center = UNUserNotificationCenter.current()
+    let prefix = namespace.map { $0 + "/" } ?? ""
+    /// Whether a request or delivered notification is this app's.
+    let mine: @Sendable (UNNotificationContent) -> Bool = { NotificationHub.namespace(of: $0) == namespace }
     switch name {
     case "notificationsRequest":
         var options: UNAuthorizationOptions = [.alert, .sound, .badge]
@@ -106,9 +165,12 @@ func handleNotificationCommand(_ name: String, _ args: [String: Any], done: @esc
         content.body = args["body"] as? String ?? ""
         if args["sound"] as? Bool != false { content.sound = .default }
         if let badge = args["badge"] as? NSNumber { content.badge = badge }
-        if let data = args["data"], !(data is NSNull) { content.userInfo = ["data": data] }
-        if let thread = args["group"] as? String { content.threadIdentifier = thread }
-        if let category = args["category"] as? String { content.categoryIdentifier = category }
+        var userInfo: [String: Any] = [:]
+        if let data = args["data"], !(data is NSNull) { userInfo["data"] = data }
+        if let namespace { userInfo[NotificationHub.appKey] = namespace }
+        content.userInfo = userInfo
+        if let thread = args["group"] as? String { content.threadIdentifier = prefix + thread }
+        if let category = args["category"] as? String { content.categoryIdentifier = prefix + category }
         if let score = (args["relevance"] as? NSNumber)?.doubleValue { content.relevanceScore = score }
         #if os(iOS)
         switch args["interruptionLevel"] as? String {
@@ -131,33 +193,38 @@ func handleNotificationCommand(_ name: String, _ args: [String: Any], done: @esc
         let attachments = (args["attachments"] as? [Any] ?? []).compactMap { item -> (String, URL)? in
             let dict = item as? [String: Any]
             guard let url = ((item as? String) ?? (dict?["url"] as? String)).flatMap(URL.init(string:)) else { return nil }
+            // A guest's attachments: only from hosts it may reach (no file: URLs).
+            if let network, !network.allows(url) || url.scheme == "data" { return nil }
             return (dict?["id"] as? String ?? UUID().uuidString, url)
         }
         let request = UncheckedSendable((content, trigger))
         Task {
             // The system takes local files only: download others first.
             request.value.0.attachments = await notificationAttachments(attachments)
-            let scheduled = UNNotificationRequest(identifier: id, content: request.value.0, trigger: request.value.1)
+            let scheduled = UNNotificationRequest(identifier: prefix + id, content: request.value.0, trigger: request.value.1)
             let added = (try? await center.add(scheduled)) != nil
             done(added ? id : NSNull())
         }
-    case "notificationsCategories":
-        let categories = (args["categories"] as? [[String: Any]] ?? []).map(notificationCategory)
-        center.setNotificationCategories(Set(categories))
-        done(NSNull())
     case "notificationsCancel":
         if let ids = args["ids"] as? [String] {
-            center.removePendingNotificationRequests(withIdentifiers: ids)
-            center.removeDeliveredNotifications(withIdentifiers: ids)
+            center.removePendingNotificationRequests(withIdentifiers: ids.map { prefix + $0 })
+            center.removeDeliveredNotifications(withIdentifiers: ids.map { prefix + $0 })
+            done(NSNull())
         } else {
-            center.removeAllPendingNotificationRequests()
-            center.removeAllDeliveredNotifications()
+            // Everything of this app's (not other apps' in the same host).
+            Task {
+                let pending = await center.pendingNotificationRequests().filter { mine($0.content) }.map(\.identifier)
+                let delivered = await center.deliveredNotifications().filter { mine($0.request.content) }.map(\.request.identifier)
+                center.removePendingNotificationRequests(withIdentifiers: pending)
+                center.removeDeliveredNotifications(withIdentifiers: delivered)
+                done(NSNull())
+            }
         }
-        done(NSNull())
     case "notificationsPending":
         center.getPendingNotificationRequests { requests in
-            let list: [[String: Any]] = requests.map { request in
-                var item: [String: Any] = ["id": request.identifier, "title": request.content.title, "body": request.content.body]
+            let list: [[String: Any]] = requests.filter { mine($0.content) }.map { request in
+                var item: [String: Any] = ["id": NotificationHub.localID(request.identifier, namespace: namespace),
+                                           "title": request.content.title, "body": request.content.body]
                 let next = (request.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate()
                     ?? (request.trigger as? UNTimeIntervalNotificationTrigger)?.nextTriggerDate()
                 if let next { item["at"] = next.timeIntervalSince1970 * 1000 }
@@ -177,7 +244,8 @@ func handleNotificationCommand(_ name: String, _ args: [String: Any], done: @esc
 
 /// `{ id, actions: [{ id, title, destructive, foreground, authenticate,
 /// systemImage, textInput: { button, placeholder } }], dismissAction }`.
-private func notificationCategory(_ dict: [String: Any]) -> UNNotificationCategory {
+/// A guest's category ids are prefixed with its namespace.
+private func notificationCategory(_ dict: [String: Any], namespace: String?) -> UNNotificationCategory {
     let actions = (dict["actions"] as? [[String: Any]] ?? []).map { action -> UNNotificationAction in
         var options: UNNotificationActionOptions = []
         if action["destructive"] as? Bool == true { options.insert(.destructive) }
@@ -195,7 +263,8 @@ private func notificationCategory(_ dict: [String: Any]) -> UNNotificationCatego
     }
     // Without customDismissAction, swiping one away sends no "dismiss" response.
     let options: UNNotificationCategoryOptions = dict["dismissAction"] as? Bool == true ? [.customDismissAction] : []
-    return UNNotificationCategory(identifier: dict["id"] as? String ?? "", actions: actions, intentIdentifiers: [], options: options)
+    let prefix = namespace.map { $0 + "/" } ?? ""
+    return UNNotificationCategory(identifier: prefix + (dict["id"] as? String ?? ""), actions: actions, intentIdentifiers: [], options: options)
 }
 
 /// Images, audio or video shown with a notification. Remote URLs are
@@ -215,12 +284,29 @@ private func notificationAttachments(_ items: [(String, URL)]) async -> [UNNotif
     return attachments
 }
 
-/// `setKeepAwake(on)`: no auto-lock while on (cooking steps, a timer).
+/// `setKeepAwake(on)`: no auto-lock while any runtime wants it on (cooking
+/// steps, a timer). A runtime that closes lets go of its hold.
 @MainActor
-func setKeepAwake(_ on: Bool) {
-    #if canImport(UIKit)
-    UIApplication.shared.isIdleTimerDisabled = on
-    #endif
+enum KeepAwake {
+    private static var holders = Set<ObjectIdentifier>()
+
+    static func set(_ runtime: JSXRuntime, _ on: Bool) {
+        if on { holders.insert(ObjectIdentifier(runtime)) } else { holders.remove(ObjectIdentifier(runtime)) }
+        apply()
+    }
+
+    static func release(_ runtime: JSXRuntime) {
+        guard holders.remove(ObjectIdentifier(runtime)) != nil else { return }
+        apply()
+    }
+
+    static var isOn: Bool { !holders.isEmpty }
+
+    private static func apply() {
+        #if canImport(UIKit)
+        UIApplication.shared.isIdleTimerDisabled = !holders.isEmpty
+        #endif
+    }
 }
 
 /// Text-to-speech for one runtime: `speech.speak(text, options)` resolves
@@ -258,6 +344,13 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable 
         try? AVAudioSession.sharedInstance().setActive(true)
         #endif
         synthesizer.speak(utterance)
+    }
+
+    /// The runtime is closing: stop talking.
+    @MainActor func close() {
+        utterances = [:]
+        synthesizer.stopSpeaking(at: .immediate)
+        synthesizer.delegate = nil
     }
 
     @MainActor func control(_ name: String) {
@@ -332,6 +425,14 @@ final class Locator: NSObject, CLLocationManagerDelegate, @unchecked Sendable {
         apply(args)
         if let id = (args["id"] as? NSNumber)?.intValue { watchers.insert(id) }
         start()
+    }
+
+    /// The runtime is closing: no more updates.
+    @MainActor func close() {
+        waiting = []
+        watchers = []
+        manager.stopUpdatingLocation()
+        manager.delegate = nil
     }
 
     @MainActor func clear(_ args: [String: Any]) {

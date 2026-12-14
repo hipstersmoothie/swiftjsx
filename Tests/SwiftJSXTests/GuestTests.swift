@@ -1,0 +1,167 @@
+import Darwin
+import Foundation
+import Testing
+@testable import SwiftJSX
+
+/// Guest apps: policy enforcement, per-guest storage, containment, teardown.
+@MainActor
+@Suite(.serialized) struct GuestTests {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("SwiftJSXGuests-\(UUID().uuidString)")
+
+    func policy(_ id: String, network: GuestNetworkPolicy = .hosts(["mock.test"]), hangTimeout: Duration? = .seconds(10)) -> GuestPolicy {
+        GuestPolicy(appID: id, storageDirectory: root.appendingPathComponent(id), network: network, hangTimeout: hangTimeout)
+    }
+
+    func guest(_ fixture: String, _ policy: GuestPolicy) throws -> JSXRuntime {
+        let runtime = JSXRuntime(guest: policy)
+        runtime.load(app: try fixtureSource(fixture))
+        return runtime
+    }
+
+    @Test func policyIsEnforcedOnTheSwiftSide() async throws {
+        useMockServer()
+        let runtime = try guest("Guest", policy("guest.test"))
+        defer { runtime.close() }
+        try await expectChecksPass(runtime)
+    }
+
+    @Test func networkPolicyMatchesHosts() {
+        let policy = GuestNetworkPolicy.hosts(["api.example.com", "*.cdn.test"])
+        #expect(policy.allows(URL(string: "https://api.example.com/x")!))
+        #expect(policy.allows(URL(string: "wss://API.example.com/socket")!))
+        #expect(!policy.allows(URL(string: "https://example.com/")!))
+        #expect(!policy.allows(URL(string: "https://api.example.com.evil.test/")!))
+        #expect(policy.allows(URL(string: "https://cdn.test/a")!))
+        #expect(policy.allows(URL(string: "https://img.cdn.test/a")!))
+        #expect(!policy.allows(URL(string: "https://notcdn.test/a")!))
+        #expect(!policy.allows(URL(string: "file:///etc/passwd")!))
+        #expect(!GuestNetworkPolicy.any.allows(URL(string: "file:///etc/passwd")!))
+        #expect(GuestNetworkPolicy.hosts([]).allows(URL(string: "data:text/plain,hi")!))
+        #expect(GuestURLPolicy.web.allows(URL(string: "https://example.com")!))
+        #expect(!GuestURLPolicy.web.allows(URL(string: "tel:123")!))
+        #expect(GuestPolicy.isValidAppID("com.example.todo-2_x"))
+        #expect(!GuestPolicy.isValidAppID("../etc"))
+        #expect(!GuestPolicy.isValidAppID("a/b"))
+        #expect(!GuestPolicy.isValidAppID(""))
+    }
+
+    @Test func eachGuestHasItsOwnStorage() async throws {
+        func launch(_ id: String) async throws -> String {
+            let runtime = try guest("GuestStorage", policy(id))
+            defer { runtime.close() }
+            #expect(await eventually { runtime.texts().first?.hasPrefix("local") == true })
+            return runtime.texts().first ?? ""
+        }
+        #expect(try await launch("a.storage") == "local 1 async 1")
+        #expect(try await launch("a.storage") == "local 2 async 2")
+        #expect(try await launch("b.storage") == "local 1 async 1")
+        // On disk, under each guest's own folder.
+        let files = try FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("a.storage").path).sorted()
+        #expect(files == ["AsyncStorage", "localStorage.json"])
+    }
+
+    @Test func aCrashingOrHangingGuestLeavesTheOtherFine() async throws {
+        let a = try guest("Hang", policy("a.hang", hangTimeout: .seconds(1)))
+        let b = try guest("Hang", policy("b.hang", hangTimeout: .seconds(1)))
+        defer { a.close(); b.close() }
+        #expect(await eventually { a.texts() == ["count 0"] && b.texts() == ["count 0"] })
+
+        // An uncaught error: a red box for A, nothing for B.
+        a.press("throw")
+        #expect(await eventually { a.error?.contains("guest blew up") == true })
+        b.press("tap")
+        #expect(await eventually { b.texts() == ["count 1"] })
+        #expect(b.error == nil)
+
+        // An infinite loop: A is stopped after its hang timeout. Meanwhile
+        // main (this test) and B keep running.
+        let started = ContinuousClock.now
+        a.press("hang")
+        b.press("tap")
+        #expect(await eventually { b.texts() == ["count 2"] })
+        #expect(await eventually { a.error?.contains("stopped responding") == true })
+        let stoppedAfter = started.duration(to: .now)
+        #expect(stoppedAfter < .seconds(5), "took \(stoppedAfter)")
+        #expect(await eventually { a.jsThreadFinished })
+        b.press("tap")
+        #expect(await eventually { b.texts() == ["count 3"] })
+    }
+
+    @Test func forceQuitStopsAGuestStuckInALoop() async throws {
+        let a = try guest("Hang", policy("a.quit", hangTimeout: nil))
+        let b = try guest("Hang", policy("b.quit", hangTimeout: nil))
+        defer { b.close() }
+        #expect(await eventually { a.texts() == ["count 0"] && b.texts() == ["count 0"] })
+        a.press("hang")
+        try await Task.sleep(for: .milliseconds(300))
+        a.forceQuit()
+        #expect(a.isClosed)
+        #expect(a.tree.root.children.isEmpty)
+        #expect(await eventually(timeout: .seconds(3)) { a.jsThreadFinished })
+        b.press("tap")
+        #expect(await eventually { b.texts() == ["count 1"] })
+    }
+
+    @Test func closingReleasesEverything() async throws {
+        weak var runtime: JSXRuntime?
+        weak var engine: AnyObject?
+        do {
+            let strong = try guest("Hooks", policy("release.test"))
+            #expect(await eventually { !strong.tree.root.children.isEmpty })
+            runtime = strong
+            engine = strong.engineForTests
+            strong.close()
+            #expect(await eventually { strong.jsThreadFinished })
+        }
+        #expect(await eventually { runtime == nil })
+        #expect(await eventually { engine == nil })
+    }
+
+    /// Open and close 50 guests: threads and memory come back to where they were.
+    @Test func fiftyOpenCloseCyclesReturnToBaseline() async throws {
+        useMockServer()
+        func cycle(_ i: Int) async throws {
+            let runtime = try guest("Kit", policy("cycle.\(i % 5)"))
+            #expect(await eventually { !runtime.tree.root.children.isEmpty })
+            runtime.close()
+            #expect(await eventually { runtime.jsThreadFinished })
+        }
+        for i in 0..<5 { try await cycle(i) }  // warm up caches (runtime source, fonts, formatters)
+        try await settle()
+        let threads = threadCount(), footprint = physFootprint()
+        for i in 0..<50 { try await cycle(i) }
+        try await settle()
+        let threadsAfter = threadCount(), footprintAfter = physFootprint()
+        let growth = Double(footprintAfter - footprint) / 1_048_576
+        print("[guests] 50 cycles: threads \(threads) → \(threadsAfter), footprint \(mb(footprint)) → \(mb(footprintAfter)) MB (\(String(format: "%+.1f", growth)) MB)")
+        #expect(threadsAfter <= threads + 2, "threads \(threads) → \(threadsAfter)")
+        #expect(growth < 20, "footprint grew \(growth) MB")
+    }
+
+    private func settle() async throws {
+        for _ in 0..<5 {
+            try await Task.sleep(for: .milliseconds(100))
+            autoreleasepool {}
+        }
+    }
+}
+
+func mb(_ bytes: UInt64) -> String { String(format: "%.1f", Double(bytes) / 1_048_576) }
+
+/// The process's memory as the OS counts it against limits (Xcode's gauge).
+func physFootprint() -> UInt64 {
+    var info = task_vm_info_data_t()
+    var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+    let result = withUnsafeMutablePointer(to: &info) {
+        $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+    }
+    return result == KERN_SUCCESS ? info.phys_footprint : 0
+}
+
+func threadCount() -> Int {
+    var threads: thread_act_array_t?
+    var count = mach_msg_type_number_t(0)
+    guard task_threads(mach_task_self_, &threads, &count) == KERN_SUCCESS, let threads else { return 0 }
+    vm_deallocate(mach_task_self_, vm_address_t(UInt(bitPattern: threads)), vm_size_t(Int(count) * MemoryLayout<thread_t>.stride))
+    return Int(count)
+}

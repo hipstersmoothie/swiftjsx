@@ -41,9 +41,9 @@ extension JSEngine {
         }
         let uuid: @convention(block) () -> String = { UUID().uuidString.lowercased() }
 
-        let storage: @convention(block) (String, JSValue, JSValue) -> JSValue = { op, key, value in
+        let storage: @convention(block) (String, JSValue, JSValue) -> JSValue = { [weak self] op, key, value in
             let ctx = JSContext.current()!
-            let store = WebStorage.shared
+            guard let store = self?.localStorage else { return JSValue(undefinedIn: ctx) }
             switch op {
             case "get": return store.get(key.toString()).map { JSValue(object: $0, in: ctx) } ?? JSValue(nullIn: ctx)
             case "set": return JSValue(bool: store.set(key.toString(), value.toString()), in: ctx)
@@ -65,8 +65,11 @@ extension JSEngine {
 
         sockets.engine = self
         let wsOpen: @convention(block) (Int, String, JSValue) -> Void = { [weak self] id, url, protocols in
-            guard let url = URL(string: url) else { return }
-            self?.sockets.open(id, url: url, protocols: protocols.toArray() as? [String] ?? [])
+            guard let self, let url = URL(string: url) else { return }
+            if let guest, !guest.network.allows(url) {
+                return sockets.refuse(id, GuestDenial.network(url, appID: guest.appID))
+            }
+            self.sockets.open(id, url: url, protocols: protocols.toArray() as? [String] ?? [])
         }
         let wsSend: @convention(block) (Int, JSValue) -> Void = { [weak self] id, data in
             let message: URLSessionWebSocketTask.Message = data.isString ? .string(data.toString()) : .data(Self.bytes(of: data) ?? Data())
@@ -103,6 +106,9 @@ extension JSEngine {
         guard let urlString = string("url"), let url = URL(string: urlString) else {
             return fetchFailed(id, "TypeError", "Invalid URL: \(string("url") ?? "")")
         }
+        if let guest, !guest.network.allows(url) {
+            return fetchFailed(id, "TypeError", GuestDenial.network(url, appID: guest.appID))
+        }
         var urlRequest = URLRequest(url: url)
         urlRequest.httpMethod = string("method") ?? "GET"
         if let headers = request.objectForKeyedSubscript("headers")?.toArray() as? [[String]] {
@@ -115,7 +121,7 @@ extension JSEngine {
         }
         // Streamed: the headers, then each chunk, then the end.
         let task = WebHost.session.dataTask(with: urlRequest)
-        let stream = FetchStream(id: id, requested: url, host: self)
+        let stream = FetchStream(id: id, requested: url, host: self, network: guest?.network)
         stream.reportsUpload = request.objectForKeyedSubscript("uploadProgress")?.toBool() == true
         task.delegate = stream
         fetches.add(id, task)
@@ -168,11 +174,21 @@ extension JSEngine {
         let requested: URL
         weak var host: JSEngine?
         var reportsUpload = false
+        /// A guest's allowed hosts: redirects elsewhere aren't followed.
+        let network: GuestNetworkPolicy?
 
-        init(id: Int, requested: URL, host: JSEngine) {
+        init(id: Int, requested: URL, host: JSEngine, network: GuestNetworkPolicy?) {
             self.id = id
             self.requested = requested
             self.host = host
+            self.network = network
+        }
+
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+            // Not followed: JS gets the redirect response itself.
+            if let network, let url = request.url, !network.allows(url) { return completionHandler(nil) }
+            completionHandler(request)
         }
 
         func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
@@ -266,6 +282,13 @@ final class FetchTasks: @unchecked Sendable {
     func add(_ id: Int, _ task: URLSessionTask) { lock.withLock { tasks[id] = task } }
     func remove(_ id: Int) { lock.withLock { _ = tasks.removeValue(forKey: id) } }
     func cancel(_ id: Int) { lock.withLock { tasks[id] }?.cancel() }
+    func cancelAll() {
+        let all = lock.withLock { () -> [URLSessionTask] in
+            defer { tasks = [:] }
+            return Array(tasks.values)
+        }
+        all.forEach { $0.cancel() }
+    }
 }
 
 enum WebHost {
@@ -276,8 +299,18 @@ enum WebHost {
 /// `localStorage`: in memory, saved to a JSON file in Application Support
 /// on a background queue (coalesced, at most every 200 ms, and right away
 /// when the app leaves the foreground). Like browsers, about 10 MB.
+///
+/// One per file: the app's (`shared`), and one per guest
+/// (`<storageDirectory>/localStorage.json`, from `WebStorage.at`).
 final class WebStorage: @unchecked Sendable {
-    nonisolated(unsafe) static var shared = WebStorage(file: WebStorage.defaultFile)
+    nonisolated(unsafe) static var shared = WebStorage(file: WebStorage.defaultFile, migrate: true)
+
+    private static let byFile = SharedByPath<WebStorage>()
+
+    /// The store saved in `file`, shared by every runtime using it.
+    static func at(_ file: URL) -> WebStorage {
+        byFile.get(file) { WebStorage(file: file) }
+    }
 
     /// Characters (UTF-16 units, as browsers count) allowed in total.
     static let quota = 5 * 1024 * 1024
@@ -296,10 +329,12 @@ final class WebStorage: @unchecked Sendable {
     private let queue = DispatchQueue(label: "SwiftJSX.localStorage", qos: .utility)
     private var observers: [NSObjectProtocol] = []
 
-    init(file: URL) {
+    /// - Parameter migrate: take over the UserDefaults store of earlier
+    ///   versions when the file doesn't exist yet (the app's own store only).
+    init(file: URL, migrate: Bool = false) {
         self.file = file
         var loaded = (try? Data(contentsOf: file)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: String] }
-        if loaded == nil, let old = UserDefaults(suiteName: "SwiftJSX.localStorage")?.dictionary(forKey: "items") as? [String: String] {
+        if loaded == nil, migrate, let old = UserDefaults(suiteName: "SwiftJSX.localStorage")?.dictionary(forKey: "items") as? [String: String] {
             loaded = old  // migrate from the UserDefaults store of earlier versions
         }
         items = loaded ?? [:]
@@ -360,6 +395,9 @@ final class WebStorage: @unchecked Sendable {
 
     /// Write now (e.g. the app is going to the background).
     func flush() { queue.sync { write() } }
+
+    /// Write pending changes without waiting (a runtime closing).
+    func flushSoon() { queue.async { [self] in write() } }
 
     private func write() {
         let snapshot = lock.withLock {

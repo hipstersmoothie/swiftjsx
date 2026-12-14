@@ -22,10 +22,30 @@ public final class JSXRuntime {
     @ObservationIgnored private var lastModified: Date?
     @ObservationIgnored private var loadStarted: ContinuousClock.Instant?
 
+    /// The guest policy this runtime enforces; nil for the host's own app.
+    public let guest: GuestPolicy?
+    /// After `close()`: the app is gone and this runtime can't be reused.
+    public private(set) var isClosed = false
+
     /// - Parameter native: enable the `native` backend (direct Objective-C / C
     ///   access from JS via NativeScript). `nil` (the default) leaves it off.
-    public init(threading: JSThreading = .background, native: NativeOptions? = nil) {
-        engine = JSEngine(threading: threading, native: native, callbacks: EngineCallbacks(
+    public convenience init(threading: JSThreading = .background, native: NativeOptions? = nil) {
+        self.init(threading: threading, native: native, guest: nil)
+    }
+
+    /// A runtime for a guest app: it runs in its own JS context, VM and
+    /// thread, may only do what `policy` allows, keeps its storage in the
+    /// policy's folder, and never gets the `native` backend. Call `close()`
+    /// when the user closes the app.
+    public convenience init(guest policy: GuestPolicy, threading: JSThreading = .background) {
+        precondition(GuestPolicy.isValidAppID(policy.appID), "invalid guest app id \(policy.appID)")
+        self.init(threading: threading, native: nil, guest: policy)
+    }
+
+    private init(threading: JSThreading, native: NativeOptions?, guest: GuestPolicy?) {
+        self.guest = guest
+        asyncStorage = guest.map { KeyValueFiles.at($0.storageDirectory.appendingPathComponent("AsyncStorage")) } ?? .shared
+        engine = JSEngine(threading: threading, native: native, guest: guest, callbacks: EngineCallbacks(
             commit: { [weak self] ops, animation, completion in
                 guard let self else { return }
                 if let animation = parseAnimation(animation) {
@@ -84,9 +104,44 @@ public final class JSXRuntime {
     }
 
     isolated deinit {
+        close()
+    }
+
+    /// Ends the app: its JS stops (context, timers, thread), network requests
+    /// and sockets are cancelled, speech and location stop, its notification
+    /// routing, keep-awake and portal windows go, and the view tree empties.
+    /// Idempotent. If its JS may be stuck in a loop, use `forceQuit()`.
+    public func close() {
+        guard !isClosed else { return }
+        isClosed = true
         watcher?.invalidate()
+        watcher = nil
         devServer?.stop()
+        devServer = nil
         engine.stop()
+        appEvents = nil
+        worklets.close()
+        speaker?.close()
+        speaker = nil
+        locator?.close()
+        locator = nil
+        KeepAwake.release(self)
+        NotificationHub.shared.detach(self)
+        #if os(iOS)
+        portals?.close()
+        portals = nil
+        #endif
+        for continuation in waiting.values { continuation.resume() }
+        waiting = [:]
+        tree.reset()
+    }
+
+    /// Stops the app even if its JS is stuck in a loop (it's interrupted
+    /// within about 0.1 s), then closes it. The host stays responsive either
+    /// way, since guests run on their own threads.
+    public func forceQuit() {
+        engine.terminate()
+        close()
     }
 
     @ObservationIgnored private var devServer: DevServerClient?
@@ -117,6 +172,7 @@ public final class JSXRuntime {
     /// Production bundles (`build/app.production.js`) run on React's production
     /// build; others on the development build, which Fast Refresh needs.
     public func load(app: String, sourceURL: URL? = nil) {
+        guard !isClosed else { return }
         tree.reset()
         error = nil
         isProduction = app.hasPrefix(Self.productionBanner)
@@ -140,8 +196,39 @@ public final class JSXRuntime {
         engine.resolve(callback: callback, value: value)
     }
 
-    @ObservationIgnored private lazy var speaker = Speaker(runtime: self)
-    @ObservationIgnored private lazy var locator = Locator(runtime: self)
+    @ObservationIgnored private var speaker: Speaker?
+    @ObservationIgnored private var locator: Locator?
+    /// AsyncStorage: the guest's own folder, or the app's.
+    @ObservationIgnored private let asyncStorage: KeyValueFiles
+    #if os(iOS)
+    /// Windows showing this runtime's `<Portal>`s (made on the first one).
+    @ObservationIgnored var portals: PortalWindows?
+    #endif
+
+    private func speakerMade() -> Speaker {
+        if let speaker { return speaker }
+        let made = Speaker(runtime: self)
+        speaker = made
+        return made
+    }
+
+    private func locatorMade() -> Locator {
+        if let locator { return locator }
+        let made = Locator(runtime: self)
+        locator = made
+        return made
+    }
+
+    /// Refuses a command from a guest: its promise rejects with `message`.
+    private func deny(_ callback: Int, _ message: String) {
+        print("[swiftjsx] \(guest?.appID ?? "app"): \(message)")
+        engine.resolve(callback: callback, value: ["__swiftjsxDenied": message])
+    }
+
+    /// Whether the guest may use `capability` (always, for the host's own app).
+    private func granted(_ capability: GuestCapability) -> Bool {
+        guest.map { $0.capabilities.contains(capability) } ?? true
+    }
 
     func setEnvironment(_ values: [String: String]) {
         guard values != environment else { return }
@@ -193,7 +280,10 @@ public final class JSXRuntime {
     // MARK: Refs
 
     private func handleCommand(_ id: Int, _ name: String, _ args: [String: Any], _ callback: Int) {
-        guard let node = tree.node(id) else { return }
+        guard !isClosed, let node = tree.node(id) else { return }
+        if let guest, let refusal = refusal(name, args, guest) {
+            return deny(callback, refusal)
+        }
         switch name {
         case "worklet":
             worklets.handle(args)
@@ -210,7 +300,7 @@ public final class JSXRuntime {
                 await MainActor.run { engine?.resolve(callback: callback, value: sendable.value) }
             }
         case "asyncStorage":
-            KeyValueFiles.shared.perform(args["op"] as? String ?? "", args) { [weak engine] value in
+            asyncStorage.perform(args["op"] as? String ?? "", args) { [weak engine] value in
                 let sendable = UncheckedSendable(value)
                 DispatchQueue.main.async { engine?.resolve(callback: callback, value: sendable.value) }
             }
@@ -227,15 +317,19 @@ public final class JSXRuntime {
                 let loaded = (try? await ImageLoader.shared.load(url)) != nil
                 engine?.resolve(callback: callback, value: loaded)
             }
+        case "notificationsStatus" where !granted(.notifications):
+            engine.resolve(callback: callback, value: "denied")
         case "notificationsRequest", "notificationsStatus", "notificationsSchedule", "notificationsCancel", "notificationsPending", "notificationsCategories", "badge":
-            handleNotificationCommand(name, args) { [engine] value in engine?.resolve(callback: callback, value: value) }
+            handleNotificationCommand(name, args, namespace: guest?.appID, network: guest?.network) { [engine] value in
+                engine?.resolve(callback: callback, value: value)
+            }
         case "keepAwake":
-            setKeepAwake(args["on"] as? Bool ?? false)
+            KeepAwake.set(self, args["on"] as? Bool ?? false)
             engine.resolve(callback: callback, value: NSNull())
         case "speak":
-            speaker.speak(args, callback: callback)
+            speakerMade().speak(args, callback: callback)
         case "speechStop", "speechPause", "speechResume":
-            speaker.control(name)
+            speaker?.control(name)
             engine.resolve(callback: callback, value: NSNull())
         case "speechVoices":
             // Listing voices can take seconds the first time: not on main.
@@ -244,12 +338,19 @@ public final class JSXRuntime {
                 await MainActor.run { engine?.resolve(callback: callback, value: voices.value) }
             }
         case "locationGet":
-            locator.get(args, callback: callback)
+            guard granted(.location) else {
+                return engine.resolve(callback: callback, value: ["error": ["code": 1, "message": GuestDenial.capability(.location, appID: guest?.appID ?? "", feature: "Location")]])
+            }
+            locatorMade().get(args, callback: callback)
         case "locationWatch":
-            locator.watch(args)
+            if granted(.location) {
+                locatorMade().watch(args)
+            } else {
+                emit("locationError", ["code": 1, "message": GuestDenial.capability(.location, appID: guest?.appID ?? "", feature: "Location")])
+            }
             engine.resolve(callback: callback, value: NSNull())
         case "locationClear":
-            locator.clear(args)
+            locator?.clear(args)
             engine.resolve(callback: callback, value: NSNull())
         case "announce":
             // VoiceOver reads it out (a toast, a finished upload).
@@ -271,7 +372,9 @@ public final class JSXRuntime {
                 engine?.resolve(callback: callback, value: opened)
             }
         case "canOpenURL":
-            engine.resolve(callback: callback, value: (args["url"] as? String).flatMap(URL.init(string:)).map(canOpenExternal) ?? false)
+            let url = (args["url"] as? String).flatMap(URL.init(string:))
+            let allowed = url.map { guest?.openURL.allows($0) ?? true } ?? false
+            engine.resolve(callback: callback, value: allowed && url.map(canOpenExternal) == true)
         case "setSelection":
             let start = (args["start"] as? NSNumber)?.intValue ?? 0
             node.selectionRequest = SelectionRequest(seq: node.selectionRequest.seq + 1, start: start,
@@ -300,6 +403,30 @@ public final class JSXRuntime {
             }
         default:
             print("[swiftjsx] unknown command \(name)")
+        }
+    }
+
+    /// Why a guest may not run command `name` (nil: it may). Checked before
+    /// anything happens; the message is what the guest's JS sees.
+    private func refusal(_ name: String, _ args: [String: Any], _ guest: GuestPolicy) -> String? {
+        let url = (args["url"] as? String).flatMap(URL.init(string:))
+        switch name {
+        case "notificationsRequest", "notificationsSchedule", "notificationsCancel", "notificationsPending", "notificationsCategories":
+            return granted(.notifications) ? nil
+                : GuestDenial.capability(.notifications, appID: guest.appID, feature: "Notifications")
+        case "badge":
+            return GuestDenial.unavailable("The app icon badge")
+        case "clipboardRead":
+            return granted(.clipboard) ? nil
+                : GuestDenial.capability(.clipboard, appID: guest.appID, feature: "Reading the clipboard")
+        case "openURL":
+            guard let url else { return nil }
+            return guest.openURL.allows(url) ? nil : GuestDenial.openURL(url, policy: guest.openURL)
+        case "loadFont", "prefetchImage":
+            guard let url else { return nil }
+            return guest.network.allows(url) ? nil : GuestDenial.network(url, appID: guest.appID)
+        default:
+            return nil
         }
     }
 
@@ -344,6 +471,11 @@ public final class JSXRuntime {
         print("[swiftjsx] hot update")
         hotUpdate(app: app, sourceURL: url)
     }
+
+    /// The engine, for tests that check it's released (hold it weakly).
+    var engineForTests: AnyObject { engine }
+    /// Whether the JS thread has exited (tests).
+    var jsThreadFinished: Bool { engine.threadFinished }
 
     /// Evaluates a script in the app's context and returns its string value (tests only).
     func evaluateForTests(_ script: String) -> String? {

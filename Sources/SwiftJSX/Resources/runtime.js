@@ -35535,9 +35535,13 @@ Content-Type: ${value.type || "application/octet-stream"}\r
   var nextId = 1;
   var nextCallback = 1;
   function nativeCall(name, args) {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       const cb = nextCallback++;
-      callbacks.set(cb, resolve);
+      callbacks.set(cb, (value) => {
+        const denied = value?.__swiftjsxDenied;
+        if (typeof denied === "string") reject(new Error(denied));
+        else resolve(value);
+      });
       __native.command(0, name, args, cb);
     });
   }

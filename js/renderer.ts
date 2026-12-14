@@ -109,11 +109,18 @@ export class HostInstance {
 let nextId = 1;
 let nextCallback = 1;
 
-/** A command to the native side that answers (on the JS thread) with a value. */
+/**
+ * A command to the native side that answers (on the JS thread) with a value.
+ * Rejects when the host refuses it (a guest app without the permission).
+ */
 export function nativeCall(name: string, args: unknown): Promise<unknown> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const cb = nextCallback++;
-    callbacks.set(cb, resolve);
+    callbacks.set(cb, (value) => {
+      const denied = (value as { __swiftjsxDenied?: string } | null)?.__swiftjsxDenied;
+      if (typeof denied === "string") reject(new Error(denied));
+      else resolve(value);
+    });
     __native.command(0, name, args, cb);
   });
 }

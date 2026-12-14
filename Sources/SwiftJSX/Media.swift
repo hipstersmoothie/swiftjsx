@@ -250,10 +250,15 @@ struct MapHost: View {
     @Environment(\.jsxRuntime) private var runtime
     @State private var position: MapCameraPosition = .automatic
 
+    /// Guests show the user's location only with the "location" permission.
+    private var locationAllowed: Bool {
+        runtime?.guest.map { $0.capabilities.contains(.location) } ?? true
+    }
+
     var body: some View {
         MapReader { proxy in
             Map(position: $position) {
-                if node.bool("showsUserLocation") { UserAnnotation() }
+                if node.bool("showsUserLocation") && locationAllowed { UserAnnotation() }
                 ForEach(node.children.filter { Self.overlayTypes.contains($0.type) }) { overlay in
                     MapOverlay(node: overlay)
                 }
@@ -273,7 +278,9 @@ struct MapHost: View {
                 }
             }
             .mapStyle(style)
-            .mapControls { MapControlsHost(names: node.prop("controls") as? [String] ?? []) }
+            .mapControls {
+                MapControlsHost(names: (node.prop("controls") as? [String] ?? []).filter { locationAllowed || $0 != "userLocation" })
+            }
             .onMapCameraChange(frequency: .onEnd) { context in
                 guard node.has("onRegionChange") else { return }
                 let region = context.region
@@ -291,10 +298,10 @@ struct MapHost: View {
             if let region { withAnimation { position = .region(region) } }
         }
         .onChange(of: node.bool("followsUserLocation"), initial: true) { _, follow in
-            if follow { withAnimation { position = .userLocation(fallback: position) } }
+            if follow, locationAllowed { withAnimation { position = .userLocation(fallback: position) } }
         }
         .onChange(of: node.bool("showsUserLocation") || node.bool("followsUserLocation"), initial: true) { _, wanted in
-            if wanted { LocationPermission.requestWhenInUse() }
+            if wanted, locationAllowed { LocationPermission.requestWhenInUse() }
         }
     }
 

@@ -76,6 +76,13 @@ final class WorkletRuntime {
         }
     }
 
+    /// The runtime is closing: stop animating and drop compiled handlers.
+    func close() {
+        ticker.stop()
+        ticker.onFrame = nil
+        handlers = [:]
+    }
+
     // MARK: From the node tree
 
     /// The node's `animatedStyle` prop was set, changed or removed.

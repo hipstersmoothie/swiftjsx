@@ -43,8 +43,18 @@ enum FontLoader {
 /// React Native's AsyncStorage API on files: one file per key in
 /// Application Support, read and written off the main and JS threads. For
 /// data that's too big for localStorage (which lives in memory).
+///
+/// One per folder: the app's (`shared`), and one per guest
+/// (`<storageDirectory>/AsyncStorage`, from `KeyValueFiles.at`).
 final class KeyValueFiles: @unchecked Sendable {
     static let shared = KeyValueFiles(folder: KeyValueFiles.defaultFolder)
+
+    private static let byFolder = SharedByPath<KeyValueFiles>()
+
+    /// The store in `folder`, shared by every runtime using it.
+    static func at(_ folder: URL) -> KeyValueFiles {
+        byFolder.get(folder) { KeyValueFiles(folder: folder) }
+    }
 
     static var defaultFolder: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]

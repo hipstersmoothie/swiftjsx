@@ -31,11 +31,13 @@ private struct PortalAnchor: UIViewRepresentable {
 
     func makeUIView(context: Context) -> AnchorView {
         let view = AnchorView()
-        view.onWindow = { [node, runtime] scene in
-            guard let scene, let runtime else { return }
-            PortalWindows.shared.add(node, runtime: runtime, scene: scene)
+        view.onWindow = { [node, weak runtime] scene in
+            guard let scene, let runtime, !runtime.isClosed else { return }
+            let portals = runtime.portals ?? PortalWindows()
+            runtime.portals = portals
+            portals.add(node, runtime: runtime, scene: scene)
         }
-        view.remove = { PortalWindows.shared.prune() }
+        view.remove = { [weak runtime] in runtime?.portals?.prune() }
         return view
     }
 
@@ -57,11 +59,10 @@ private struct PortalAnchor: UIViewRepresentable {
     }
 }
 
-/// One passthrough window per scene, showing every mounted `<Portal>`.
+/// One passthrough window per scene, showing every mounted `<Portal>` of one
+/// runtime (each guest app has its own, so their portals' events go to them).
 @MainActor @Observable
 final class PortalWindows {
-    static let shared = PortalWindows()
-
     private(set) var nodes: [Node] = []
     /// Frames (window coordinates) of portals' children. Whether they take
     /// touches is decided when one arrives: the portal's `interactive` now,
@@ -92,6 +93,17 @@ final class PortalWindows {
         }
         // Nodes leave when React removes them (their parent's children change).
         prune()
+    }
+
+    /// The runtime is closing: take its windows down.
+    func close() {
+        nodes = []
+        touchFrames = [:]
+        for window in windows.values {
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+        windows = [:]
     }
 
     /// Drops portals React has unmounted; hides windows with nothing to show.

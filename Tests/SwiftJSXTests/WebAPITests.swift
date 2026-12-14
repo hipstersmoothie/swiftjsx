@@ -51,6 +51,15 @@ final class MockServer: URLProtocol {
             respond(200, [:], Data(String(EchoServer.shared.port).utf8))
         case "/fail":
             client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost))
+        case "/redirect":
+            // 302 to ?to=… (guests' redirects to undeclared hosts aren't followed).
+            let target = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "to" }?.value
+            let response = HTTPURLResponse(url: url, statusCode: 302, httpVersion: "HTTP/1.1", headerFields: ["Location": target ?? "/"])!
+            if let target = target.flatMap(URL.init(string:)) {
+                client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: target), redirectResponse: response)
+            }
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocolDidFinishLoading(self)
         default:
             let status = Int(url.lastPathComponent) ?? 404
             respond(status, [:], Data("status \(status)".utf8))

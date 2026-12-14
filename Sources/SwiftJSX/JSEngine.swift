@@ -68,14 +68,42 @@ final class JSThread: Thread, @unchecked Sendable {
         ready.wait()
     }
 
+    /// Set by `finish()`: work queued after it is dropped.
+    private let ended = Atomic(false)
+    /// The watchdog of the engine running here, told when each unit of work
+    /// starts and ends (so it can tell a hang from a busy app).
+    var watchdog: Watchdog?
+
     /// Runs `block` on the JS thread. Each unit of work first lets a waiting
     /// main thread into the VM (JSC's VM lock is unfair; see SwiftJSXNodeAPI.h).
     func perform(_ block: @escaping @Sendable () -> Void) {
-        CFRunLoopPerformBlock(runLoop, CFRunLoopMode.commonModes.rawValue) {
+        guard !ended.value else { return }
+        CFRunLoopPerformBlock(runLoop, CFRunLoopMode.commonModes.rawValue) { [watchdog] in
             swiftjsx_wait_while_main_waiting()
+            watchdog?.enter()
             block()
+            watchdog?.exit()
         }
         CFRunLoopWakeUp(runLoop)
+    }
+
+    /// Ends the thread once the work queued before this has run.
+    func finish() {
+        perform { [self] in
+            ended.value = true
+            CFRunLoopStop(runLoop)
+        }
+    }
+}
+
+/// A flag several threads read and write.
+final class Atomic<Value: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: Value
+    init(_ value: Value) { stored = value }
+    var value: Value {
+        get { lock.withLock { stored } }
+        set { lock.withLock { stored = newValue } }
     }
 }
 
@@ -179,11 +207,26 @@ final class JSEngine: @unchecked Sendable {
     let fetches = FetchTasks()
     /// Open `WebSocket`s (WebSockets.swift).
     let sockets = WebSocketHub()
+    /// What this engine's app may do (nil: it's the host's own app, which may do anything).
+    let guest: GuestPolicy?
+    /// Stops runaway JS (guests with a `hangTimeout`, and `terminate()`).
+    let watchdog: Watchdog?
+    /// After `stop()`: nothing more runs.
+    private var stopped = false
+    private let guestStorage: WebStorage?
+    /// `localStorage`: the guest's own, or the app's.
+    var localStorage: WebStorage { guestStorage ?? WebStorage.shared }
 
-    init(threading: JSThreading, native: NativeOptions? = nil, callbacks: EngineCallbacks) {
+    init(threading: JSThreading, native: NativeOptions? = nil, guest: GuestPolicy? = nil, callbacks: EngineCallbacks) {
         self.threading = threading
         self.callbacks = callbacks
+        self.guest = guest
+        guestStorage = guest.map { WebStorage.at($0.storageDirectory.appendingPathComponent("localStorage.json")) }
+        // Guests never get the native backend.
+        let native = guest == nil ? native : nil
         self.nativeOptions = native
+        // Not with the native backend: its VM is shared by every native runtime.
+        watchdog = native == nil ? Watchdog.make(hangTimeout: guest?.hangTimeout) : nil
         var host: NativeHost?
         var error: String?
         if let native {
@@ -201,13 +244,21 @@ final class JSEngine: @unchecked Sendable {
             vm = JSVirtualMachine()!
             if threading == .background {
                 let thread = JSThread()
+                thread.watchdog = watchdog
                 thread.startAndWait()
                 self.thread = thread
             } else {
                 thread = nil
             }
         }
+        watchdog?.install(in: vm)
     }
+
+    /// Whether the engine's own JS thread has exited (tests).
+    var threadFinished: Bool { ownsThread ? thread?.isFinished ?? true : true }
+
+    /// Whether this engine has its own JS thread (not the native host's).
+    private var ownsThread: Bool { thread != nil && nativeHost == nil }
 
     private var context: JSContext? {
         lock.withLock { _context }
@@ -219,14 +270,21 @@ final class JSEngine: @unchecked Sendable {
         if let thread {
             thread.perform(block)
         } else if Thread.isMainThread {
+            watchdog?.enter()
             block()
+            watchdog?.exit()
         } else {
-            DispatchQueue.main.async(execute: block)
+            DispatchQueue.main.async { [watchdog] in
+                watchdog?.enter()
+                block()
+                watchdog?.exit()
+            }
         }
     }
 
     /// Run `work` against the current app context on the JS thread.
     func perform(_ work: @escaping @Sendable (JSContext) -> Void) {
+        guard !lock.withLock({ stopped }) else { return }
         onJSThread { [self] in context.map(work) }
     }
 
@@ -243,6 +301,7 @@ final class JSEngine: @unchecked Sendable {
 
     /// Fresh app context: polyfills, then the runtime, then the app.
     func start(runtime: String, app: String, appURL: URL?) {
+        guard !lock.withLock({ stopped }) else { return }
         onJSThread { [self] in
             stopTimers()
             let ctx = JSContext(virtualMachine: vm)!
@@ -271,11 +330,36 @@ final class JSEngine: @unchecked Sendable {
         }
     }
 
+    /// Tears the engine down for good: timers, network requests and sockets
+    /// stop, the context is released, and the JS thread (if it's this
+    /// engine's own) exits. Safe to call more than once. If JS is stuck in a
+    /// loop, call `terminate()` first.
     func stop() {
+        let first = lock.withLock { () -> Bool in
+            defer { stopped = true }
+            return !stopped
+        }
+        guard first else { return }
+        stopTimers()
+        fetches.cancelAll()
+        sockets.closeAll()
+        guestStorage?.flushSoon()
         onJSThread { [self] in
             stopTimers()
-            lock.withLock { _context = nil }
+            let ctx = lock.withLock { () -> JSContext? in
+                defer { _context = nil }
+                return _context
+            }
+            ctx?.exceptionHandler = nil
+            if let ctx { JSGarbageCollect(ctx.jsGlobalContextRef) }
         }
+        if ownsThread { thread?.finish() }
+    }
+
+    /// Stops JS that's running right now (an infinite loop) at its next
+    /// check, within a fraction of a second. JS that isn't running is unaffected.
+    func terminate() {
+        watchdog?.requestTermination()
     }
 
     // MARK: Calls into JS
@@ -343,6 +427,17 @@ final class JSEngine: @unchecked Sendable {
     }
 
     private func reportException(_ exception: JSValue?) {
+        if let watchdog, watchdog.consumeTermination() {
+            // The app is gone: its JS was interrupted mid-work, so nothing
+            // it holds can be trusted to be consistent. Stop it for good.
+            let callbacks = self.callbacks
+            let message = watchdog.terminationMessage
+            DispatchQueue.main.async { [weak self] in
+                self?.stop()
+                MainActor.assumeIsolated { callbacks.fatal(message) }
+            }
+            return
+        }
         let message = exception?.toString() ?? "unknown error"
         let stack = exception?.objectForKeyedSubscript("stack")?.toString() ?? ""
         let callbacks = self.callbacks
@@ -397,14 +492,20 @@ final class JSEngine: @unchecked Sendable {
         }
         let timer: AnyObject
         if let thread {
-            let t = CFRunLoopTimerCreateWithHandler(kCFAllocatorDefault, CFAbsoluteTimeGetCurrent() + delay, 0, 0, 0) { _ in
+            let t = CFRunLoopTimerCreateWithHandler(kCFAllocatorDefault, CFAbsoluteTimeGetCurrent() + delay, 0, 0, 0) { [watchdog] _ in
                 swiftjsx_wait_while_main_waiting()
+                watchdog?.enter()
                 fire()
+                watchdog?.exit()
             }!
             CFRunLoopAddTimer(thread.runLoop, t, .commonModes)
             timer = t
         } else {
-            let item = DispatchWorkItem(block: fire)
+            let item = DispatchWorkItem { [watchdog] in
+                watchdog?.enter()
+                fire()
+                watchdog?.exit()
+            }
             DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
             timer = item
         }

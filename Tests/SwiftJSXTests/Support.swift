@@ -63,7 +63,12 @@ extension JSXRuntime {
 /// each failing check (and checks that never finished) as a test issue.
 @MainActor
 func expectChecksPass(_ name: String, timeout: Duration = .seconds(10), sourceLocation: SourceLocation = #_sourceLocation) async throws {
-    let runtime = try fixture(name, threading: .background)
+    try await expectChecksPass(fixture(name, threading: .background), timeout: timeout, sourceLocation: sourceLocation)
+}
+
+/// Like `expectChecksPass(_:)`, for a runtime that's already loading its fixture.
+@MainActor
+func expectChecksPass(_ runtime: JSXRuntime, timeout: Duration = .seconds(10), sourceLocation: SourceLocation = #_sourceLocation) async throws {
     let done = await eventually(timeout: timeout) {
         guard let summary = runtime.texts().first, let total = summary.split(separator: " ").last else { return false }
         return summary.hasPrefix("\(total) of")
