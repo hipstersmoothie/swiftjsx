@@ -27,7 +27,7 @@ struct CanvasHost: View {
             MainActor.assumeIsolated {
                 _ = version
                 guard let commands = runtime?.worklets.draw(node, size: size, time: time) else { return }
-                var replay = CanvasReplay(context: context)
+                var replay = CanvasReplay(context: context, images: runtime?.images ?? .shared, refusal: runtime?.loadRefusal)
                 // An image that wasn't loaded yet: draw again when it is.
                 replay.imageLoaded = { [node] in node.canvasVersion += 1 }
                 replay.run(commands)
@@ -43,9 +43,14 @@ struct CanvasReplay {
     var imageLoaded: (@MainActor () -> Void)?
     private var saved: [GraphicsContext] = []
     private static var loading: Set<URL> = []
+    private let images: ImageLoader
+    /// A guest's network check: images from hosts it may not reach aren't drawn.
+    private let refusal: ((URL) -> String?)?
 
-    init(context: GraphicsContext) {
+    init(context: GraphicsContext, images: ImageLoader = .shared, refusal: ((URL) -> String?)? = nil) {
         self.context = context
+        self.images = images
+        self.refusal = refusal
     }
 
     mutating func run(_ commands: [Any]) {
@@ -90,17 +95,17 @@ struct CanvasReplay {
                 let resolved = target.resolve(text.foregroundStyle(color(args[safe: 3]) ?? .primary))
                 target.draw(resolved, at: CGPoint(x: number(1), y: number(2)), anchor: anchor(align: string(7), baseline: string(8)))
             case "image":
-                guard let url = string(0).flatMap(URL.init(string:)) else { continue }
+                guard let url = string(0).flatMap(URL.init(string:)), refusal?(url) == nil else { continue }
                 var target = effects()
                 target.opacity *= Double(number(5))
                 let rect = CGRect(x: number(1), y: number(2), width: number(3), height: number(4))
-                if let image = ImageLoader.shared.cached(url) {
+                if let image = images.cached(url) {
                     target.draw(platformImage(image).resizable(), in: rect)
                 } else if !Self.loading.contains(url) {
                     Self.loading.insert(url)
-                    let loaded = imageLoaded
+                    let loaded = imageLoaded, images = images
                     Task { @MainActor in
-                        _ = try? await ImageLoader.shared.load(url)
+                        _ = try? await images.load(url)
                         Self.loading.remove(url)
                         loaded?()
                     }

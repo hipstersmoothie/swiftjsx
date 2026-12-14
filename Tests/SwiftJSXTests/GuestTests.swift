@@ -37,6 +37,30 @@ import Testing
         #expect(host.loadRefusal(URL(string: "https://tracker.test/pixel.gif")!) == nil)
     }
 
+    @Test func eachGuestHasItsOwnImageCacheAndSessions() async throws {
+        useMockServer()
+        let runtime = try guest("GuestImages", policy("guest.images"))
+        let other = JSXRuntime(guest: policy("guest.other"))
+        defer { other.close() }
+        let pixel = URL(string: "https://mock.test/pixel.png")!
+        let settled = await eventually { runtime.texts() == ["mine true tracker refused"] }
+        #expect(settled, "\(runtime.texts()) \(runtime.error ?? "")")
+        // Its own cache: nothing another guest (or the host) can see or time.
+        #expect(runtime.images !== ImageLoader.shared && runtime.images !== other.images)
+        #expect(runtime.images.cached(pixel) != nil)
+        #expect(other.images.cached(pixel) == nil && ImageLoader.shared.cached(pixel) == nil)
+        // Its own sessions (cookies, HTTP cache): ephemeral, not the host's.
+        #expect(runtime.fetchSessionForTests !== WebHost.session)
+        #expect(runtime.fetchSessionForTests !== other.fetchSessionForTests)
+        #expect(runtime.fetchSessionForTests.configuration.httpCookieStorage !== HTTPCookieStorage.shared)
+        // Closing it drops the cache.
+        runtime.close()
+        #expect(runtime.images.cached(pixel) == nil)
+        let host = JSXRuntime()
+        defer { host.close() }
+        #expect(host.images === ImageLoader.shared && host.fetchSessionForTests === WebHost.session)
+    }
+
     @Test func networkPolicyMatchesHosts() {
         let policy = GuestNetworkPolicy.hosts(["api.example.com", "*.cdn.test"])
         #expect(policy.allows(URL(string: "https://api.example.com/x")!))

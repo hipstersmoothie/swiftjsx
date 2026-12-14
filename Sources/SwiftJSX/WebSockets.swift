@@ -14,11 +14,17 @@ final class WebSocketHub: NSObject, URLSessionWebSocketDelegate, @unchecked Send
     /// Made on the first socket (under `lock`); it holds this hub as its
     /// delegate until `closeAll()` invalidates it.
     private var session: URLSession?
+    /// Guests': ephemeral (`WebHost.guestConfiguration()`).
+    private let configuration: URLSessionConfiguration
+
+    init(configuration: URLSessionConfiguration = .default) {
+        self.configuration = configuration
+    }
 
     func open(_ id: Int, url: URL, protocols: [String]) {
         let made = lock.withLock { () -> URLSessionWebSocketTask? in
             guard !invalidated else { return nil }
-            let session = session ?? URLSession(configuration: .default, delegate: self, delegateQueue: nil)
+            let session = session ?? URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
             self.session = session
             let task = session.webSocketTask(with: url, protocols: protocols)
             tasks[id] = task

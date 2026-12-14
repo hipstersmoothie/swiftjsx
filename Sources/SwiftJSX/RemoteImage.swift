@@ -19,12 +19,13 @@ struct RemoteImage: View {
     @Environment(\.jsxRuntime) private var runtime
     @State private var loaded: (url: URL, image: PlatformImage)?
     @State private var failed: URL?
+    private var loader: ImageLoader { runtime?.images ?? .shared }
 
     var body: some View {
         let url = node.string("src").flatMap(URL.init(string:))
         let refusal = url.flatMap { runtime?.loadRefusal($0) }
         // Cache hits render on the first frame, with no placeholder flash.
-        let image = refusal != nil ? nil : url.flatMap { url in loaded?.url == url ? loaded?.image : ImageLoader.shared.cached(url) }
+        let image = refusal != nil ? nil : url.flatMap { url in loaded?.url == url ? loaded?.image : loader.cached(url) }
         ZStack {
             if let image {
                 if node.string("contentMode") == "fill" {
@@ -56,7 +57,7 @@ struct RemoteImage: View {
                 return
             }
             do {
-                let image = try await ImageLoader.shared.load(url)
+                let image = try await loader.load(url)
                 if loaded?.url != url { loaded = (url, image) }
                 failed = nil
                 report(url, "onLoad", ["width": image.size.width, "height": image.size.height])
@@ -83,16 +84,36 @@ func platformImage(_ image: PlatformImage) -> Image {
     #endif
 }
 
-/// Shared image cache for `<Image src>`.
+/// Image cache for `<Image src>`, video posters and canvas images. The
+/// host's app uses `shared`; each guest has its own (its own session and
+/// cookies, nothing seen by other guests), emptied when it closes.
 final class ImageLoader: @unchecked Sendable {
     static let shared = ImageLoader()
 
     private let cache = NSCache<NSURL, PlatformImage>()
+    private let session: URLSession
     private let lock = NSLock()
     private var inFlight: [URL: Task<PlatformImage, Error>] = [:]
 
-    init() {
-        cache.totalCostLimit = 100 * 1024 * 1024
+    init(session: URLSession = .shared, costLimit: Int = 100 * 1024 * 1024) {
+        self.session = session
+        cache.totalCostLimit = costLimit
+    }
+
+    /// A guest's: its own ephemeral session, and a smaller cache.
+    static func guest() -> ImageLoader {
+        ImageLoader(session: URLSession(configuration: WebHost.guestConfiguration()), costLimit: 50 * 1024 * 1024)
+    }
+
+    /// Drops the cache and cancels loads (a guest closing).
+    func close() {
+        cache.removeAllObjects()
+        let tasks = lock.withLock { () -> [Task<PlatformImage, Error>] in
+            defer { inFlight = [:] }
+            return Array(inFlight.values)
+        }
+        tasks.forEach { $0.cancel() }
+        session.invalidateAndCancel()
     }
 
     func cached(_ url: URL) -> PlatformImage? {
@@ -103,8 +124,8 @@ final class ImageLoader: @unchecked Sendable {
         if let image = cached(url) { return image }
         let task = lock.withLock {
             if let task = inFlight[url] { return task }
-            let task = Task.detached(priority: .userInitiated) { [cache] in
-                let (data, response) = try await URLSession.shared.data(from: url)
+            let task = Task.detached(priority: .userInitiated) { [cache, session] in
+                let (data, response) = try await session.data(from: url)
                 if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                     throw URLError(.badServerResponse)
                 }

@@ -120,7 +120,7 @@ extension JSEngine {
             urlRequest.httpBody = body.isString ? Data(body.toString().utf8) : Self.bytes(of: body)
         }
         // Streamed: the headers, then each chunk, then the end.
-        let task = WebHost.session.dataTask(with: urlRequest)
+        let task = fetchSession.dataTask(with: urlRequest)
         let stream = FetchStream(id: id, requested: url, host: self, network: guest?.network)
         stream.reportsUpload = request.objectForKeyedSubscript("uploadProgress")?.toBool() == true
         task.delegate = stream
@@ -292,8 +292,20 @@ final class FetchTasks: @unchecked Sendable {
 }
 
 enum WebHost {
-    /// The session `fetch` uses. Tests swap in one with a mock URLProtocol.
+    /// The session the host's own app uses for `fetch`. Tests swap in one
+    /// with a mock URLProtocol.
     nonisolated(unsafe) static var session = URLSession(configuration: .default)
+
+    /// For a guest's own sessions (fetch, WebSocket, images): ephemeral, so
+    /// its cookies and HTTP cache are its own and go when it closes.
+    static func guestConfiguration() -> URLSessionConfiguration {
+        let configuration = URLSessionConfiguration.ephemeral
+        if let mockProtocols { configuration.protocolClasses = mockProtocols }
+        return configuration
+    }
+
+    /// Tests: URLProtocols that guests' sessions use too.
+    nonisolated(unsafe) static var mockProtocols: [AnyClass]?
 }
 
 /// `localStorage`: in memory, saved to a JSON file in Application Support

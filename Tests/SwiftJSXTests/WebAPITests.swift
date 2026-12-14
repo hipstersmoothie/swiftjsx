@@ -47,6 +47,9 @@ final class MockServer: URLProtocol {
                     if i == 2 { self.client?.urlProtocolDidFinishLoading(self) }
                 }
             }
+        case "/pixel.png":
+            // A 1×1 PNG (GuestTests: per-guest image caches).
+            respond(200, ["Content-Type": "image/png"], Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=")!)
         case "/wsport":
             respond(200, [:], Data(String(EchoServer.shared.port).utf8))
         case "/fail":
@@ -123,6 +126,7 @@ func useMockServer() {
     let configuration = URLSessionConfiguration.ephemeral
     configuration.protocolClasses = [MockServer.self]
     WebHost.session = URLSession(configuration: configuration)
+    WebHost.mockProtocols = [MockServer.self]
     WebStorage.shared = WebStorage(file: FileManager.default.temporaryDirectory.appendingPathComponent("SwiftJSXTests-\(UUID().uuidString).json"))
 }
 

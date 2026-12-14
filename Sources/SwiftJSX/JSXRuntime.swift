@@ -29,6 +29,8 @@ public final class JSXRuntime {
 
     /// The guest policy this runtime enforces; nil for the host's own app.
     public let guest: GuestPolicy?
+    /// Its image cache: a guest's own (emptied on close), or the shared one.
+    @ObservationIgnored let images: ImageLoader
     /// After `close()`: the app is gone and this runtime can't be reused.
     public private(set) var isClosed = false
     /// Whether every node's frame is recorded for `viewTree()` (a little
@@ -64,6 +66,7 @@ public final class JSXRuntime {
 
     private init(threading: JSThreading, native: NativeOptions?, guest: GuestPolicy?, recordsFrames: Bool = false) {
         self.guest = guest
+        images = guest != nil ? .guest() : .shared
         self.recordsFrames = recordsFrames
         asyncStorage = guest.map { KeyValueFiles.at($0.storageDirectory.appendingPathComponent("AsyncStorage")) } ?? .shared
         engine = JSEngine(threading: threading, native: native, guest: guest, callbacks: EngineCallbacks(
@@ -141,6 +144,7 @@ public final class JSXRuntime {
         devServer?.stop()
         devServer = nil
         engine.stop()
+        if guest != nil { images.close() }
         appEvents = nil
         worklets.close()
         speaker?.close()
@@ -343,8 +347,8 @@ public final class JSXRuntime {
             guard let url = (args["url"] as? String).flatMap(URL.init(string:)) else {
                 return engine.resolve(callback: callback, value: false)
             }
-            Task { [engine] in
-                let loaded = (try? await ImageLoader.shared.load(url)) != nil
+            Task { [engine, images] in
+                let loaded = (try? await images.load(url)) != nil
                 engine?.resolve(callback: callback, value: loaded)
             }
         case "notificationsStatus" where !granted(.notifications):
@@ -505,6 +509,8 @@ public final class JSXRuntime {
 
     /// The engine, for tests that check it's released (hold it weakly).
     var engineForTests: AnyObject { engine }
+    /// The session its `fetch` uses (tests).
+    var fetchSessionForTests: URLSession { engine.fetchSession }
     /// Whether the JS thread has exited (tests).
     var jsThreadFinished: Bool { engine.threadFinished }
 

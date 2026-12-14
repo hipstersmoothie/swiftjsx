@@ -99,11 +99,13 @@ struct VideoHost: View {
 private struct PosterImage: View {
     let url: URL
     let fill: Bool
+    @Environment(\.jsxRuntime) private var runtime
     @State private var image: PlatformImage?
+    private var loader: ImageLoader { runtime?.images ?? .shared }
 
     var body: some View {
         ZStack {
-            if let image = image ?? ImageLoader.shared.cached(url) {
+            if let image = image ?? loader.cached(url) {
                 if fill {
                     Color.clear.overlay { platformImage(image).resizable().scaledToFill() }.clipped()
                 } else {
@@ -111,7 +113,7 @@ private struct PosterImage: View {
                 }
             }
         }
-        .task(id: url) { image = try? await ImageLoader.shared.load(url) }
+        .task(id: url) { image = try? await loader.load(url) }
     }
 }
 

@@ -228,7 +228,19 @@ final class JSEngine: @unchecked Sendable {
     /// In-flight `fetch` requests (WebHost.swift).
     let fetches = FetchTasks()
     /// Open `WebSocket`s (WebSockets.swift).
-    let sockets = WebSocketHub()
+    let sockets: WebSocketHub
+    /// A guest's own session for `fetch` (its cookies and cache), made on
+    /// its first request; the host's app uses `WebHost.session`.
+    private var guestFetchSession: URLSession?
+    var fetchSession: URLSession {
+        guard guest != nil else { return WebHost.session }
+        return lock.withLock {
+            if let session = guestFetchSession { return session }
+            let session = URLSession(configuration: WebHost.guestConfiguration())
+            guestFetchSession = session
+            return session
+        }
+    }
     /// What this engine's app may do (nil: it's the host's own app, which may do anything).
     let guest: GuestPolicy?
     /// Stops runaway JS (guests with a `hangTimeout`, and `terminate()`).
@@ -243,6 +255,7 @@ final class JSEngine: @unchecked Sendable {
         self.threading = threading
         self.callbacks = callbacks
         self.guest = guest
+        sockets = WebSocketHub(configuration: guest != nil ? WebHost.guestConfiguration() : .default)
         guestStorage = guest.map { WebStorage.at($0.storageDirectory.appendingPathComponent("localStorage.json")) }
         // Guests never get the native backend.
         let native = guest == nil ? native : nil
@@ -372,6 +385,7 @@ final class JSEngine: @unchecked Sendable {
         guard first else { return }
         stopTimers()
         fetches.cancelAll()
+        lock.withLock { guestFetchSession }?.invalidateAndCancel()
         sockets.closeAll()
         guestStorage?.flushSoon()
         onJSThread { [self] in
