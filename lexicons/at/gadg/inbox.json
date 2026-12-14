@@ -1,0 +1,13 @@
+{
+  "lexicon": 1,
+  "id": "at.gadg.inbox",
+  "defs": {
+    "main": {
+      "type": "space",
+      "key": "literal:self",
+      "title": "Notices for one person",
+      "description": "Each user's inbox, at at:space/<did>/at.gadg.inbox/self: a memberspace with publicWrite and no members, so anyone can leave a notice (in their own repo in it) and only the owner reads them. It carries access requests and \"shared with you\" notices, which spaces don't have on their own.",
+      "collections": ["at.gadg.notice"]
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["PP9G8NL7E7.dev.swiftjsx.host", "PP9G8NL7E7.at.gadg.app"],
+        "components": [
+          {
+            "/": "/did:*/*/*",
+            "comment": "A gadget share link: /<author DID>/<space key>/<record key>"
+          }
+        ]
+      }
+    ]
+  }
+}

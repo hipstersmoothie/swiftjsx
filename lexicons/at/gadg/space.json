@@ -1,0 +1,13 @@
+{
+  "lexicon": 1,
+  "id": "at.gadg.space",
+  "defs": {
+    "main": {
+      "type": "space",
+      "key": "any",
+      "title": "Gadgets shared with a group",
+      "description": "An audience the author shares gadgets with (\"Friends\", \"Family\", or one small group). A memberspace: its members read every gadget in it. Only the author writes.",
+      "collections": ["at.gadg.gadget"]
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "lexicon": 1,
+  "id": "at.gadg.gadget",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "tid",
+      "description": "A published gadget (a mini-app): its manifest fields and its source. Only ever written into an at.gadg.space, never to the public repo. The record's CID pins a version.",
+      "record": {
+        "type": "object",
+        "required": ["id", "name", "version", "sdkVersion", "main", "source", "createdAt"],
+        "properties": {
+          "id": { "type": "string", "maxLength": 200, "description": "The manifest id (reverse-DNS), stable across versions." },
+          "name": { "type": "string", "maxLength": 100 },
+          "description": { "type": "string", "maxLength": 1000 },
+          "version": { "type": "string", "maxLength": 40 },
+          "sdkVersion": { "type": "integer", "minimum": 1 },
+          "main": { "type": "string", "maxLength": 200, "description": "The entry file, a path in the source." },
+          "icon": { "type": "ref", "ref": "#icon" },
+          "permissions": { "type": "array", "maxLength": 50, "items": { "type": "string", "maxLength": 64 }, "description": "The capabilities it asks for, shown before install." },
+          "network": { "type": "array", "maxLength": 50, "items": { "type": "string", "maxLength": 253 }, "description": "The hosts it may fetch from, shown before install." },
+          "openURL": { "type": "string", "maxLength": 200 },
+          "source": { "type": "blob", "accept": ["application/json"], "maxSize": 5000000, "description": "{\"files\": {\"<path>\": \"<text>\"}}: the TypeScript, compiled on the installing phone." },
+          "preview": { "type": "blob", "accept": ["image/png", "image/jpeg"], "maxSize": 2000000 },
+          "forkedFrom": { "type": "ref", "ref": "#spaceRecordRef" },
+          "createdAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    },
+    "icon": {
+      "type": "object",
+      "properties": {
+        "symbol": { "type": "string", "maxLength": 100, "description": "An SF Symbol name." },
+        "color": { "type": "string", "maxLength": 40 }
+      }
+    },
+    "spaceRecordRef": {
+      "type": "object",
+      "description": "A version of a record in a space: its at:space/... URI and CID.",
+      "required": ["uri", "cid"],
+      "properties": {
+        "uri": { "type": "string", "maxLength": 1000 },
+        "cid": { "type": "string", "format": "cid" }
+      }
+    }
+  }
+}

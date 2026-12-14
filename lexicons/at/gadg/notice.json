@@ -1,0 +1,24 @@
+{
+  "lexicon": 1,
+  "id": "at.gadg.notice",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "tid",
+      "description": "A notice left in someone's at.gadg.inbox, in the sender's own repo in that space. Only the inbox owner can read it.",
+      "record": {
+        "type": "object",
+        "required": ["kind", "space", "createdAt"],
+        "properties": {
+          "kind": { "type": "string", "knownValues": ["at.gadg.notice#shared", "at.gadg.notice#accessRequest"], "maxLength": 100 },
+          "space": { "type": "string", "maxLength": 1000, "description": "The at.gadg.space it's about: at:space/<authority>/at.gadg.space/<skey>." },
+          "gadget": { "type": "string", "maxLength": 1000, "description": "The gadget record it's about, if one: an at:space/... record URI." },
+          "message": { "type": "string", "maxLength": 300, "maxGraphemes": 100 },
+          "createdAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    },
+    "shared": { "type": "token", "description": "The sender added the inbox owner to a space." },
+    "accessRequest": { "type": "token", "description": "The sender opened a share link to a space they aren't in, and asks to be added." }
+  }
+}

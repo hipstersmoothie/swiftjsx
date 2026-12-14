@@ -1,0 +1,3 @@
+# Netlify and Cloudflare Pages: share links (/<did>/<space key>/<rkey>) get the static
+# fallback page, with the URL left as it is (a rewrite, status 200).
+/did:*  /share.html  200

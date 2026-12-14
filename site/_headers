@@ -1,0 +1,6 @@
+# Netlify and Cloudflare Pages.
+/.well-known/apple-app-site-association
+  Content-Type: application/json
+/oauth/client-metadata.json
+  Content-Type: application/json
+  Access-Control-Allow-Origin: *
