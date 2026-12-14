@@ -284,6 +284,32 @@ runtime.close()                                   // or forceQuit() if it's stuc
   `JSXRuntime.renderHeadless(app:guest:)` renders a bundle without a window;
   `screenshot()` and `renderImage(size:)` give pictures.
 
+### Compiling on the device
+
+`SwiftJSXCompiler` builds guest apps from their TypeScript on the device, with no Mac:
+
+```swift
+let compiler = GuestCompiler()                    // Babel + React Compiler + Refresh, its own thread
+let checker = TypeChecker()                       // TypeScript 6, guest types only
+try await checker.warmUp()                        // when the editor opens
+
+let build = try await compiler.build(files: ["main.tsx": …, "App.tsx": …], entry: "main.tsx")
+if let bundle = build.bundle {                    // nil when build.errors isn't empty
+    runtime.symbolicate = { build.sourceMap.symbolicate($0, sourceURL: url.absoluteString) }
+    firstBuild ? runtime.load(app: bundle, sourceURL: url) : runtime.hotUpdate(app: bundle, sourceURL: url)
+}
+let types = try await checker.check(files: files) // the changed files and their importers
+```
+
+- An edit recompiles only the changed files. The hot update re-runs only the changed
+  modules, so state in the others (stores, query caches) survives.
+- Problems are `Diagnostic`s at `file:line:column` with a code frame: syntax errors,
+  imports that won't resolve, React Compiler bail-outs (warnings), type errors. Runtime
+  errors map back to the source through `symbolicate`.
+- Apps can import `react`, `swiftjsx` and the preinstalled libraries
+  (`cli/libraries.mjs`): zustand, TanStack Query, date-fns, valibot, immer, nanoid and
+  jotai.
+
 ## How it works
 
 ```

@@ -100,55 +100,58 @@ Stays the core. Hosting guests (milestone 0) is done:
 
 ### 2. The compiler, on the phone
 
-`cli/bundler.mjs` today: esbuild resolves imports, strips TypeScript, transforms JSX and
-bundles to an IIFE; Babel runs the React Compiler, the worklets plugin
-(`cli/worklets-plugin.mjs`) and react-refresh per file. On the phone:
+Built in M1: the `SwiftJSXCompiler` library (`GuestCompiler`, `TypeChecker`), from
+`host/compiler` and `host/typecheck`. On a Mac, `cli/bundler.mjs` still builds with esbuild
+and Babel. On the phone:
 
-- **A compiler JSContext** in the host loads a standalone Babel build plus those plugins:
-  TypeScript and JSX transforms, React Compiler, worklets, react-refresh.
-- **A tiny linker replaces esbuild.** Each file becomes a module function; only relative
-  imports, plus `react`, `swiftjsx` and the preinstalled libraries, which resolve to the
-  runtime (as they already do for `react` and `swiftjsx`). No minifying needed.
-- **No npm on the phone.** A curated set of libraries ships inside the host's runtime, the
-  ones already tested here (zustand, jotai, date-fns, zod, immer, nanoid…), and the agent's
+- **A compiler JSContext** on its own thread runs Babel with the TypeScript, JSX and module
+  transforms, the React Compiler, the worklets plugin and react-refresh (`compiler.js`,
+  3.3 MB, from `npm run build`).
+- **A tiny linker replaces esbuild.** Each file becomes a module function; relative
+  imports resolve within the app; `react`, `swiftjsx` and the preinstalled libraries
+  resolve to the runtime's copies. Imports that won't resolve are build errors at
+  `file:line`, with the fix ("Import from \"date-fns\" instead of \"date-fns/format\"").
+- **No npm on the phone.** The preinstalled libraries ship in the runtime, one file each,
+  loaded the first time an app imports one (`cli/libraries.mjs`): zustand (+ middleware),
+  TanStack Query, date-fns, valibot, immer, nanoid and jotai. Valibot instead of zod:
+  85 KB against 563 KB, ~1 ms to load in JSC without a JIT against ~10 ms. The agent's
   reference lists them.
-- **Incremental and hot.** An edit recompiles one file and hot-updates the running guest
-  in place, using the mechanism that already re-runs `app.js` and calls
-  `performReactRefresh()`. State survives edits, as with Fast Refresh today.
-- **Errors map to `file:line`** in the agent's workspace: parse errors, React Compiler
-  bail-outs (as rules to fix, not warnings) and runtime errors with source positions.
+- **Incremental and hot, in place.** The compiler caches each file's output, so an edit
+  recompiles only the changed files and relinks. Development bundles keep their modules
+  between runs: a hot update re-runs only the changed modules, stopping at modules that
+  export only components (as Metro does), and React Refresh swaps them. Module state in
+  unchanged files (a store, a query cache) survives an edit; `hot.dispose` is per module.
+- **Errors map to `file:line:column`, with a code frame:** parse errors, unresolvable
+  imports and React Compiler bail-outs (warnings at the line that breaks a rule) from the
+  build; type errors from the checker; runtime errors through per-module Babel source
+  maps decoded in Swift (`JSXRuntime.symbolicate`).
 - **TypeScript type checking, on the phone.** Types are the agent's best feedback: a
   wrong prop or a missing field is caught before anything runs, with the exact fix in the
-  message. A third JSContext keeps a TypeScript language service warm, so after an edit
-  only the changed file is re-checked. It loads only what guests can use: a small ES lib (no
-  DOM), React's types, SwiftJSX's `.d.ts`, and the preinstalled libraries' types. Checks
-  run beside the hot reload rather than blocking it: the preview updates at once, and the
-  diagnostics go back to the agent (the `typecheck` tool, and after every edit). Dev-mode
-  prop validation in the engine (naming the prop and what it accepts) still catches what
-  slips through at runtime.
-- **Compile time (measured, `spikes/compiler`):** on an iPhone 15 Pro Max with no JIT, the
-  full Babel pipeline (React Compiler, worklets, Refresh, TS, JSX, modules) loads in
-  163 ms (3.5 MB), builds a 337-line app in 0.64 s cold, and recompiles an edited file in
-  0.1–0.5 s (0.8 s for a 400-line file). Well under the ~2 s target, so Babel it is.
-  The React Compiler is ~60% of it; skipping it while iterating is a 4–5x lever if ever
-  needed. Sucrase (10–40x faster) isn't needed. An app compiled this way runs in
-  `JSXRuntime` as is.
-- **Type-check time (measured, `spikes/typecheck`):** TypeScript 6.0.3's language service
-  (the last JS-based TypeScript; 7 is native Go) in a JSContext. It loads the ES2023 libs
-  with no DOM, React's types, SwiftJSX's `.d.ts` and the preinstalled libraries' types:
-  3,100 files, 5.9 MB, plus 8.7 MB for `typescript.js`.
-  - Timings on an iPhone 15 Pro Max with no JIT:
-    - loading takes 0.1–0.2 s;
-    - the first check of a 337-line app takes 1.3 s (cold);
-    - re-checking an edited file takes 70–260 ms;
-    - re-checking a whole 1,200-line app after an edit takes 0.3 s (1.9 s for 2,600
-      lines).
-  - Memory is 70–280 MB while the service is open.
-  - Well under target, so: warm it up in the background when the create screen opens.
-    After each edit, re-check the edited file and the files that import it (the whole
-    app for small apps), and dispose of the service when leaving the create screen.
-  - The JIT would make it 4–8x faster. The phone runs ~1.2x slower than a Mac with
-    `JSC_useJIT=false`.
+  message. `TypeChecker` keeps a TypeScript 6 language service warm in a third JSContext.
+  It loads only what guests can use: the ES2023 libs (no DOM), React's types, SwiftJSX's
+  `.d.ts` and the preinstalled libraries' types. That's 3.3 MB: the exact files
+  TypeScript reads, found at build time. After an edit it re-checks the changed files
+  and every file that imports them. Checks run beside the hot reload rather than
+  blocking it: the preview updates at once, and the diagnostics go back to the agent
+  (the `typecheck` tool, and after every edit). Warm it when the create screen opens;
+  close it when it closes. Dev-mode prop validation in the engine (naming the prop and
+  what it accepts) still catches what slips through at runtime.
+- **Measured with the real classes (`spikes/m1-device`):** iPhone 15 Pro Max, no JIT.
+  - **Compiler:** loads in 0.15 s. It builds a 342-line app in 0.7 s and a 2,572-line
+    one in 3.8 s. An edit to the largest file rebuilds in 0.14–0.83 s; a small component
+    in 36–46 ms.
+  - **Type checker:** warms up in 1.05 s. The first check of an app takes 0.4–1.8 s.
+    A re-check after an edit, with importers, takes 0.17–0.86 s; after a small component
+    edit, 52–63 ms.
+  - **Memory:** 37–44 MB with the compiler loaded, 40–52 MB with the checker open, and
+    22 MB once it's closed.
+  - **Live:** compiled on the phone, hacker-news and recipes ran as guests and
+    hot-updated with their state intact.
+  - **Earlier spikes** with the same toolchain: `spikes/compiler` (Babel vs Sucrase,
+    with and without the React Compiler) and `spikes/typecheck` (with the JIT on and
+    off: the JIT would make it 4–8x faster).
+  - **Next lever:** a big app's first build (4 s) is the slow part. Cache compiled files
+    on disk by content hash between sessions.
 
 ### 3. The mini-app format
 
@@ -334,8 +337,8 @@ Every one of these is something the manifest asks for and the user grants per ap
 
 ## Risks
 
-- **Pinned to TypeScript 6**, the last JS-based TypeScript: checking time and compile time
-  are both measured and fine (above), but TypeScript 7 is native-only. If guests need
+- **Pinned to TypeScript 6** (the npm alias `typescript6`), the last JS-based TypeScript:
+  checking time is measured and fine (above), but TypeScript 7 is native-only. If guests need
   newer language features, the options are a WebAssembly build (unmeasured, and JSC on
   iOS interprets WebAssembly) or living with the gap.
 - **Widget memory** with a JS engine inside the extension: ~13 MB measured in an app
@@ -372,22 +375,18 @@ Each ends with something to show on a phone, with no Mac involved from M3 on.
 ## Next session
 
 M0 is done except confirming widget memory inside the extension (add the "SwiftJSX
-memory spike" widget from `spikes/widget`; it draws its own numbers). Next is M1, the
-compiler on the phone, starting from `spikes/compiler`:
+memory spike" widget from `spikes/widget`; it draws its own numbers). M1 is done (above;
+`spikes/m1-device` shows it on a phone). Next is M2, the host app shell:
 
-1. Move the spike's compiler into the repo proper (`host/compiler/`): built by
-   `npm run build` into a resource the host loads into its own JSContext, with tests
-   that compile fixtures in JSC and run them as guests.
-2. Preinstalled libraries in the runtime (zustand + middleware, TanStack Query, date-fns,
-   zod, immer, nanoid, jotai) as `__swiftjsx_modules` entries, so the other example apps
-   run when compiled on the phone.
-3. The warm type checker, starting from `spikes/typecheck`: a TypeScript language service
-   in its own JSContext with the guest libs, re-checking the edited file and its
-   importers after each edit, beside the hot reload.
-4. Incremental builds: cache each file's output by content hash, relink, and hot-update
-   the running guest (`hotUpdate` + `performReactRefresh()`), keeping state.
-5. Errors as `file:line`: Babel parse errors, type errors with code frames, React Compiler bail-outs
-   as rules, and runtime errors mapped back through per-module line offsets (or source
-   maps).
-6. Then M2: `manifest.json`, the example apps as mini-apps, `Apps/Host` with a library
-   grid launching each in its own guest runtime.
+1. `manifest.json` (id, name, icon, entry, permissions, network hosts, version), and
+   the example apps repackaged as mini-apps (an entry file each; the Mac build can keep
+   using their exported components).
+2. `Apps/Host` (XcodeGen, like `Apps/iOS`): a library grid of the mini-apps, each
+   launched in its own guest runtime with the policy from its manifest, and closed
+   cleanly.
+3. The create screen: chat on one side, a live preview on the other. `GuestCompiler`
+   builds and hot-updates the preview, `TypeChecker` runs beside it, and diagnostics,
+   the view tree and screenshots are shown. Edits come from a test script until M3 adds
+   the agent.
+4. Cache compiled files on disk by content hash, so reopening a big app doesn't wait
+   4 s for its first build.

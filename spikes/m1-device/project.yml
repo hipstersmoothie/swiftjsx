@@ -1,0 +1,46 @@
+name: M1Bench
+
+options:
+  bundleIdPrefix: dev.swiftjsx
+  deploymentTarget:
+    iOS: "18.0"
+
+packages:
+  SwiftJSX:
+    path: ../..
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    CODE_SIGN_STYLE: Automatic
+    CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]: NO
+
+targets:
+  M1Bench:
+    type: application
+    platform: iOS
+    sources:
+      - path: Bench
+      - path: ../../examples/apps/hacker-news
+        type: folder
+        buildPhase: resources
+      - path: ../../examples/apps/calculator
+        type: folder
+        buildPhase: resources
+      - path: ../../examples/apps/recipes
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: SwiftJSX
+        product: SwiftJSXCompiler
+      - package: SwiftJSX
+        product: SwiftJSX
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.swiftjsx.m1bench
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: M1 Bench
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
