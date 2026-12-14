@@ -127,7 +127,7 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
 }
 
 /// A mini-app package: `manifest.json` plus its TypeScript in `source/`.
-public struct MiniApp: Sendable, Identifiable, Hashable {
+public struct MiniApp: Sendable, Identifiable, Hashable, Codable {
     public var manifest: MiniAppManifest
     /// Paths relative to `source/` ("App.tsx", "screens/Home.tsx") → source.
     public var sources: [String: String]

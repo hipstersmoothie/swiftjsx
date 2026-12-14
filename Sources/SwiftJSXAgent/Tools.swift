@@ -21,12 +21,19 @@ public final class Toolbox {
     /// Files are kept small, so weak models can write them whole.
     public static let softLineLimit = 250
     /// Screenshots per request: cheap models otherwise loop on them, polishing.
-    public static let screenshotLimit = 3
+    nonisolated public static let screenshotLimit = 3
     public private(set) var screenshotsThisRequest = 0
+    /// Docs lookups before the first edit of a request: cheap models
+    /// otherwise read the whole SDK before writing a line.
+    nonisolated public static let docsBeforeEditing = 8
+    public private(set) var docsThisRequest = 0
+    private var editedThisRequest = false
 
     /// Called when the person sends a message.
     public func beginRequest() {
         screenshotsThisRequest = 0
+        docsThisRequest = 0
+        editedThisRequest = false
     }
 
     public init(session: EditSession, model: ModelPreset) {
@@ -115,7 +122,9 @@ public final class Toolbox {
             }
             if Self.editTools.contains(call.name) {
                 switch edits(for: call.name, args) {
-                case .success(let (edits, note)): pending.append((index, call, edits, note))
+                case .success(let (edits, note)):
+                    pending.append((index, call, edits, note))
+                    editedThisRequest = true
                 case .failure(let message):
                     await flush()
                     results[index] = .toolResult(call, message.text, isError: true)
@@ -220,6 +229,12 @@ public final class Toolbox {
             return .toolResult(call, logs.isEmpty ? "(no console output)" : logs.map { "[\($0.level)] \($0.message)" }.joined(separator: "\n"))
         case "docs":
             let topic = args["topic"]?.string ?? ""
+            if !editedThisRequest {
+                guard docsThisRequest < Self.docsBeforeEditing else {
+                    return .toolResult(call, "That's enough reading: write the code now with what you know. The build and type checker will point at anything you got wrong, and you can look things up then.", isError: true)
+                }
+                docsThisRequest += 1
+            }
             return .toolResult(call, Docs.lookup(topic))
         case "ask_user":
             guard let question = args["question"]?.string else { return .toolResult(call, "ask_user needs \"question\".", isError: true) }

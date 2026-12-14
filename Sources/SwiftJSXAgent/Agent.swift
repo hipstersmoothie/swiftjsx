@@ -19,13 +19,17 @@ public final class Agent {
         /// Retries of a failed model call (rate limits, overload).
         public var maxRetries = 3
         public var retryDelays: [Duration] = [.seconds(2), .seconds(8), .seconds(20)]
+        /// Summarize the conversation before a request when it's grown past
+        /// this many tokens (nil: half the context, at most 120k, since every
+        /// call resends it).
+        public var compactAt: Int?
 
         public init() {}
     }
 
     /// What the chat shows.
-    public struct Entry: Identifiable, Sendable, Hashable {
-        public enum Kind: Sendable, Hashable {
+    public struct Entry: Identifiable, Sendable, Hashable, Codable {
+        public enum Kind: Sendable, Hashable, Codable {
             case person(String)
             /// The agent's words (streamed in as they're written).
             case reply(String)
@@ -41,7 +45,7 @@ public final class Agent {
     }
 
     /// One request and what it cost, with the app as it was before (undo).
-    public struct Turn: Sendable {
+    public struct Turn: Sendable, Codable {
         public let prompt: String
         public let before: MiniApp
         public var usage = Usage()
@@ -50,7 +54,7 @@ public final class Agent {
         public var outcome: Outcome = .finished
     }
 
-    public enum Outcome: Sendable, Hashable {
+    public enum Outcome: Sendable, Hashable, Codable {
         case finished
         case tooManySteps
         case tokenBudget
@@ -106,6 +110,44 @@ public final class Agent {
         toolbox.model = model
     }
 
+    // MARK: Saving
+
+    /// The conversation, to keep across launches: what the chat shows, what
+    /// the model has seen, the turns (for undo) and what it all cost.
+    public struct Saved: Codable, Sendable {
+        public var transcript: [Entry]
+        public var history: [ChatMessage]
+        public var turns: [Turn]
+        public var usage: Usage
+        public var cost: Double
+        public var note: String?
+    }
+
+    /// The conversation as it stands. Screenshots are left out (they're
+    /// large, and the model can take a new one).
+    public var saved: Saved {
+        let history = history.map { message in
+            guard !message.images.isEmpty else { return message }
+            var message = message
+            message.images = []
+            message.text += message.text.isEmpty ? "(screenshot not kept)" : "\n(screenshot not kept)"
+            return message
+        }
+        return Saved(transcript: transcript, history: history, turns: turns, usage: usage, cost: cost, note: pendingNote)
+    }
+
+    /// Picks up a saved conversation (before the first request).
+    public func restore(_ saved: Saved) {
+        guard !isRunning else { return }
+        transcript = saved.transcript
+        history = saved.history
+        turns = saved.turns
+        usage = saved.usage
+        cost = saved.cost
+        pendingNote = saved.note
+        nextID = (transcript.map(\.id).max() ?? -1) + 1
+    }
+
     // MARK: Requests
 
     /// Sends the person's message and works until the app does what they
@@ -155,6 +197,10 @@ public final class Agent {
     private func work(_ text: String) async -> Outcome {
         add(.person(text))
         var turn = Turn(prompt: text, before: session.app)
+        if let summaryCost = await compactIfNeeded() {
+            turn.usage = turn.usage + summaryCost.usage
+            turn.cost = summaryCost.cost
+        }
         var message = text
         if let pendingNote { message = pendingNote + "\n\n" + message }
         pendingNote = nil
@@ -270,16 +316,42 @@ public final class Agent {
         }
     }
 
+    /// Roughly how many tokens messages take.
+    static func estimate(_ messages: [ChatMessage]) -> Int {
+        messages.reduce(0) { $0 + ($1.text.utf8.count + $1.toolCalls.reduce(0) { $0 + $1.arguments.utf8.count }) / 3 + $1.images.count * 1_600 }
+    }
+
+    /// Between requests, a long conversation is replaced by the model's own
+    /// summary of it: the files are the real state, and they're in every
+    /// request's app state. The summary call shares the cached prefix, so
+    /// it's cheap. If it fails, old output is elided instead (`contextWindow`).
+    private func compactIfNeeded() async -> (usage: Usage, cost: Double?)? {
+        let threshold = limits.compactAt ?? min(model.contextTokens / 2, 120_000)
+        guard Self.estimate(history) > threshold else { return nil }
+        let ask = ChatMessage.user("""
+        (The conversation is getting long, so it will be replaced by your summary. Don't call any tools: reply with         a summary for yourself, under 400 words, of what the person asked for over the whole conversation, what         you decided and built (files and what each exports), what they said they liked or didn't, and anything         left to do. The files themselves will be in the next message, so don't copy code.)
+        """)
+        let request = ModelRequest(system: systemPrompt(), messages: contextWindow() + [ask], tools: toolbox.specs, model: model)
+        guard let reply = try? await provider.send(request, onEvent: { _ in }) else { return nil }
+        let replyCost = reply.usage.cost(model.prices)
+        usage = usage + reply.usage
+        if let replyCost { cost += replyCost }
+        let summary = (model.nativeTools ? reply.message.text : TextToolProvider.parse(reply.message.text, tools: request.tools).text)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !summary.isEmpty else { return (reply.usage, replyCost) }
+        history = []
+        pendingNote = "(A summary of the conversation so far, written by you:\n\(summary))" + (pendingNote.map { "\n" + $0 } ?? "")
+        add(.notice("Summarized the earlier conversation to keep requests small"))
+        return (reply.usage, replyCost)
+    }
+
     /// The history to send: all of it, unless it's getting too big for the
     /// model's context, when old tool output (file contents, trees,
     /// screenshots) is elided first.
     private func contextWindow() -> [ChatMessage] {
         let budget = Int(Double(model.contextTokens) * 0.6)
-        func estimate(_ messages: [ChatMessage]) -> Int {
-            messages.reduce(0) { $0 + ($1.text.utf8.count + $1.toolCalls.reduce(0) { $0 + $1.arguments.utf8.count }) / 3 + $1.images.count * 1_600 }
-        }
         var messages = history
-        guard estimate(messages) > budget else { return messages }
+        guard Self.estimate(messages) > budget else { return messages }
         let keep = 6
         for i in messages.indices.dropLast(keep) where messages[i].role == .tool {
             messages[i].text = "(Old output elided to save space: call the tool again if you need it.)"
@@ -329,7 +401,7 @@ public final class Agent {
     # How to work
 
     1. For a new app, start from the closest template (use_template) unless it's tiny, and give it a name and an icon (set_manifest).
-    2. Plan before the first edit: which files, and what each one exports. Then write all the files of a change in one reply (several write_file calls), so imports and exports match.
+    2. Before the first edit, plan in a sentence or two: which files, and what each one exports. Look up only what you're unsure of (a few docs topics at most), then write all the files of a change in one reply (several write_file calls), so every import has its file.
     3. Write whole files with write_file. Keep each file under 250 lines: put screens, components and logic in their own files.
     4. After your edits you get the build, type and runtime results. Fix every error before you finish, one at a time.
     5. Check the layout once with view_tree or a screenshot, not after every small change.

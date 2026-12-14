@@ -221,12 +221,109 @@ export default function App() {
         #expect(images == 3)
     }
 
+    @Test func capsDocsReadingBeforeTheFirstEdit() async throws {
+        let session = await session()
+        defer { session.close() }
+        let read = calls(Array(repeating: ("docs", ["topic": "Button"] as JSON), count: Toolbox.docsBeforeEditing + 1))
+        let provider = ScriptedProvider([
+            read,
+            { request in
+                let results = request.messages.suffix(Toolbox.docsBeforeEditing + 1)
+                #expect(results.dropLast().allSatisfy { !$0.text.contains("enough reading") })
+                #expect(results.last?.text.contains("enough reading") == true)
+                return try calls([("write_file", ["path": "App.tsx", "content": .string(counterApp)])])(request)
+            },
+            calls([("docs", ["topic": "Button"])]),
+            { request in
+                // After an edit, lookups are fine again.
+                #expect(request.messages.last?.text.contains("enough reading") == false)
+                return try done("Done.")(request)
+            },
+        ])
+        let agent = Agent(session: session, model: testModel, provider: provider)
+        #expect(await agent.send("make a counter") == .finished)
+    }
+
     @Test func warnsWhenTheStepsRunOut() {
         #expect(Agent.stopNote(step: 5, maxSteps: 30, cleanSince: nil) == nil)
         #expect(Agent.stopNote(step: 5, maxSteps: 30, cleanSince: 3) == nil)
         #expect(Agent.stopNote(step: 7, maxSteps: 30, cleanSince: 3)?.contains("stop now") == true)
         #expect(Agent.stopNote(step: 28, maxSteps: 30, cleanSince: nil)?.contains("2 model calls left") == true)
         #expect(Agent.stopNote(step: 29, maxSteps: 30, cleanSince: nil)?.contains("1 model call left") == true)
+    }
+
+    @Test func theConversationIsSavedAndPickedUpAgain() async throws {
+        let session = await session()
+        defer { session.close() }
+        var vision = testModel
+        vision.vision = true
+        let provider = ScriptedProvider([
+            calls([("write_file", ["path": "App.tsx", "content": .string(counterApp)]), ("screenshot", [:])]),
+            done("A counter."),
+        ])
+        let agent = Agent(session: session, model: vision, provider: provider)
+        await agent.send("make a counter")
+
+        // Saved to disk and back, then into a new agent on a new session.
+        let storage = HostStorage(root: root)
+        try storage.saveDraft(.init(app: session.app, chat: agent.saved))
+        let draft = try #require(storage.loadDraft(for: session.app.id))
+        #expect(draft.app.sources["App.tsx"] == counterApp)
+        #expect(storage.unsavedDrafts().map(\.app.id) == [session.app.id])
+        #expect(!draft.chat.history.contains { !$0.images.isEmpty }, "screenshots aren't kept")
+
+        let reopened = EditSession(app: draft.app, storage: storage)
+        _ = await reopened.start()
+        defer { reopened.close() }
+        let next = ScriptedProvider([
+            { request in
+                #expect(request.messages.contains { $0.text.contains("make a counter") }, "the model sees the earlier request")
+                return try done("Still a counter.")(request)
+            },
+        ])
+        let again = Agent(session: reopened, model: vision, provider: next)
+        again.restore(draft.chat)
+        #expect(again.transcript == agent.transcript)
+        #expect(again.cost == agent.cost && again.turns.count == 1)
+        await again.send("anything else?")
+        #expect(Set(again.transcript.map(\.id)).count == again.transcript.count, "ids stay unique")
+
+        // Undo still reaches the turn from before the restore.
+        #expect(await again.undo())
+        #expect(await again.undo())
+        #expect(reopened.app.sources["App.tsx"] != counterApp)
+        storage.removeChat(for: session.app.id)
+        #expect(storage.loadDraft(for: session.app.id) == nil)
+    }
+
+    @Test func aLongConversationIsReplacedByASummary() async throws {
+        let session = await session()
+        defer { session.close() }
+        let provider = ScriptedProvider([
+            calls([("write_file", ["path": "App.tsx", "content": .string(counterApp)])]),
+            done("A counter."),
+            { request in
+                // The summary call: the same system prompt and tools (a cached prefix), no new tools.
+                #expect(request.messages.last?.text.contains("replaced by your summary") == true)
+                #expect(!request.tools.isEmpty)
+                return try done("They wanted a counter; App.tsx has it, with an Add button.")(request)
+            },
+            { request in
+                #expect(request.messages.count == 1, "\(request.messages.map(\.text))")
+                let text = request.messages.first?.text ?? ""
+                #expect(text.contains("App.tsx has it, with an Add button."))
+                #expect(text.contains("make it count by two"))
+                #expect(text.contains("<app_state>"))
+                return try done("Done.")(request)
+            },
+        ])
+        let agent = Agent(session: session, model: testModel, provider: provider)
+        await agent.send("make a counter")
+        agent.limits.compactAt = 100
+        #expect(await agent.send("make it count by two") == .finished)
+        #expect(agent.transcript.contains { $0.kind == .notice("Summarized the earlier conversation to keep requests small") })
+        #expect(agent.turns.count == 2 && agent.turns[1].usage.total > 0, "the summary counts toward the turn")
+        #expect(agent.history.count == 2)
     }
 
     @Test func batchesEditsAndChecksThemTogether() async throws {
