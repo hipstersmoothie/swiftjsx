@@ -25,6 +25,8 @@ let package = Package(
         .target(name: "SwiftJSXHost", dependencies: ["SwiftJSX", "SwiftJSXCompiler"]),
         .target(name: "SwiftJSXAgent", dependencies: ["SwiftJSX", "SwiftJSXCompiler", "SwiftJSXHost"], resources: [.copy("Resources/agent")]),
         .executableTarget(name: "Demo", dependencies: ["SwiftJSX"]),
+        // The agent's eval set, run on a Mac with a real model: `swift run AgentEval --help`.
+        .executableTarget(name: "AgentEval", dependencies: ["SwiftJSX", "SwiftJSXHost", "SwiftJSXAgent"]),
         .testTarget(name: "SwiftJSXTests", dependencies: ["SwiftJSX", "SwiftJSXCompiler", "SwiftJSXHost", "SwiftJSXAgent"]),
     ],
     cxxLanguageStandard: .cxx20

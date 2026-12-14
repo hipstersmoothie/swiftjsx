@@ -1,0 +1,52 @@
+[
+  {
+    "id": "tip-calculator",
+    "prompt": "A tip calculator: type the bill, pick the tip percentage, and split it between a number of people.",
+    "expect": { "nodes": ["TextField"], "anyText": ["tip"] }
+  },
+  {
+    "id": "todo",
+    "prompt": "A to-do list where I can add tasks, tick them off, and swipe to delete. Keep them when I close the app.",
+    "expect": { "nodes": ["TextField|Button"] }
+  },
+  {
+    "id": "habit-streaks",
+    "prompt": "Track three habits (water, reading, exercise). Tap one to mark it done today, and show my current streak for each.",
+    "expect": { "anyText": ["water", "reading", "exercise", "streak"] }
+  },
+  {
+    "id": "pomodoro",
+    "prompt": "A pomodoro timer: 25 minutes of focus, then a 5 minute break, with start, pause and reset, and a count of finished pomodoros today.",
+    "expect": { "anyText": ["25:00", "start"] }
+  },
+  {
+    "id": "unit-converter",
+    "prompt": "Convert between kilometers and miles, Celsius and Fahrenheit, and kilograms and pounds. Pick the kind, type a number, see the result.",
+    "expect": { "nodes": ["TextField"], "anyText": ["mile", "fahrenheit", "pound"] }
+  },
+  {
+    "id": "flashcards",
+    "prompt": "Flashcards to learn Spanish: show a word, tap to flip and see the English, then mark it right or wrong. Show my score. Include 10 starter words.",
+    "expect": { "anyText": ["score", "flip", "tap"] }
+  },
+  {
+    "id": "expenses",
+    "prompt": "An expense tracker: add an expense with an amount and a category, see the list, and a chart of spending by category this month.",
+    "expect": { "anyText": ["expense", "add"] }
+  },
+  {
+    "id": "dice",
+    "prompt": "A dice roller for board games: choose how many dice (1 to 6), roll them with a little animation and a haptic, and show the total.",
+    "expect": { "anyText": ["roll", "total"] }
+  },
+  {
+    "id": "weather",
+    "prompt": "Show the current weather in London from the free Open-Meteo API: temperature, wind and a short description, with pull to refresh.",
+    "expect": { "anyText": ["london"], "network": "api.open-meteo.com" }
+  },
+  {
+    "id": "countdown",
+    "prompt": "Countdowns to events I add (a name and a date), sorted by the soonest, showing how many days are left for each.",
+    "expect": { "nodes": ["Button"] }
+  }
+]
