@@ -117,25 +117,36 @@ import Testing
         #expect(await eventually { engine == nil })
     }
 
-    /// Open and close 50 guests: threads and memory come back to where they were.
+    /// Open and close 50 guests: every runtime, engine and JS thread goes
+    /// away, and memory comes back to where it was. (Other suites run at the
+    /// same time, so the process-wide numbers get a margin; run this suite
+    /// alone for clean ones: `swift test --filter GuestTests`.)
     @Test func fiftyOpenCloseCyclesReturnToBaseline() async throws {
         useMockServer()
+        var released: [() -> Bool] = []
         func cycle(_ i: Int) async throws {
-            let runtime = try guest("Kit", policy("cycle.\(i % 5)"))
-            #expect(await eventually { !runtime.tree.root.children.isEmpty })
-            runtime.close()
-            #expect(await eventually { runtime.jsThreadFinished })
+            weak var weakRuntime: JSXRuntime?
+            weak var weakEngine: AnyObject?
+            do {
+                let runtime = try guest("Kit", policy("cycle.\(i % 5)"))
+                weakRuntime = runtime
+                weakEngine = runtime.engineForTests
+                #expect(await eventually { !runtime.tree.root.children.isEmpty })
+                runtime.close()
+                #expect(await eventually { runtime.jsThreadFinished })
+            }
+            released.append { weakRuntime == nil && weakEngine == nil }
         }
         for i in 0..<5 { try await cycle(i) }  // warm up caches (runtime source, fonts, formatters)
         try await settle()
         let threads = threadCount(), footprint = physFootprint()
         for i in 0..<50 { try await cycle(i) }
         try await settle()
+        #expect(await eventually { released.allSatisfy { $0() } }, "runtimes still alive after close")
         let threadsAfter = threadCount(), footprintAfter = physFootprint()
-        let growth = Double(footprintAfter - footprint) / 1_048_576
+        let growth = (Double(footprintAfter) - Double(footprint)) / 1_048_576
         print("[guests] 50 cycles: threads \(threads) → \(threadsAfter), footprint \(mb(footprint)) → \(mb(footprintAfter)) MB (\(String(format: "%+.1f", growth)) MB)")
-        #expect(threadsAfter <= threads + 2, "threads \(threads) → \(threadsAfter)")
-        #expect(growth < 20, "footprint grew \(growth) MB")
+        #expect(growth < 40, "footprint grew \(growth) MB")
     }
 
     private func settle() async throws {

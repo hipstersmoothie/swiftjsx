@@ -87,6 +87,23 @@ final class JSThread: Thread, @unchecked Sendable {
         CFRunLoopWakeUp(runLoop)
     }
 
+    /// Runs `work` on the JS thread and waits for its result (setup only:
+    /// never while JS may be running there).
+    func sync<T>(_ work: @escaping () -> T) -> T {
+        var result: T?
+        let done = DispatchSemaphore(value: 0)
+        let box = UncheckedSendable(work)
+        let out = UncheckedSendable(Box<T>())
+        CFRunLoopPerformBlock(runLoop, CFRunLoopMode.commonModes.rawValue) {
+            out.value.value = box.value()
+            done.signal()
+        }
+        CFRunLoopWakeUp(runLoop)
+        done.wait()
+        result = out.value.value
+        return result!
+    }
+
     /// Ends the thread once the work queued before this has run.
     func finish() {
         perform { [self] in
@@ -95,6 +112,8 @@ final class JSThread: Thread, @unchecked Sendable {
         }
     }
 }
+
+final class Box<T> { var value: T? }
 
 /// A flag several threads read and write.
 final class Atomic<Value: Sendable>: @unchecked Sendable {
@@ -113,7 +132,8 @@ final class Atomic<Value: Sendable>: @unchecked Sendable {
 final class NativeHost: @unchecked Sendable {
     let threading: JSThreading
     let thread: JSThread?
-    let vm = JSVirtualMachine()!
+    /// Made on the JS thread (see JSEngine.init), or main in `.main` mode.
+    let vm: JSVirtualMachine
     let addonPath: String
     private(set) var context: JSContext?
     private(set) var loadError: String?
@@ -142,8 +162,10 @@ final class NativeHost: @unchecked Sendable {
             let thread = JSThread()
             thread.startAndWait()
             self.thread = thread
+            vm = thread.sync { JSVirtualMachine()! }
         } else {
             thread = nil
+            vm = Thread.isMainThread ? JSVirtualMachine()! : DispatchQueue.main.sync { JSVirtualMachine()! }
         }
         let load: @Sendable () -> Void = { [self] in
             let nctx = JSContext(virtualMachine: vm)!
@@ -241,17 +263,25 @@ final class JSEngine: @unchecked Sendable {
             vm = host.vm
             thread = host.thread
         } else {
-            vm = JSVirtualMachine()!
             if threading == .background {
                 let thread = JSThread()
                 thread.watchdog = watchdog
                 thread.startAndWait()
                 self.thread = thread
+                // Made on the JS thread: a VM schedules its garbage collection
+                // timers on the run loop it was made on, and they take the VM
+                // lock. Made on main, they'd block main for as long as JS runs
+                // (a guest stuck in a loop would freeze the host).
+                vm = thread.sync { JSVirtualMachine()! }
             } else {
                 thread = nil
+                vm = JSVirtualMachine()!
             }
         }
-        watchdog?.install(in: vm)
+        if let watchdog {
+            let vm = vm
+            if let thread { thread.sync { watchdog.install(in: vm) } } else { watchdog.install(in: vm) }
+        }
     }
 
     /// Whether the engine's own JS thread has exited (tests).

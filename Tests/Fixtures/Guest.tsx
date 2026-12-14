@@ -61,7 +61,7 @@ const checks: Checks = {
     eq(await canOpenURL("tel:5551234"), false);
   },
   async "location needs the permission"() {
-    const error = await new Promise<GeolocationPositionError>((resolve, reject) =>
+    const error = await new Promise<{ code: number; message: string }>((resolve, reject) =>
       navigator.geolocation.getCurrentPosition(() => reject(new Error("got a position")), resolve),
     );
     eq(error.code, 1);

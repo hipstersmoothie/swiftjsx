@@ -7,8 +7,8 @@ import ObjectiveC
 ///
 /// Built on JavaScriptCore's execution time limit
 /// (`JSContextGroupSetExecutionTimeLimit`): after JS has run for `checkEvery`
-/// without returning, JSC asks us whether to stop it, and asks again every
-/// `checkEvery` after that. Stopping throws an uncatchable termination out of
+/// without returning, JSC asks us whether to stop it (and, since we re-arm
+/// the limit each time, again every `checkEvery` after that). Stopping throws an uncatchable termination out of
 /// the running script. That function isn't in the public SDK headers (it's
 /// exported, and has been stable for years), so it's looked up at runtime and
 /// the watchdog is simply absent if it's missing: guests then can't be
@@ -51,11 +51,17 @@ final class Watchdog: @unchecked Sendable {
     func install(in vm: JSVirtualMachine) {
         guard let setLimit = Self.setLimit, let ctx = JSContext(virtualMachine: vm) else { return }
         objc_setAssociatedObject(vm, &Self.associationKey, self, .OBJC_ASSOCIATION_RETAIN)
-        let callback: ShouldTerminate = { _, info in
-            guard let info else { return false }
-            return Unmanaged<Watchdog>.fromOpaque(info).takeUnretainedValue().shouldTerminate()
-        }
-        setLimit(JSContextGetGroup(ctx.jsGlobalContextRef), Self.checkEvery, callback, Unmanaged.passUnretained(self).toOpaque())
+        setLimit(JSContextGetGroup(ctx.jsGlobalContextRef), Self.checkEvery, Self.callback, Unmanaged.passUnretained(self).toOpaque())
+    }
+
+    /// JSC asks once per run after `checkEvery`; if we say "keep going" it
+    /// doesn't ask again during that run, so re-arm the limit each time.
+    private static let callback: ShouldTerminate = { ctx, info in
+        guard let info else { return false }
+        let watchdog = Unmanaged<Watchdog>.fromOpaque(info).takeUnretainedValue()
+        if watchdog.shouldTerminate() { return true }
+        if let ctx, let setLimit { setLimit(JSContextGetGroup(ctx), checkEvery, callback, info) }
+        return false
     }
     nonisolated(unsafe) private static var associationKey: UInt8 = 0
 
