@@ -1,0 +1,16 @@
+{
+  "id": "dev.swiftjsx.calculator",
+  "name": "Calculator",
+  "version": "1.0.0",
+  "description": "Exact decimals, press feedback, scientific mode",
+  "sdkVersion": 1,
+  "icon": {
+    "symbol": "plus.forwardslash.minus",
+    "color": "orange"
+  },
+  "main": "App.tsx",
+  "permissions": [
+    "clipboard"
+  ],
+  "network": []
+}

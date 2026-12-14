@@ -58,7 +58,7 @@ for (const name of ["@types/react", "csstype", "zustand", "@tanstack/react-query
 }
 
 for (const app of ["hacker-news", "calculator", "recipes"]) {
-  const dir = path.join(root, "examples/apps", app);
+  const dir = path.join(root, "miniapps", app, "source");
   for (const file of (await readdir(dir)).filter((f) => /\.tsx?$/.test(f))) {
     fs[`/app/${app}/${file}`] = await readFile(path.join(dir, file), "utf8");
   }

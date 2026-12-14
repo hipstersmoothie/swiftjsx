@@ -152,3 +152,6 @@ function Distribution({ board }: { board: Board }) {
     </HStack>
   );
 }
+
+// The mini-app's root component (the host renders it).
+export default KanbanApp;

@@ -1,0 +1,14 @@
+{
+  "id": "dev.swiftjsx.habits",
+  "name": "Habits",
+  "version": "1.0.0",
+  "description": "Streaks, calendars, heatmaps, locale weeks",
+  "sdkVersion": 1,
+  "icon": {
+    "symbol": "flame.fill",
+    "color": "orange"
+  },
+  "main": "App.tsx",
+  "permissions": [],
+  "network": []
+}

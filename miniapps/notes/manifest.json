@@ -1,0 +1,14 @@
+{
+  "id": "dev.swiftjsx.notes",
+  "name": "Notes",
+  "version": "1.0.0",
+  "description": "Markdown editing, split view, search",
+  "sdkVersion": 1,
+  "icon": {
+    "symbol": "note.text",
+    "color": "yellow"
+  },
+  "main": "App.tsx",
+  "permissions": [],
+  "network": []
+}

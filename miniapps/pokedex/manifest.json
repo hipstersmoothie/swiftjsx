@@ -1,0 +1,17 @@
+{
+  "id": "dev.swiftjsx.pokedex",
+  "name": "Pokédex",
+  "version": "1.0.0",
+  "description": "PokeAPI, image grid, infinite loading",
+  "sdkVersion": 1,
+  "icon": {
+    "symbol": "circle.grid.3x3.fill",
+    "color": "red"
+  },
+  "main": "App.tsx",
+  "permissions": [],
+  "network": [
+    "pokeapi.co",
+    "raw.githubusercontent.com"
+  ]
+}

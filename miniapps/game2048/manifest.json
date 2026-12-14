@@ -1,0 +1,14 @@
+{
+  "id": "dev.swiftjsx.game2048",
+  "name": "2048",
+  "version": "1.0.0",
+  "description": "Swipe worklets, sliding tiles, undo",
+  "sdkVersion": 1,
+  "icon": {
+    "symbol": "square.grid.4x3.fill",
+    "color": "orange"
+  },
+  "main": "App.tsx",
+  "permissions": [],
+  "network": []
+}

@@ -110,3 +110,6 @@ function CityCard({ city, now }: { city: City; now: number }) {
     </Button>
   );
 }
+
+// The mini-app's root component (the host renders it).
+export default WeatherApp;

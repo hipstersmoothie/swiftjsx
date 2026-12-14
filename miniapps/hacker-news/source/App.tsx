@@ -109,3 +109,6 @@ function StoryRow({ story, rank }: { story: Story; rank?: number }) {
     </Button>
   );
 }
+
+// The mini-app's root component (the host renders it).
+export default HackerNewsApp;

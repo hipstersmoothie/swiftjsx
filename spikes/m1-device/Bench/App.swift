@@ -272,7 +272,7 @@ struct BenchView: View {
 /// An example app's files (bundled as folder resources), plus an entry that
 /// renders its root component.
 func exampleSources(_ name: String) throws -> [String: String] {
-    let folder = Bundle.main.resourceURL!.appendingPathComponent(name)
+    let folder = Bundle.main.resourceURL!.appendingPathComponent(name).appendingPathComponent("source")
     var files: [String: String] = [:]
     for file in try FileManager.default.contentsOfDirectory(atPath: folder.path) where file.hasSuffix(".ts") || file.hasSuffix(".tsx") {
         files[file] = try String(contentsOf: folder.appendingPathComponent(file), encoding: .utf8)

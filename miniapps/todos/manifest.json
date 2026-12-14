@@ -1,0 +1,14 @@
+{
+  "id": "dev.swiftjsx.todos",
+  "name": "Todos",
+  "version": "1.0.0",
+  "description": "zustand + localStorage, swipe actions, search",
+  "sdkVersion": 1,
+  "icon": {
+    "symbol": "checklist",
+    "color": "blue"
+  },
+  "main": "App.tsx",
+  "permissions": [],
+  "network": []
+}

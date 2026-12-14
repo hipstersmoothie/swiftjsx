@@ -1,0 +1,16 @@
+{
+  "id": "dev.swiftjsx.hacker-news",
+  "name": "Hacker News",
+  "version": "1.0.0",
+  "description": "fetch, TanStack Query, infinite lists, comments",
+  "sdkVersion": 1,
+  "icon": {
+    "symbol": "newspaper",
+    "color": "orange"
+  },
+  "main": "App.tsx",
+  "permissions": [],
+  "network": [
+    "hn.algolia.com"
+  ]
+}

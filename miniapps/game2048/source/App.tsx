@@ -191,3 +191,6 @@ function GameScreen() {
     </Screen>
   );
 }
+
+// The mini-app's root component (the host renders it).
+export default Game2048App;

@@ -1,0 +1,14 @@
+{
+  "id": "dev.swiftjsx.kanban",
+  "name": "Kanban",
+  "version": "1.0.0",
+  "description": "Drag and drop between columns",
+  "sdkVersion": 1,
+  "icon": {
+    "symbol": "rectangle.split.3x1.fill",
+    "color": "indigo"
+  },
+  "main": "App.tsx",
+  "permissions": [],
+  "network": []
+}

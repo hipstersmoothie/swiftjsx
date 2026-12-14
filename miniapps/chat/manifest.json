@@ -1,0 +1,16 @@
+{
+  "id": "dev.swiftjsx.chat",
+  "name": "Chat",
+  "version": "1.0.0",
+  "description": "WebSocket echo bot, bubbles, offline queue",
+  "sdkVersion": 1,
+  "icon": {
+    "symbol": "bubble.left.and.bubble.right.fill",
+    "color": "green"
+  },
+  "main": "App.tsx",
+  "permissions": [],
+  "network": [
+    "echo.websocket.org"
+  ]
+}

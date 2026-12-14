@@ -92,3 +92,6 @@ function WithTimers({ children }: { children: ReactNode }) {
     </VStack>
   );
 }
+
+// The mini-app's root component (the host renders it).
+export default RecipesApp;

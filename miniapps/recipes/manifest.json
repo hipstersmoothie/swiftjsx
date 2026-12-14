@@ -1,0 +1,18 @@
+{
+  "id": "dev.swiftjsx.recipes",
+  "name": "Recipes",
+  "version": "1.0.0",
+  "description": "TheMealDB, cooking mode, timers, speech",
+  "sdkVersion": 1,
+  "icon": {
+    "symbol": "fork.knife",
+    "color": "green"
+  },
+  "main": "App.tsx",
+  "permissions": [
+    "notifications"
+  ],
+  "network": [
+    "www.themealdb.com"
+  ]
+}

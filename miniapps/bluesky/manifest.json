@@ -1,0 +1,22 @@
+{
+  "id": "dev.swiftjsx.bluesky",
+  "name": "Bluesky",
+  "version": "1.0.0",
+  "description": "Public AppView: feeds, threads, profiles, search, image viewer",
+  "sdkVersion": 1,
+  "icon": {
+    "symbol": "cloud.fill",
+    "color": "blue"
+  },
+  "main": "App.tsx",
+  "permissions": [],
+  "network": [
+    "public.api.bsky.app",
+    "bsky.social",
+    "*.bsky.network",
+    "cdn.bsky.app",
+    "video.bsky.app",
+    "video.cdn.bsky.app",
+    "rsms.me"
+  ]
+}

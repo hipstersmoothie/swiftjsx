@@ -75,3 +75,6 @@ function ConversationRow({ conversation, now }: { conversation: Conversation; no
     </Button>
   );
 }
+
+// The mini-app's root component (the host renders it).
+export default ChatApp;

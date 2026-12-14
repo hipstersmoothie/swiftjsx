@@ -1,0 +1,17 @@
+{
+  "id": "dev.swiftjsx.weather",
+  "name": "Weather",
+  "version": "1.0.0",
+  "description": "Open-Meteo, valibot, gradients, materials",
+  "sdkVersion": 1,
+  "icon": {
+    "symbol": "cloud.sun.fill",
+    "color": "cyan"
+  },
+  "main": "App.tsx",
+  "permissions": [],
+  "network": [
+    "api.open-meteo.com",
+    "geocoding-api.open-meteo.com"
+  ]
+}

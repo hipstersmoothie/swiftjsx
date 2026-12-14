@@ -1,0 +1,90 @@
+import Foundation
+import Testing
+@testable import SwiftJSX
+import SwiftJSXCompiler
+import SwiftJSXHost
+
+/// Mini-app packages (miniapps/): manifests, policies, building and launching.
+@MainActor
+@Suite(.serialized) struct MiniAppTests {
+    nonisolated static let folder = GuestCompilerTests.repo.appendingPathComponent("miniapps")
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("SwiftJSXMiniApps-\(UUID().uuidString)")
+
+    nonisolated static func all() throws -> [(String, MiniApp)] {
+        try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted().map { name in
+            (name, try MiniApp.load(from: folder.appendingPathComponent(name)))
+        }
+    }
+
+    @Test func everyMiniAppIsAValidPackageThatBuildsAndTypeChecks() async throws {
+        let apps = try Self.all()
+        #expect(apps.count == 17)
+        let compiler = GuestCompiler(mode: .production)
+        let checker = TypeChecker()
+        for (name, app) in apps {
+            #expect(app.manifest.problems().isEmpty, "\(name): \(app.manifest.problems())")
+            #expect(app.id == "dev.swiftjsx.\(name)")
+            #expect(app.sources[app.manifest.main] != nil, "\(name): no \(app.manifest.main)")
+            let build = try await compiler.build(files: app.buildFiles, entry: MiniApp.entryFile)
+            #expect(build.errors.isEmpty, "\(name): \(build.errors)")
+            let types = try await checker.check(files: app.sources, all: true)
+            #expect(types.errors.isEmpty, "\(name): \(types.errors)")
+        }
+    }
+
+    @Test func manifestProblemsAreExplained() throws {
+        let json = #"{ "id": "my app!", "name": " ", "sdkVersion": 99, "main": "App.js", "permissions": ["camera", "clipboard"], "network": ["https://api.example.com/v1", "*.cdn.example"], "openURL": "sometimes" }"#
+        let manifest = try JSONDecoder().decode(MiniAppManifest.self, from: Data(json.utf8))
+        let problems = manifest.problems()
+        #expect(problems.count == 7, "\(problems)")
+        #expect(problems.contains { $0.hasPrefix("id:") })
+        #expect(problems.contains { $0.hasPrefix("permissions: \"camera\"") })
+        #expect(problems.contains { $0.hasPrefix("network: \"https://api.example.com/v1\"") })
+        #expect(!problems.contains { $0.contains("*.cdn.example") })
+        #expect(manifest.permissions == [.clipboard])
+    }
+
+    @Test func theManifestBecomesTheGuestPolicy() throws {
+        let manifest = MiniAppManifest(id: "dev.test.policy", name: "Policy", permissions: [.notifications], network: ["api.test"], openURL: "none")
+        let policy = manifest.policy(storageDirectory: root)
+        #expect(policy.appID == "dev.test.policy")
+        #expect(policy.capabilities == [.notifications])
+        #expect(policy.network.allows(URL(string: "https://api.test/x")!))
+        #expect(!policy.network.allows(URL(string: "https://other.test/x")!))
+        #expect(!policy.openURL.allows(URL(string: "https://example.com")!))
+    }
+
+    @Test func packagesRoundTripThroughDisk() throws {
+        let app = MiniApp(manifest: MiniAppManifest(id: "dev.test.roundtrip", name: "Round trip"),
+                          sources: ["App.tsx": "export default function App() { return null; }\n", "lib/util.ts": "export const x = 1;\n"])
+        let folder = root.appendingPathComponent("roundtrip")
+        try app.save(to: folder)
+        let loaded = try MiniApp.load(from: folder)
+        #expect(loaded == app)
+    }
+
+    @Test func launchRunsTheAppAsAGuestAndUsesTheBuildCache() async throws {
+        let app = try MiniApp.load(from: Self.folder.appendingPathComponent("todos"))
+        let storage = HostStorage(root: root)
+        let running = try await RunningMiniApp.launch(app, compiler: GuestCompiler(mode: .production, cacheDirectory: storage.buildCache), storage: storage)
+        #expect(running.runtime.guest?.appID == "dev.swiftjsx.todos")
+        #expect(await eventually { !running.runtime.texts().isEmpty })
+        #expect(running.runtime.error == nil, "\(running.runtime.error ?? "")")
+        running.close()
+
+        // Launching it again (a new compiler, as after a restart) comes from the cache.
+        let again = try await RunningMiniApp.launch(app, compiler: GuestCompiler(mode: .production, cacheDirectory: storage.buildCache), storage: storage)
+        defer { again.close() }
+        #expect(again.build.fromCache)
+        #expect(await eventually { !again.runtime.texts().isEmpty })
+    }
+
+    @Test func aMainWithoutADefaultExportSaysSo() async throws {
+        let app = MiniApp(manifest: MiniAppManifest(id: "dev.test.nodefault", name: "No default"),
+                          sources: ["App.tsx": "export const value = 1;\n"])
+        let running = try await RunningMiniApp.launch(app, compiler: GuestCompiler(), storage: HostStorage(root: root))
+        defer { running.close() }
+        #expect(await eventually { running.runtime.error != nil })
+        #expect(running.runtime.error?.contains("App.tsx must export the app's root component") == true)
+    }
+}

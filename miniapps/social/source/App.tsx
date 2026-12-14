@@ -41,3 +41,6 @@ export function SocialApp() {
     </StoriesContext.Provider>
   );
 }
+
+// The mini-app's root component (the host renders it).
+export default SocialApp;

@@ -1,0 +1,14 @@
+{
+  "id": "dev.swiftjsx.fitness",
+  "name": "Fitness",
+  "version": "1.0.0",
+  "description": "Activity rings, charts, scrubbing",
+  "sdkVersion": 1,
+  "icon": {
+    "symbol": "figure.run",
+    "color": "green"
+  },
+  "main": "App.tsx",
+  "permissions": [],
+  "network": []
+}

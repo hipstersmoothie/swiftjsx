@@ -191,3 +191,6 @@ function SignedOut({ onSignIn }: { onSignIn(): void }) {
     </VStack>
   );
 }
+
+// The mini-app's root component (the host renders it).
+export default SettingsApp;

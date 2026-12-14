@@ -1,0 +1,17 @@
+{
+  "id": "dev.swiftjsx.shop",
+  "name": "Shop",
+  "version": "1.0.0",
+  "description": "Product grid, cart, validated checkout",
+  "sdkVersion": 1,
+  "icon": {
+    "symbol": "bag.fill",
+    "color": "blue"
+  },
+  "main": "App.tsx",
+  "permissions": [],
+  "network": [
+    "dummyjson.com",
+    "cdn.dummyjson.com"
+  ]
+}

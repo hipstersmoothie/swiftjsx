@@ -113,9 +113,8 @@ and Babel. On the phone:
   `file:line`, with the fix ("Import from \"date-fns\" instead of \"date-fns/format\"").
 - **No npm on the phone.** The preinstalled libraries ship in the runtime, one file each,
   loaded the first time an app imports one (`cli/libraries.mjs`): zustand (+ middleware),
-  TanStack Query, date-fns, valibot, immer, nanoid and jotai. Valibot instead of zod:
-  85 KB against 563 KB, ~1 ms to load in JSC without a JIT against ~10 ms. The agent's
-  reference lists them.
+  TanStack Query, date-fns, valibot, immer, nanoid and jotai (valibot rather than zod:
+  see Decisions). The agent's reference lists them.
 - **Incremental and hot, in place.** The compiler caches each file's output, so an edit
   recompiles only the changed files and relinks. Development bundles keep their modules
   between runs: a hot update re-runs only the changed modules, stopping at modules that
@@ -312,6 +311,9 @@ Every one of these is something the manifest asks for and the user grants per ap
 - **Our own agent harness, provider-agnostic**, not a hosted agent service and not tied
   to one model vendor.
 - **Guests never get `native`.** Only the host's own UI does.
+- **Valibot, not zod, as the preinstalled schema library** (for size and load time:
+  85 KB against 563 KB, ~1 ms to load in JSC without a JIT against ~10 ms). Reversible:
+  zod could come back as another preinstalled library, loaded only by apps that import it.
 - **Monorepo.** The engine stays in `Sources/SwiftJSX`. Add a Swift target for hosting
   guests (runtime pool, policy, package store) that the app and its extensions share;
   `Apps/Host` for the app and extensions; `host/` for the host's own TypeScript (agent

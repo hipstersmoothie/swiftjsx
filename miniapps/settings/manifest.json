@@ -1,0 +1,14 @@
+{
+  "id": "dev.swiftjsx.settings",
+  "name": "Settings",
+  "version": "1.0.0",
+  "description": "Forms, validation, pickers, appearance",
+  "sdkVersion": 1,
+  "icon": {
+    "symbol": "gearshape.fill",
+    "color": "gray"
+  },
+  "main": "App.tsx",
+  "permissions": [],
+  "network": []
+}

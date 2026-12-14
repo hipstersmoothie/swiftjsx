@@ -30,7 +30,7 @@ import SwiftJSXCompiler
 
     /// Example apps export their root component (the gallery mounts them): add an entry that renders it.
     nonisolated static func example(_ name: String) throws -> [String: String] {
-        var files = try sources(repo.appendingPathComponent("examples/apps/\(name)"))
+        var files = try sources(repo.appendingPathComponent("miniapps/\(name)/source"))
         files["main.tsx"] = """
         import type { FC } from "react";
         import * as app from "./App";
@@ -111,6 +111,28 @@ import SwiftJSXCompiler
         #expect(runtime.error == nil, "\(runtime.error ?? "")")
     }
 
+    @Test func theDiskCacheSkipsWorkAcrossSessions() async throws {
+        let cache = root.appendingPathComponent("cache")
+        var files = try Self.counter()
+        let first = try await GuestCompiler(cacheDirectory: cache).build(files: files, entry: "main.tsx")
+        #expect(first.compiledFiles.count == 3 && !first.fromCache)
+
+        // A new session, same files: the whole build comes from disk.
+        let again = try await GuestCompiler(cacheDirectory: cache).build(files: files, entry: "main.tsx")
+        #expect(again.fromCache && again.compiledFiles.isEmpty)
+        #expect(again.bundle == first.bundle)
+
+        // A new session after an edit: only the edited file compiles.
+        files["Label.tsx"] = files["Label.tsx"]!.replacingOccurrences(of: "Count: ", with: "Total: ")
+        let edited = try await GuestCompiler(cacheDirectory: cache).build(files: files, entry: "main.tsx")
+        #expect(!edited.fromCache && edited.compiledFiles == ["Label.tsx"])
+        #expect(edited.bundle?.contains("Total: ") == true)
+
+        // Production output is cached separately.
+        let production = try await GuestCompiler(mode: .production, cacheDirectory: cache).build(files: files, entry: "main.tsx")
+        #expect(production.compiledFiles.count == 3)
+    }
+
     @Test func problemsComeBackAsDiagnosticsAtFileAndLine() async throws {
         let compiler = GuestCompiler()
         var files = try Self.counter()
@@ -167,14 +189,5 @@ import SwiftJSXCompiler
         #expect(build.errors.isEmpty, "\(build.errors)")
         let tree = try await JSXRuntime.renderHeadless(app: try #require(build.bundle), guest: policy("example.\(name)"))
         #expect(!tree.children.isEmpty)
-    }
-
-    @Test func everyExampleAppCompiles() async throws {
-        let compiler = GuestCompiler(mode: .production)
-        let apps = try FileManager.default.contentsOfDirectory(atPath: Self.repo.appendingPathComponent("examples/apps").path).sorted()
-        for app in apps {
-            let build = try await compiler.build(files: Self.example(app), entry: "main.tsx")
-            #expect(build.errors.isEmpty, "\(app): \(build.errors)")
-        }
     }
 }

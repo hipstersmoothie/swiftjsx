@@ -63,3 +63,6 @@ export function NotesApp() {
     />
   );
 }
+
+// The mini-app's root component (the host renders it).
+export default NotesApp;

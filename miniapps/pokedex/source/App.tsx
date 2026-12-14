@@ -136,3 +136,6 @@ function Loading({ label }: { label: string }) {
     </VStack>
   );
 }
+
+// The mini-app's root component (the host renders it).
+export default PokedexApp;

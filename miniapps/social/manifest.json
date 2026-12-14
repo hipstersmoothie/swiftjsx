@@ -1,0 +1,17 @@
+{
+  "id": "dev.swiftjsx.social",
+  "name": "Social",
+  "version": "1.0.0",
+  "description": "Feed, stories, comments, worklet hearts",
+  "sdkVersion": 1,
+  "icon": {
+    "symbol": "heart.text.square.fill",
+    "color": "pink"
+  },
+  "main": "App.tsx",
+  "permissions": [],
+  "network": [
+    "picsum.photos",
+    "*.picsum.photos"
+  ]
+}

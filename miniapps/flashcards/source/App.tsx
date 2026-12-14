@@ -161,3 +161,6 @@ function DeckRow({ deck, now, onDelete }: { deck: Deck; now: number; onDelete():
     </Button>
   );
 }
+
+// The mini-app's root component (the host renders it).
+export default FlashcardsApp;

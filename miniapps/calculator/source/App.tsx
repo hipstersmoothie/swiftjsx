@@ -287,3 +287,6 @@ function Display({ text, expression, angle, width, fontSize, onBackspace, onCopy
     </VStack>
   );
 }
+
+// The mini-app's root component (the host renders it).
+export default CalculatorApp;

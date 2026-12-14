@@ -1,0 +1,192 @@
+import Foundation
+import SwiftJSX
+
+/// `manifest.json`: what a mini-app is and what it may do. The host turns it
+/// into the `GuestPolicy` its runtime enforces.
+///
+/// ```json
+/// { "id": "dev.swiftjsx.recipes", "name": "Recipes", "version": "1.0.0",
+///   "description": "…", "sdkVersion": 1,
+///   "icon": { "symbol": "fork.knife", "color": "green" },
+///   "main": "App.tsx", "permissions": ["notifications"],
+///   "network": ["www.themealdb.com"] }
+/// ```
+public struct MiniAppManifest: Codable, Sendable, Hashable {
+    /// The SDK version this host runs (`sdkVersion`).
+    public static let currentSDKVersion = 1
+
+    public struct Icon: Codable, Sendable, Hashable {
+        /// An SF Symbol name…
+        public var symbol: String?
+        /// …on this color (a SwiftJSX color: "orange", "#ff9500").
+        public var color: String?
+        /// Or an image in the package (instead of the symbol).
+        public var image: String?
+
+        public init(symbol: String? = nil, color: String? = nil, image: String? = nil) {
+            self.symbol = symbol
+            self.color = color
+            self.image = image
+        }
+    }
+
+    /// Reverse-DNS, unique per app ("dev.swiftjsx.recipes"); names its storage.
+    public var id: String
+    public var name: String
+    public var version: String
+    public var description: String?
+    /// The SwiftJSX SDK the app was written against.
+    public var sdkVersion: Int
+    public var icon: Icon
+    /// The file in `source/` whose default export is the app's root component.
+    public var main: String
+    /// Capabilities it asks for: "notifications", "location", "clipboard".
+    public var permissions: [GuestCapability]
+    /// Hosts it may reach (fetch, WebSocket, images, video): "api.example.com", "*.cdn.example".
+    public var network: [String]
+    /// What it may open with `openURL`: "web" (default), "any" or "none".
+    public var openURL: String?
+    /// The app this one was remixed from (an at:// URI, later).
+    public var forkedFrom: String?
+
+    public init(id: String, name: String, version: String = "1.0.0", description: String? = nil,
+                sdkVersion: Int = MiniAppManifest.currentSDKVersion, icon: Icon = Icon(symbol: "app", color: "blue"),
+                main: String = "App.tsx", permissions: [GuestCapability] = [], network: [String] = [],
+                openURL: String? = nil, forkedFrom: String? = nil) {
+        self.id = id
+        self.name = name
+        self.version = version
+        self.description = description
+        self.sdkVersion = sdkVersion
+        self.icon = icon
+        self.main = main
+        self.permissions = permissions
+        self.network = network
+        self.openURL = openURL
+        self.forkedFrom = forkedFrom
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        version = try c.decodeIfPresent(String.self, forKey: .version) ?? "1.0.0"
+        description = try c.decodeIfPresent(String.self, forKey: .description)
+        sdkVersion = try c.decodeIfPresent(Int.self, forKey: .sdkVersion) ?? Self.currentSDKVersion
+        icon = try c.decodeIfPresent(Icon.self, forKey: .icon) ?? Icon(symbol: "app", color: "blue")
+        main = try c.decodeIfPresent(String.self, forKey: .main) ?? "App.tsx"
+        // Unknown permissions are reported by problems(), not a decoding error.
+        let names = try c.decodeIfPresent([String].self, forKey: .permissions) ?? []
+        permissions = names.compactMap(GuestCapability.init(rawValue:))
+        unknownPermissions = names.filter { GuestCapability(rawValue: $0) == nil }
+        network = try c.decodeIfPresent([String].self, forKey: .network) ?? []
+        openURL = try c.decodeIfPresent(String.self, forKey: .openURL)
+        forkedFrom = try c.decodeIfPresent(String.self, forKey: .forkedFrom)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, version, description, sdkVersion, icon, main, permissions, network, openURL, forkedFrom
+    }
+
+    private var unknownPermissions: [String] = []
+
+    /// What's wrong with it, in words for the agent ("permissions: \"camera\" isn't one of …").
+    public func problems() -> [String] {
+        var out: [String] = []
+        if !GuestPolicy.isValidAppID(id) { out.append("id: \"\(id)\" must be letters, digits, \".\", \"-\" or \"_\" (like \"com.example.todos\")") }
+        if name.trimmingCharacters(in: .whitespaces).isEmpty { out.append("name: can't be empty") }
+        if sdkVersion > Self.currentSDKVersion { out.append("sdkVersion: \(sdkVersion) is newer than this host's (\(Self.currentSDKVersion)); update the app") }
+        if !main.hasSuffix(".tsx") && !main.hasSuffix(".ts") { out.append("main: \"\(main)\" must be a .tsx or .ts file") }
+        for name in unknownPermissions {
+            out.append("permissions: \"\(name)\" isn't one of \(GuestCapability.allCases.map { "\"\($0.rawValue)\"" }.joined(separator: ", "))")
+        }
+        for host in network where !Self.isHostPattern(host) {
+            out.append("network: \"\(host)\" must be a host name like \"api.example.com\" or \"*.example.com\" (no scheme or path)")
+        }
+        if let openURL, !["web", "any", "none"].contains(openURL) { out.append("openURL: \"\(openURL)\" must be \"web\", \"any\" or \"none\"") }
+        if icon.symbol == nil && icon.image == nil { out.append("icon: needs a \"symbol\" or an \"image\"") }
+        return out
+    }
+
+    /// The policy its runtime enforces, with its storage in `storageDirectory`.
+    public func policy(storageDirectory: URL) -> GuestPolicy {
+        GuestPolicy(
+            appID: id,
+            storageDirectory: storageDirectory,
+            capabilities: Set(permissions),
+            network: .hosts(network),
+            openURL: openURL == "any" ? .any : openURL == "none" ? .none : .web
+        )
+    }
+
+    static func isHostPattern(_ host: String) -> Bool {
+        let name = host.hasPrefix("*.") ? String(host.dropFirst(2)) : host
+        return !name.isEmpty && name.unicodeScalars.allSatisfy { CharacterSet.alphanumerics.contains($0) && $0.isASCII || "-.".unicodeScalars.contains($0) }
+            && !name.hasPrefix(".") && !name.hasSuffix(".")
+    }
+}
+
+/// A mini-app package: `manifest.json` plus its TypeScript in `source/`.
+public struct MiniApp: Sendable, Identifiable, Hashable {
+    public var manifest: MiniAppManifest
+    /// Paths relative to `source/` ("App.tsx", "screens/Home.tsx") → source.
+    public var sources: [String: String]
+
+    public var id: String { manifest.id }
+
+    public init(manifest: MiniAppManifest, sources: [String: String]) {
+        self.manifest = manifest
+        self.sources = sources
+    }
+
+    /// The file the host adds to render the app (not part of the package).
+    public static let entryFile = "__main.tsx"
+
+    /// `sources` plus the entry that renders `main`'s default export: what
+    /// `GuestCompiler.build(files:entry: MiniApp.entryFile)` takes.
+    public var buildFiles: [String: String] {
+        var files = sources
+        let main = "./" + manifest.main.replacingOccurrences(of: #"\.tsx?$"#, with: "", options: .regularExpression)
+        files[Self.entryFile] = """
+        import { render } from "swiftjsx";
+        import * as main from \(String(reflecting: main));
+        const App = (main as any).default ?? (main as any).App;
+        if (typeof App !== "function") {
+          throw new Error(\(String(reflecting: "\(manifest.main) must export the app's root component: export default function App() { … }")));
+        }
+        render(<App />);
+        """
+        return files
+    }
+
+    /// Reads a package folder (`manifest.json`, `source/**/*.ts(x)`).
+    public static func load(from folder: URL) throws -> MiniApp {
+        let data = try Data(contentsOf: folder.appendingPathComponent("manifest.json"))
+        let manifest = try JSONDecoder().decode(MiniAppManifest.self, from: data)
+        let source = folder.appendingPathComponent("source").standardizedFileURL
+        var sources: [String: String] = [:]
+        let files = FileManager.default.enumerator(at: source, includingPropertiesForKeys: [.isRegularFileKey])
+        while let url = files?.nextObject() as? URL {
+            guard ["ts", "tsx"].contains(url.pathExtension) else { continue }
+            let path = String(url.standardizedFileURL.path.dropFirst(source.path.count + 1))
+            sources[path] = try String(contentsOf: url, encoding: .utf8)
+        }
+        return MiniApp(manifest: manifest, sources: sources)
+    }
+
+    /// Writes the package to `folder` (replacing what's there).
+    public func save(to folder: URL) throws {
+        let fm = FileManager.default
+        let source = folder.appendingPathComponent("source")
+        try? fm.removeItem(at: source)
+        try fm.createDirectory(at: source, withIntermediateDirectories: true)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        try encoder.encode(manifest).write(to: folder.appendingPathComponent("manifest.json"), options: .atomic)
+        for (path, text) in sources {
+            let url = source.appendingPathComponent(path)
+            try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try text.write(to: url, atomically: true, encoding: .utf8)
+        }
+    }
+}

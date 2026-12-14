@@ -178,3 +178,6 @@ function SearchResults({ query, scope, today }: { query: string; scope: SearchSc
     </List>
   );
 }
+
+// The mini-app's root component (the host renders it).
+export default TodosApp;

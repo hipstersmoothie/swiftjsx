@@ -21,13 +21,13 @@ targets:
     platform: iOS
     sources:
       - path: Bench
-      - path: ../../examples/apps/hacker-news
+      - path: ../../miniapps/hacker-news
         type: folder
         buildPhase: resources
-      - path: ../../examples/apps/calculator
+      - path: ../../miniapps/calculator
         type: folder
         buildPhase: resources
-      - path: ../../examples/apps/recipes
+      - path: ../../miniapps/recipes
         type: folder
         buildPhase: resources
     dependencies:

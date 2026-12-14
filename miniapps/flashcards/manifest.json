@@ -1,0 +1,14 @@
+{
+  "id": "dev.swiftjsx.flashcards",
+  "name": "Flashcards",
+  "version": "1.0.0",
+  "description": "worklet swipe stack, spaced repetition",
+  "sdkVersion": 1,
+  "icon": {
+    "symbol": "rectangle.stack.fill",
+    "color": "purple"
+  },
+  "main": "App.tsx",
+  "permissions": [],
+  "network": []
+}

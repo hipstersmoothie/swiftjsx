@@ -1,7 +1,7 @@
 # TODO
 
 Known gaps and ideas, roughly by area. Nothing here is scheduled. Most items come from
-building the seventeen toy apps in `examples/apps/` (Hacker News, Todos, Weather, Pokédex,
+building the seventeen toy apps now in `miniapps/` and `examples/apps/` (Hacker News, Todos, Weather, Pokédex,
 Chat, Flashcards, Settings, Calculator, Kanban, Fitness, Music, Notes, Shop, 2048, Social,
 Habits, Recipes): what each one wanted and couldn't do. Checked items are done and kept
 for the record.

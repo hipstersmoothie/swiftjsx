@@ -36,11 +36,11 @@ const results = await Promise.all([
 for (const r of results) for (const [file, out] of Object.entries(r.metafile.outputs)) console.log(`${path.basename(file)}: ${(out.bytes / 1024).toFixed(0)} KB`);
 
 const apps = {};
-const root = path.join(here, "../../examples/apps");
+const root = path.join(here, "../../miniapps");
 for (const name of ["hacker-news", "calculator", "game2048", "recipes"]) {
   const files = {};
-  for (const file of (await readdir(path.join(root, name))).filter((f) => /\.tsx?$/.test(f)).sort()) {
-    files[`${name}/${file}`] = await readFile(path.join(root, name, file), "utf8");
+  for (const file of (await readdir(path.join(root, name, "source"))).filter((f) => /\.tsx?$/.test(f)).sort()) {
+    files[`${name}/${file}`] = await readFile(path.join(root, name, "source", file), "utf8");
   }
   // Example apps export their root component (the gallery mounts them): render it.
   files[`${name}/main.tsx`] = `import * as app from "./App";\nimport { render } from "swiftjsx";\nconst Root = Object.values(app).find((v) => typeof v === "function") as () => JSX.Element;\nrender(<Root />);\n`;
