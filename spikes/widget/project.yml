@@ -1,0 +1,63 @@
+name: WidgetSpike
+
+options:
+  bundleIdPrefix: dev.swiftjsx
+  deploymentTarget:
+    iOS: "18.0"
+
+packages:
+  SwiftJSX:
+    path: ../..
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    CODE_SIGN_STYLE: Automatic
+    CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]: NO
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  WidgetSpike:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Shared
+      - path: build/widget-app.js
+        buildPhase: resources
+    dependencies:
+      - package: SwiftJSX
+        product: SwiftJSX
+      - target: WidgetSpikeExtension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.swiftjsx.widgetspike
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Widget Spike
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+
+  WidgetSpikeExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widget
+      - Shared
+      - path: build/widget-app.js
+        buildPhase: resources
+    dependencies:
+      - package: SwiftJSX
+        product: SwiftJSX
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Widget Spike
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.swiftjsx.widgetspike.widget
+        SKIP_INSTALL: YES
