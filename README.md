@@ -263,6 +263,27 @@ function Battery() {
   ~6.6 µs, `onMain` round trip ~0.03 ms, JS callback on main ~0.007 ms; NativeScript init
   ~190 ms once per process.
 
+## Hosting guest apps
+
+A host app can run many small apps side by side, each sandboxed:
+
+```swift
+let policy = GuestPolicy(appID: "com.example.todos", storageDirectory: appsFolder.appending(path: "com.example.todos"),
+                         capabilities: [.notifications], network: .hosts(["api.example.com"]))
+let runtime = JSXRuntime(guest: policy)          // own JS thread, VM and storage; never `native`
+runtime.load(app: bundle)
+ReactView(runtime: runtime)                       // …and when the user closes it:
+runtime.close()                                   // or forceQuit() if it's stuck in a loop
+```
+
+- What the policy doesn't allow is refused in Swift; JS gets a rejected promise saying
+  what to add to `manifest.json`. Notifications are namespaced per app.
+- A guest that runs JS for longer than `hangTimeout` without a break is stopped; an
+  uncaught error is its own red box. Neither affects the host or other guests.
+- `runtime.viewTree()` is what it shows, as Codable data (`.outline()` for a text dump);
+  `JSXRuntime.renderHeadless(app:guest:)` renders a bundle without a window;
+  `screenshot()` and `renderImage(size:)` give pictures.
+
 ## How it works
 
 ```
