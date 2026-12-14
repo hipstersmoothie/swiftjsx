@@ -66,25 +66,36 @@ What that changes about SwiftJSX:
 
 ### 1. The engine (this repo's `SwiftJSX`)
 
-Stays the core. Work needed to host guests (milestone 0):
+Stays the core. Hosting guests (milestone 0) is done:
 
-- **One runtime per guest.** `JSXRuntime.load(app:sourceURL:)` already takes source as a
-  string. But some services assume one runtime per process: `NotificationHub.shared.attach`,
-  the AsyncStorage folder (`Files.swift`, keyed by the bundle identifier) and
-  `localStorage.json` (`WebHost.swift`). Every per-app resource needs a per-guest root.
-- **A guest policy.** A `GuestPolicy` (or similar) handed to the runtime: which
-  capabilities this app was granted (network, location, notifications, haptics are free…),
-  its storage root, its notification namespace, whether `openURL` may leave the app. The
-  Swift side enforces it; JS just gets a rejection with a clear message.
-- **Clean teardown.** Closing an app frees its context, timers, sockets, URLSession tasks,
-  display links and worklet context. Test: open and close 50 apps, memory returns to baseline.
-- **Containment.** A guest's uncaught error or infinite loop never takes the host down.
-  JS already runs on its own thread, so the host UI stays live; a "force quit" abandons the
-  guest's thread and context.
-- **Headless render to a tree.** Render a component once and get the op tree as data, no
-  window. Widgets, Live Activities and share previews all need this.
-- **Capture for the agent.** A screenshot of a running guest (as an image the model can
-  see) and a compact dump of its view tree (types, text, frames, accessibility labels).
+- **One runtime per guest:** `JSXRuntime(guest: GuestPolicy)`. Each guest gets its own
+  JS thread, VM and context; its localStorage and AsyncStorage live under the policy's
+  `storageDirectory`; its notifications are namespaced (`<appID>/` identifiers and
+  categories, tagged in `userInfo`) so it sees, lists and cancels only its own, and taps
+  route to it (or `GuestNotifications.onResponse` asks the host to open it). Keep-awake
+  and portal windows are per runtime too. Shared on purpose: the image cache, fonts
+  (registered per process), the fetch `URLSession`.
+- **Guest policy, enforced in Swift** (`GuestPolicy.swift`): granted capabilities
+  (`notifications`, `location`, `clipboard` reads; haptics, speech, share sheet, clipboard
+  writes and keep-awake are free), network hosts (`*.example.com` patterns, for fetch,
+  XHR, WebSocket, redirects, `<Image src>`, fonts and notification attachments; `file:` is
+  never allowed), and `openURL` (none / web pages / any). Refusals reject the JS promise
+  with a message that says what to add to `manifest.json`. No `native` backend, no badge.
+- **Teardown:** `close()` stops timers, fetches, sockets (and their URLSession), speech,
+  location, worklet display links and the JS thread, and releases the runtime. 50
+  open/close cycles: threads and footprint back to baseline (tested).
+- **Containment:** an uncaught error is that guest's red box. A guest stuck in a loop is
+  stopped after its `hangTimeout` (10 s by default), and `forceQuit()` stops one at once,
+  through JavaScriptCore's execution time limit. That function
+  (`JSContextGroupSetExecutionTimeLimit`) is exported but not in the public headers, so
+  it's looked up at runtime: fine for TestFlight, a question for App Review (see risks).
+  Each guest's VM is created on its own JS thread: JSC runs a VM's GC timers where it
+  was made, and on main they froze the host while a guest looped.
+- **Headless render to a tree:** `JSXRuntime.renderHeadless(app:guest:)` returns a
+  `ViewTreeNode` (Codable). Widgets, Live Activities and share previews build on it.
+- **Capture for the agent:** `viewTree().outline()` (types, text, props, handlers, and
+  frames when the runtime `recordsFrames`), `screenshot()` (PNG of the window the app
+  is in, sheets included) and `renderImage(size:)` (offscreen, for previews).
 
 ### 2. The compiler, on the phone
 
@@ -108,9 +119,13 @@ bundles to an IIFE; Babel runs the React Compiler, the worklets plugin
 - **No type checking at first.** `tsc` in JSC without a JIT is likely too heavy. Lean on
   parse errors, the React Compiler's diagnostics, and dev-mode prop validation in the
   engine that names the prop and what it accepts. Measure `tsc` later.
-- **Risk and spike:** compile time without a JIT. Target under ~2 s per edit for a
-  300-line app on a recent iPhone. If Babel is too slow, use Sucrase for TS/JSX while
-  iterating and run the React Compiler only when the user keeps or shares the app.
+- **Compile time (measured, `spikes/compiler`):** on an iPhone 15 Pro Max with no JIT, the
+  full Babel pipeline (React Compiler, worklets, Refresh, TS, JSX, modules) loads in
+  163 ms (3.5 MB), builds a 337-line app in 0.64 s cold, and recompiles an edited file in
+  0.1–0.5 s (0.8 s for a 400-line file). Well under the ~2 s target, so Babel it is.
+  The React Compiler is ~60% of it; skipping it while iterating is a 4–5x lever if ever
+  needed. Sucrase (10–40x faster) isn't needed. An app compiled this way runs in
+  `JSXRuntime` as is.
 
 ### 3. The mini-app format
 
@@ -193,7 +208,7 @@ Every one of these is something the manifest asks for and the user grants per ap
 
 | Surface | How |
 |---|---|
-| Widgets | One widget extension with an `AppIntentConfiguration`: pick an app and one of its widgets. The extension runs the guest's `widgets.<name>.timeline()` and renders it headless to a tree; a static subset of `NodeView` draws it. Buttons map to App Intents that call the guest's handler. **Spike first:** widget extensions have a tight memory limit (about 30 MB); if JSC + React doesn't fit, the host app renders timelines ahead of time into the App Group and the extension only draws trees. |
+| Widgets | One widget extension with an `AppIntentConfiguration`: pick an app and one of its widgets. The extension runs the guest's `widgets.<name>.timeline()` and renders it headless to a tree; a static subset of `NodeView` draws it. Buttons map to App Intents that call the guest's handler. Widget extensions have a tight memory limit (about 30 MB). Measured (`spikes/widget`, in the app process): a widget-sized render costs about 13 MB (context 2.5, runtime 2, JSXRuntime 2.3, render 6.5 MB, 91 ms), so it likely fits next to the extension's own ~10 MB, with little room. To confirm inside the extension; a widget runtime without the worklet VM and JS thread saves some. Fallback: the host app renders timelines ahead of time into the App Group and the extension only draws trees. |
 | Notifications | Already in the engine; namespace identifiers per app and route taps to it. |
 | App Intents / Shortcuts / Siri | Static intents ("Open app", "Run action") with `AppEntity`s for installed apps and the actions each declares. |
 | Control Center | A configurable `ControlWidget`: toggle or button bound to a guest action. |
@@ -235,8 +250,11 @@ Every one of these is something the manifest asks for and the user grants per ap
 
 ## Risks
 
-- **Compile time on the phone** without a JIT (spike in M0; Sucrase fallback).
-- **Widget memory** with a JS engine inside the extension (spike in M0).
+- **Widget memory** with a JS engine inside the extension: ~13 MB measured in an app
+  process; still to confirm inside an extension (`spikes/widget`, add the large widget).
+- **A non-public JSC function** stops runaway guests (`JSContextGroupSetExecutionTimeLimit`,
+  looked up at runtime). Without it a hung guest can only be abandoned (its thread keeps
+  spinning). Part of the App Review question.
 - **The API key hurdle** for normal users (open question 2).
 - **App Review** (above): the biggest unknown for the App Store, none for TestFlight.
 - **Permissioned data in atproto** may not be ready: shared private data waits for it.
@@ -262,19 +280,20 @@ Each ends with something to show on a phone, with no Mac involved from M3 on.
 
 ## Next session
 
-M0, then M1. Concretely:
+M0 is done except confirming widget memory inside the extension (add the "SwiftJSX
+memory spike" widget from `spikes/widget`; it draws its own numbers). Next is M1, the
+compiler on the phone, starting from `spikes/compiler`:
 
-1. **Compile-time spike first** (it's the riskiest assumption): run standalone Babel with
-   the TypeScript/JSX transforms, the React Compiler, `cli/worklets-plugin.mjs` and
-   react-refresh in a JSContext on a device or simulator, compile one of `examples/apps`,
-   and report times (cold and per edit). Try Sucrase for comparison.
-2. Audit the engine for process-wide singletons and per-bundle paths (notifications,
-   AsyncStorage, localStorage, files, fonts, URL handling, haptics/speech/locator
-   ownership; the image cache is fine to share) and make each per-runtime.
-3. Add the guest policy and enforce it at the Swift boundaries (`Services.swift`,
-   `WebHost.swift`, `OpenURL.swift`, `Media.swift`'s location).
-4. Teardown and containment, with Swift tests that run two guests side by side, kill one,
-   and check the other and memory.
-5. Headless render to a serializable tree; screenshot and view-tree capture of a guest.
-6. A widget extension spike measuring JSC + `runtime.production.js` under its memory limit.
-7. Then M1: the compiler context, the linker, hot updates and `file:line` errors.
+1. Move the spike's compiler into the repo proper (`host/compiler/`): built by
+   `npm run build` into a resource the host loads into its own JSContext, with tests
+   that compile fixtures in JSC and run them as guests.
+2. Preinstalled libraries in the runtime (zustand + middleware, TanStack Query, date-fns,
+   zod, immer, nanoid, jotai) as `__swiftjsx_modules` entries, so the other example apps
+   run when compiled on the phone.
+3. Incremental builds: cache each file's output by content hash, relink, and hot-update
+   the running guest (`hotUpdate` + `performReactRefresh()`), keeping state.
+4. Errors as `file:line`: Babel parse errors with code frames, React Compiler bail-outs
+   as rules, and runtime errors mapped back through per-module line offsets (or source
+   maps).
+5. Then M2: `manifest.json`, the example apps as mini-apps, `Apps/Host` with a library
+   grid launching each in its own guest runtime.
