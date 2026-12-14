@@ -138,6 +138,28 @@ export default function App() {
         #expect(statuses == [true, false])
     }
 
+    @Test func aMissingExportListsWhatTheFileExports() async throws {
+        let session = await session()
+        defer { session.close() }
+        let main = """
+        import { Text } from "swiftjsx";
+        import { SEED } from "./data/seed";
+        export default function App() { return <Text>{SEED.length}</Text>; }
+        """
+        let seed = "export const seedEvents = [1, 2];\nexport type Event = { id: string };\n"
+        let provider = ScriptedProvider([
+            calls([("write_file", ["path": "data/seed.ts", "content": .string(seed)]),
+                   ("write_file", ["path": "App.tsx", "content": .string(main)])]),
+            { request in
+                let result = request.messages.last?.text ?? ""
+                #expect(result.contains("Hint: data/seed.ts exports: seedEvents, Event."), "\(result)")
+                return try done("Oops.")(request)
+            },
+        ])
+        let agent = Agent(session: session, model: testModel, provider: provider)
+        await agent.send("events")
+    }
+
     @Test func stopsWhenTheSameProblemComesBack() async throws {
         let session = await session()
         defer { session.close() }

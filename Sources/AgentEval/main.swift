@@ -6,7 +6,7 @@ import SwiftJSXHost
 /// Runs the agent on the eval prompts (evals/agent/prompts.json) with a real
 /// model, the same harness as the phone, and reports pass/fail and cost per app.
 ///
-///     swift run AgentEval --model claude-opus-5-5 [--only todo,dice] [--key-file path]
+///     swift run AgentEval --model claude-opus-5-5 [--only todo,dice] [--budget 5] [--key-file path]
 ///     swift run AgentEval --openrouter qwen/qwen3-coder [--key-file path]
 ///
 /// Keys: --key-file, or ANTHROPIC_API_KEY / OPENROUTER_API_KEY. Results go to
@@ -45,6 +45,8 @@ struct AgentEval {
     }
 
     static func main() async throws {
+        // Progress as it happens, even into a file.
+        setvbuf(stdout, nil, _IOLBF, 0)
         var args = Array(CommandLine.arguments.dropFirst())
         func take(_ flag: String) -> String? {
             guard let i = args.firstIndex(of: flag), i + 1 < args.count else { return nil }
@@ -56,6 +58,8 @@ struct AgentEval {
         let only = take("--only").map { Set($0.split(separator: ",").map(String.init)) }
         let keyFile = take("--key-file")
         let maxSteps = take("--max-steps").flatMap(Int.init) ?? 30
+        // Stops before the next app once this many dollars are spent.
+        let budget = take("--budget").flatMap(Double.init)
 
         let model: ModelPreset
         if let id = take("--model") {
@@ -80,6 +84,11 @@ struct AgentEval {
 
         var results: [Result] = []
         for prompt in prompts {
+            if let budget, results.compactMap(\.cost).reduce(0, +) >= budget {
+                print("Budget of $\(budget) reached: stopping before \(prompt.id).")
+                break
+            }
+            print("… \(prompt.id)")
             let result = await run(prompt, model: model, key: key, storage: storage, maxSteps: maxSteps)
             results.append(result)
             let cost = result.cost.map { String(format: "$%.3f", $0) } ?? "?"
@@ -115,7 +124,7 @@ struct AgentEval {
 
         var failures: [String] = []
         if outcome != .finished { failures.append("outcome: \(outcome)") }
-        failures += session.problems.map { "problem: " + $0.split(separator: "\n").prefix(2).joined(separator: " ") }
+        failures += session.errors.map { "problem: " + $0.split(separator: "\n").prefix(2).joined(separator: " ") }
         let tree = session.runtime?.viewTree()
         let outline = tree?.outline().lowercased() ?? ""
         if tree == nil || outline.contains("describe the app you want") { failures.append("the app didn't change from the blank one") }

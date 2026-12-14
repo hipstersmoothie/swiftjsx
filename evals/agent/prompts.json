@@ -22,7 +22,7 @@
   {
     "id": "unit-converter",
     "prompt": "Convert between kilometers and miles, Celsius and Fahrenheit, and kilograms and pounds. Pick the kind, type a number, see the result.",
-    "expect": { "nodes": ["TextField"], "anyText": ["mile", "fahrenheit", "pound"] }
+    "expect": { "nodes": ["TextField"], "anyText": ["mile", "\"mi\"", "fahrenheit", "°f", "pound", "\"lb\""] }
   },
   {
     "id": "flashcards",

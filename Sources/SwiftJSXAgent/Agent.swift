@@ -298,8 +298,8 @@ public final class Agent {
         for path in session.app.sources.keys.sorted() {
             lines.append("- \(path) (\(session.app.sources[path]!.split(separator: "\n", omittingEmptySubsequences: false).count) lines)")
         }
-        let problems = session.problems
-        lines.append(problems.isEmpty ? "It builds and runs with no problems." : "Current problems:\n" + problems.prefix(3).joined(separator: "\n\n"))
+        let errors = session.errors
+        lines.append(errors.isEmpty ? "It builds and runs with no errors." : "Current errors:\n" + errors.prefix(3).joined(separator: "\n\n"))
         lines.append("</app_state>")
         return lines.joined(separator: "\n")
     }

@@ -224,7 +224,7 @@ public final class Toolbox {
     /// with a hint when there's an obvious fix.
     func describe(_ report: EditReport) -> String {
         var problems: [String] = report.errors.map { d in
-            let hint = Self.hint(for: d.message).map { "\nHint: \($0)" } ?? ""
+            let hint = (exportsHint(d) ?? Self.hint(for: d.message)).map { "\nHint: \($0)" } ?? ""
             return d.description + hint
         }
         if let error = session.runtime?.error { problems.append("Runtime error (the app crashed):\n\(error)") }
@@ -238,6 +238,37 @@ public final class Toolbox {
     }
 
     /// The fix for errors weak models make over and over.
+    /// For "Module './x' has no exported member 'Y'" in the app's own files:
+    /// what that file does export (cheap models lose track across files).
+    func exportsHint(_ d: Diagnostic) -> String? {
+        guard d.message.contains("has no exported member"),
+              let match = d.message.firstMatch(of: /Module '"(\.{1,2}\/[^"]+)"'/) else { return nil }
+        let base = (d.file as NSString).deletingLastPathComponent
+        let target = Self.normalize(((base as NSString).appendingPathComponent(String(match.output.1)) as NSString).standardizingPath)
+        guard let (path, source) = ["", ".ts", ".tsx", "/index.ts", "/index.tsx"].lazy
+            .compactMap({ ext in self.session.app.sources[target + ext].map { (target + ext, $0) } }).first else { return nil }
+        let names = Self.exports(of: source)
+        return names.isEmpty
+            ? "\(path) exports nothing: add `export` to what other files use."
+            : "\(path) exports: \(names.joined(separator: ", ")). Import one of those, or export what you need from \(path) (write both files in one reply)."
+    }
+
+    /// Exported names in a file (default export as "default").
+    static func exports(of source: String) -> [String] {
+        var names: [String] = []
+        for match in source.matches(of: /export\s+(?:declare\s+)?(?:async\s+)?(?:const|let|var|function\*?|class|type|interface|enum)\s+([A-Za-z_$][\w$]*)/) {
+            names.append(String(match.output.1))
+        }
+        for match in source.matches(of: /export\s*\{([^}]*)\}/) {
+            for part in match.output.1.split(separator: ",") {
+                let name = part.split(separator: " ").last.map(String.init) ?? ""
+                if !name.isEmpty { names.append(name) }
+            }
+        }
+        if source.contains("export default") { names.append("default") }
+        return names
+    }
+
     static func hint(for message: String) -> String? {
         let m = message.lowercased()
         if m.contains("cannot find module") || m.contains("can't resolve") || m.contains("could not resolve") {

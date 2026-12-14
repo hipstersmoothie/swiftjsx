@@ -40,6 +40,11 @@ public final class EditSession {
     public var problems: [String] {
         (buildDiagnostics + typeDiagnostics).map(\.description) + (runtime?.error.map { ["Runtime error:\n\($0)"] } ?? [])
     }
+    /// What's broken now (no warnings): build and type errors, then the app's own error.
+    public var errors: [String] {
+        (buildDiagnostics + typeDiagnostics).filter { $0.severity == .error }.map(\.description)
+            + (runtime?.error.map { ["Runtime error:\n\($0)"] } ?? [])
+    }
 
     @ObservationIgnored private let storage: HostStorage
     @ObservationIgnored private let compiler: GuestCompiler
