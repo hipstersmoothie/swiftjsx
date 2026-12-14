@@ -343,6 +343,65 @@ export default function App() {
         #expect(session.problems.isEmpty, "\(session.problems)")
     }
 
+    /// The scripted tip splitter, played as a model through the real loop.
+    @Test func theDemoProviderPlaysTheScriptThroughTheLoop() async throws {
+        let session = await session()
+        defer { session.close() }
+        let agent = Agent(session: session, model: .demo,
+                          provider: DemoProvider(script: ScriptStep.tipSplitter, base: session.app.manifest))
+        for step in ScriptStep.tipSplitter {
+            #expect(await agent.send(step.prompt) == .finished)
+        }
+        #expect(session.app.manifest.name == "Tip Splitter")
+        let runtime = try #require(session.runtime)
+        #expect(await eventually { runtime.find("Toggle") != nil })
+        #expect(session.problems.isEmpty, "\(session.problems)")
+        #expect(agent.turns.count == ScriptStep.tipSplitter.count)
+        // A type error came and went (step 3, fixed in step 4).
+        let statuses = agent.transcript.compactMap { entry -> Bool? in
+            if case .status(_, let isError) = entry.kind { return isError } else { return nil }
+        }
+        #expect(statuses.contains(true) && statuses.last == false, "\(statuses)")
+    }
+
+    @Test func openRouterCatalogBecomesPresets() {
+        let json = """
+        {"data": [
+          {"id": "acme/coder", "name": "Acme: Coder", "context_length": 262144,
+           "architecture": {"input_modalities": ["text", "image"], "output_modalities": ["text"]},
+           "pricing": {"prompt": "0.0000003", "completion": "0.0000012", "input_cache_read": "0.00000003"},
+           "top_provider": {"max_completion_tokens": 65536},
+           "supported_parameters": ["tools", "tool_choice", "max_tokens"]},
+          {"id": "acme/painter", "name": "Acme: Painter",
+           "architecture": {"input_modalities": ["text"], "output_modalities": ["image"]}},
+          {"id": "acme/tiny", "name": "Acme: Tiny", "context_length": 8192,
+           "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]},
+           "pricing": {"prompt": "0", "completion": "0"}, "supported_parameters": ["max_tokens"]}
+        ]}
+        """
+        let models = OpenRouterCatalog.parse(Data(json.utf8))
+        #expect(models.map(\.id) == ["acme/coder", "acme/tiny"])
+        let coder = models[0]
+        #expect(coder.vision && coder.nativeTools && coder.contextTokens == 262_144 && coder.maxOutputTokens == 32_000)
+        #expect(abs((coder.prices?.input ?? 0) - 0.3) < 1e-9 && abs((coder.prices?.output ?? 0) - 1.2) < 1e-9)
+        #expect(abs((coder.prices?.cacheRead ?? 0) - 0.03) < 1e-9)
+        #expect(!models[1].nativeTools && !models[1].vision && models[1].prices?.input == 0)
+        #expect(models[0].provider == .openRouter)
+    }
+
+    @Test func settingsNeedAKeyWhenTheProviderDoes() {
+        var settings = AgentSettings()
+        #expect(settings.ready(keys: { _ in "k" }) == nil, "no model")
+        settings.model = .claudeSonnet
+        #expect(settings.ready(keys: { _ in nil }) == nil)
+        #expect(settings.ready(keys: { _ in "sk" })?.key == "sk")
+        settings.model = .unknown("qwen", provider: .custom(baseURL: URL(string: "http://mac.local:11434/v1")!))
+        #expect(settings.ready(keys: { _ in nil })?.model.id == "qwen", "local servers need no key")
+        let defaults = UserDefaults(suiteName: "AgentTests-\(UUID())")!
+        settings.save(defaults)
+        #expect(AgentSettings.load(defaults) == settings)
+    }
+
     // MARK: Help content
 
     /// Every template builds, type-checks and runs without an error.

@@ -1,11 +1,11 @@
 import SwiftJSX
+import SwiftJSXAgent
 import SwiftJSXCompiler
 import SwiftJSXHost
 import SwiftUI
 
 /// The host: a library of mini-apps, each run in its own guest runtime, and
-/// a create screen where an app is built on the phone (scripted edits until
-/// the agent arrives in M3).
+/// a create screen where the agent builds an app on the phone.
 @main
 struct HostApp: App {
     @State private var library = Library()
@@ -35,9 +35,33 @@ final class Library {
     var editor: Editor?
     private(set) var launching: String?
     var alert: String?
+    var showSettings = false
+    /// The agent's provider and model (the key is in the Keychain).
+    var agentSettings = AgentSettings.load() {
+        didSet { agentSettings.save(); refreshAgentReadiness() }
+    }
+    /// Whether the agent has a model and key (re-read after key changes).
+    private(set) var agentReady: (model: ModelPreset, key: String?)?
 
     init() {
         reload()
+        refreshAgentReadiness()
+    }
+
+    func refreshAgentReadiness() {
+        agentReady = agentSettings.ready()
+    }
+
+    /// Plays the scripted demo through the agent instead (automation).
+    var demoAgent = false
+
+    /// An agent for an editor, when one is set up.
+    func makeAgent(for session: EditSession) -> Agent? {
+        if demoAgent {
+            return Agent(session: session, model: .demo, provider: DemoProvider(script: ScriptStep.tipSplitter, base: session.app.manifest))
+        }
+        guard let (model, key) = agentReady else { return nil }
+        return Agent(session: session, model: model, provider: Agent.provider(for: model, key: key))
     }
 
     func reload() {
@@ -74,7 +98,7 @@ final class Library {
 
     /// A new app, from the blank starting point.
     func create() {
-        editor = Editor(app: .blank(), library: self, script: ScriptStep.tipSplitter)
+        editor = Editor(app: .blank(), library: self, script: agentReady == nil && !demoAgent ? ScriptStep.tipSplitter : [])
     }
 
     /// Edits one of the user's apps, or a copy of an example.

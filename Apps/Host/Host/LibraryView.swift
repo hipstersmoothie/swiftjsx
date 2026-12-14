@@ -21,12 +21,18 @@ struct LibraryView: View {
                 ToolbarItem(placement: .primaryAction) {
                     Button("New App", systemImage: "plus") { library.create() }
                 }
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Agent Settings", systemImage: "gearshape") { library.showSettings = true }
+                }
             }
         }
         // Each app runs in its own runtime; dismissing the sheet ends it.
         .sheet(item: $library.running) { running in
             ReactView(runtime: running.runtime)
                 .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $library.showSettings) {
+            SettingsView(library: library)
         }
         .fullScreenCover(item: $library.editor) { editor in
             CreateView(editor: editor)

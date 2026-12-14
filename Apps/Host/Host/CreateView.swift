@@ -1,10 +1,11 @@
 import SwiftJSX
+import SwiftJSXAgent
 import SwiftJSXCompiler
 import SwiftJSXHost
 import SwiftUI
 
-/// The create screen's state: an `EditSession` and the conversation. Until
-/// the agent exists (M3) the person's turns come from a script.
+/// The create screen's state: an `EditSession` and the conversation, with
+/// the agent when one is set up (Settings), or a script without one.
 @MainActor @Observable
 final class Editor: Identifiable {
     struct Message: Identifiable {
@@ -16,6 +17,8 @@ final class Editor: Identifiable {
     }
 
     let session: EditSession
+    /// The agent, when a model and key are set up.
+    let agent: Agent?
     private(set) var messages: [Message] = []
     private(set) var script: [ScriptStep]
     private(set) var stepsDone = 0
@@ -27,11 +30,26 @@ final class Editor: Identifiable {
 
     init(app: MiniApp, library: Library, script: [ScriptStep]) {
         session = EditSession(app: app, storage: library.storage)
+        agent = library.makeAgent(for: session)
         self.library = library
-        self.script = script
-        messages = [Message(role: .agent, text: script.isEmpty
-            ? "Editing \(app.manifest.name). The agent arrives in M3; for now this app has no scripted edits."
-            : "What would you like to make? (The agent arrives in M3: these turns are scripted.)")]
+        self.script = agent == nil ? script : []
+        let isNew = app.sources.count <= 1 && app.manifest.forkedFrom == nil && !library.mine.contains { $0.id == app.id }
+        messages = [Message(role: .agent, text: agent != nil
+            ? (isNew ? "What would you like to make?" : "What would you like to change in \(app.manifest.name)?")
+            : script.isEmpty
+                ? "Set up the agent (the gear in the library) to make changes. Without it there are no edits for this app."
+                : "Set up the agent (the gear in the library) to describe your own app. Until then, these turns are scripted.")]
+    }
+
+    /// Sends the person's message to the agent.
+    func send(_ text: String) {
+        guard let agent, !agent.isRunning else { return }
+        Task {
+            let before = agent.cost
+            let tokensBefore = agent.usage.total
+            await agent.send(text)
+            UsageLog.add(appID: session.app.id, cost: agent.cost - before, tokens: agent.usage.total - tokensBefore)
+        }
     }
 
     func start() async {
@@ -70,6 +88,7 @@ final class Editor: Identifiable {
     }
 
     func close() {
+        agent?.cancel()
         session.close()
         library?.editor = nil
     }
@@ -111,7 +130,13 @@ struct CreateView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { editor.save() }
-                        .disabled(session.running == nil)
+                        .disabled(session.running == nil || editor.agent?.isRunning == true)
+                }
+                if let agent = editor.agent {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Undo", systemImage: "arrow.uturn.backward") { Task { await agent.undo() } }
+                            .disabled(agent.turns.isEmpty || agent.isRunning)
+                    }
                 }
             }
         }
@@ -159,6 +184,20 @@ struct CreateView: View {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(editor.messages) { message in
                     MessageBubble(message: message)
+                }
+                if let agent = editor.agent {
+                    ForEach(agent.transcript) { entry in
+                        EntryRow(entry: entry)
+                    }
+                    if agent.isRunning && agent.question == nil {
+                        ProgressView().frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    if !agent.turns.isEmpty || agent.isRunning {
+                        Text(usageLine(agent))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                    }
                 }
             }
             .padding(.horizontal)
@@ -238,13 +277,78 @@ struct CreateView: View {
         }
     }
 
+    private func usageLine(_ agent: Agent) -> String {
+        var parts = ["\(agent.model.name)", "\(Self.tokens(agent.usage.total)) tokens"]
+        if agent.model.prices != nil || agent.usage.reportedCost != nil { parts.append(String(format: "$%.3f", agent.cost)) }
+        let total = UsageLog.total(appID: session.app.id)
+        if total.cost > agent.cost + 0.0005 { parts.append(String(format: "$%.2f for this app", total.cost)) }
+        return parts.joined(separator: " · ")
+    }
+
+    static func tokens(_ n: Int) -> String {
+        n >= 1_000_000 ? String(format: "%.1fM", Double(n) / 1_000_000) : n >= 1_000 ? String(format: "%.1fk", Double(n) / 1_000) : "\(n)"
+    }
+
     private func captureTree() {
         tree = session.runtime?.viewTree().outline() ?? ""
     }
 
     // MARK: Composer
 
-    private var composer: some View {
+    @State private var draft = ""
+
+    @ViewBuilder private var composer: some View {
+        if let agent = editor.agent {
+            agentComposer(agent)
+        } else {
+            scriptedComposer
+        }
+    }
+
+    private func agentComposer(_ agent: Agent) -> some View {
+        VStack(spacing: 8) {
+            if let question = agent.question, !question.choices.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack {
+                        ForEach(question.choices, id: \.self) { choice in
+                            Button(choice) { agent.answer(choice) }
+                                .buttonStyle(.bordered)
+                        }
+                    }
+                }
+            }
+            HStack(spacing: 10) {
+                TextField(agent.question != nil ? "Your answer" : "Describe what you want", text: $draft, axis: .vertical)
+                    .lineLimit(1...4)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .onSubmit { submit(agent) }
+                if agent.isRunning && agent.question == nil {
+                    Button("Stop", systemImage: "stop.circle.fill") { agent.cancel() }
+                        .labelStyle(.iconOnly)
+                        .font(.title2)
+                } else {
+                    Button("Send", systemImage: "arrow.up.circle.fill") { submit(agent) }
+                        .labelStyle(.iconOnly)
+                        .font(.title2)
+                        .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 10)
+        .background(.bar)
+    }
+
+    private func submit(_ agent: Agent) {
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        draft = ""
+        if agent.question != nil { agent.answer(text) } else { editor.send(text) }
+    }
+
+    private var scriptedComposer: some View {
         HStack(spacing: 10) {
             if let step = editor.nextStep {
                 Button {
@@ -277,6 +381,54 @@ struct CreateView: View {
 
 private struct FileName: Identifiable {
     let id: String
+}
+
+/// One entry of the agent's transcript.
+private struct EntryRow: View {
+    let entry: Agent.Entry
+
+    var body: some View {
+        switch entry.kind {
+        case .person(let text):
+            MessageBubble(message: .init(role: .person, text: text))
+        case .reply(let text):
+            if !text.isEmpty { MessageBubble(message: .init(role: .agent, text: text)) }
+        case .activity(let text, let isError):
+            Label(text, systemImage: isError ? "exclamationmark.triangle" : "wrench.and.screwdriver")
+                .font(.caption)
+                .foregroundStyle(isError ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+        case .status(let text, let isError):
+            Label(text, systemImage: isError ? "xmark.octagon" : "checkmark.circle")
+                .font(.caption)
+                .lineLimit(2)
+                .foregroundStyle(isError ? AnyShapeStyle(.red) : AnyShapeStyle(.green))
+        case .notice(let text):
+            Text(text)
+                .font(.footnote)
+                .padding(8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.yellow.opacity(0.15), in: RoundedRectangle(cornerRadius: 10))
+        }
+    }
+}
+
+/// What the agent has cost, per app (kept on this phone).
+enum UsageLog {
+    private static let key = "agentUsage"
+
+    static func add(appID: String, cost: Double, tokens: Int) {
+        var all = UserDefaults.standard.dictionary(forKey: key) as? [String: [String: Double]] ?? [:]
+        var entry = all[appID] ?? [:]
+        entry["cost", default: 0] += cost
+        entry["tokens", default: 0] += Double(tokens)
+        all[appID] = entry
+        UserDefaults.standard.set(all, forKey: key)
+    }
+
+    static func total(appID: String) -> (cost: Double, tokens: Int) {
+        let entry = (UserDefaults.standard.dictionary(forKey: key) as? [String: [String: Double]])?[appID] ?? [:]
+        return (entry["cost"] ?? 0, Int(entry["tokens"] ?? 0))
+    }
 }
 
 private struct MessageBubble: View {

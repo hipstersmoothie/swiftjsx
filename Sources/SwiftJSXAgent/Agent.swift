@@ -209,7 +209,7 @@ public final class Agent {
             for (call, result) in zip(calls, results) { add(.activity(Self.describe(call, result), isError: result.isError)) }
             if calls.contains(where: { Toolbox.editTools.contains($0.name) }) {
                 let failing = toolbox.lastProblem != nil
-                add(.status(session.lastBuild == nil ? "Not built" : (failing ? "Problem: " + (toolbox.lastProblem ?? "").split(separator: "\n").prefix(2).joined(separator: " ") : "Built, no errors"), isError: failing))
+                add(.status(session.lastBuild == nil ? "Not built" : (failing ? "Problem: " + ((toolbox.lastProblem ?? "").split(separator: "\n").first ?? "") : "Built, no errors"), isError: failing))
                 if let problem = toolbox.lastProblem, problem == lastProblem {
                     repeated += 1
                     if repeated + 1 >= limits.maxRepeatedProblem { outcome = .repeatedProblem(problem); break loop }

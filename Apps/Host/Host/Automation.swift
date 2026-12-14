@@ -1,5 +1,6 @@
 import Darwin
 import SwiftJSX
+import SwiftJSXAgent
 import SwiftJSXHost
 import SwiftUI
 
@@ -11,6 +12,10 @@ import SwiftUI
 /// - `--create-demo`: plays the scripted tip splitter in the create screen,
 ///   a screenshot and timings per step, then saves it to the library.
 /// - `--cycle <n>`: opens and closes examples n times; memory before/after.
+/// - `--agent-demo`: the same script, played as a model through the real
+///   agent loop and chat (no network, no cost).
+/// - `--agent <prompt>`: the configured agent (Settings) builds an app from
+///   the prompt: outcome, steps, tokens, cost, problems and screenshots.
 @MainActor
 enum Automation {
     static func runIfRequested(_ library: Library) async {
@@ -19,7 +24,7 @@ enum Automation {
             guard let i = args.firstIndex(of: flag) else { return [] }
             return Array(args[(i + 1)...].prefix { !$0.hasPrefix("--") })
         }
-        guard args.contains(where: { ["--open", "--create-demo", "--cycle"].contains($0) }) else { return }
+        guard args.contains(where: { ["--open", "--create-demo", "--cycle", "--agent-demo", "--agent"].contains($0) }) else { return }
         try? FileManager.default.removeItem(at: logURL)
         // A locked phone suspends the app mid-run.
         UIApplication.shared.isIdleTimerDisabled = true
@@ -28,6 +33,8 @@ enum Automation {
         log("device: \(UIDevice.current.model) \(UIDevice.current.systemVersion), footprint \(footprint())")
         if args.contains("--open") { await open(values(after: "--open"), library) }
         if args.contains("--create-demo") { await createDemo(library) }
+        if args.contains("--agent-demo") { await agentDemo(library) }
+        if args.contains("--agent") { await agentRun(values(after: "--agent").joined(separator: " "), library) }
         if args.contains("--cycle") { await cycle(Int(values(after: "--cycle").first ?? "") ?? 20, library) }
         log("done")
     }
@@ -87,6 +94,41 @@ enum Automation {
         try? await Task.sleep(for: .seconds(2))
         log("saved; library has \(library.mine.map(\.manifest.name)); footprint after closing the editor \(footprint())")
         saveScreenshot("create-library.png")
+    }
+
+    private static func agentDemo(_ library: Library) async {
+        library.demoAgent = true
+        defer { library.demoAgent = false }
+        library.create()
+        guard let editor = library.editor, let agent = editor.agent else { log("agent demo: no agent"); return }
+        _ = await until(timeout: .seconds(30)) { editor.session.runtime?.lastCommit != nil }
+        for (index, step) in ScriptStep.tipSplitter.enumerated() {
+            let start = ContinuousClock.now
+            editor.send(step.prompt)
+            _ = await until(timeout: .seconds(60)) { agent.isRunning }
+            _ = await until(timeout: .seconds(60)) { !agent.isRunning }
+            log("agent demo step \(index + 1): \(ms(start.duration(to: .now))), \(agent.turns.last?.steps ?? 0) model calls, outcome \(agent.turns.last.map { "\($0.outcome)" } ?? "?"), problems \(editor.session.problems.count)")
+            try? await Task.sleep(for: .seconds(1.5))
+            saveScreenshot("agent-demo-\(index + 1).png")
+        }
+        editor.close()
+    }
+
+    private static func agentRun(_ prompt: String, _ library: Library) async {
+        guard library.agentReady != nil else { log("agent: not set up (no model or key)"); return }
+        library.create()
+        guard let editor = library.editor, let agent = editor.agent else { return }
+        _ = await until(timeout: .seconds(30)) { editor.session.runtime?.lastCommit != nil }
+        let start = ContinuousClock.now
+        let outcome = await agent.send(prompt)
+        let turn = agent.turns.last
+        log("agent \(agent.model.id): \(outcome) in \(ms(start.duration(to: .now))), \(turn?.steps ?? 0) model calls, \(agent.usage.total) tokens (\(agent.usage.cacheRead) cached), $\(String(format: "%.4f", agent.cost))")
+        log("  app \(editor.session.app.manifest.name): \(editor.session.app.sources.keys.sorted()), problems \(editor.session.problems.count), error \(editor.session.runtime?.error ?? "none")")
+        for problem in editor.session.problems.prefix(3) { log("  " + problem.prefix(300)) }
+        for entry in agent.transcript { log("  · \(entry.kind)") }
+        try? await Task.sleep(for: .seconds(2))
+        saveScreenshot("agent-run.png")
+        if let png = editor.session.runtime?.screenshot() { try? png.write(to: documents.appendingPathComponent("agent-guest.png")) }
     }
 
     private static func cycle(_ count: Int, _ library: Library) async {
