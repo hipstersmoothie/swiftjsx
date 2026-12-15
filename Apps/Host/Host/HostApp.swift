@@ -104,10 +104,21 @@ final class Library {
         do {
             let running = try await RunningMiniApp.launch(app, compiler: compiler, storage: storage)
             self.running = running
+            if mine.contains(where: { $0.id == app.id }) { capturePreview(running) }
             return running
         } catch {
             alert = "\(app.manifest.name) didn't start.\n\n\(error)"
             return nil
+        }
+    }
+
+    /// Keeps a picture of one of the user's gadgets, for publishing (if they choose to).
+    private func capturePreview(_ running: RunningMiniApp) {
+        Task { [storage] in
+            try? await Task.sleep(for: .seconds(2))
+            guard self.running === running, running.runtime.error == nil, let png = running.runtime.screenshot(scale: 1),
+                  let image = UIImage(data: png), let jpeg = image.jpegData(compressionQuality: 0.7) else { return }
+            try? jpeg.write(to: GadgetMeta.previewURL(storage, running.app.id), options: .atomic)
         }
     }
 

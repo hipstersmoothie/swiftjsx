@@ -12,6 +12,12 @@ struct GadgetMeta: Codable, Equatable {
     /// Where the user published it (one link per audience; republishing keeps the link).
     var published: [GadgetVersion] = []
 
+    /// A picture of the gadget, taken the last time its author opened it. Stays on the
+    /// phone unless they choose to publish it (it shows their own data).
+    static func previewURL(_ storage: HostStorage, _ id: String) -> URL {
+        storage.appsDirectory.appendingPathComponent(id).appendingPathComponent("preview.jpg")
+    }
+
     static func url(_ storage: HostStorage, _ id: String) -> URL {
         storage.appsDirectory.appendingPathComponent(id).appendingPathComponent("gadgat.json")
     }
@@ -156,7 +162,8 @@ final class GadgatAccount {
             }
             let installed = installedVersions()
             let installedIDs = Set(installed.keys)
-            shared = await gadgets.sharedWithMe(notices).filter { !installedIDs.contains($0.installID) }
+            shared = await gadgets.sharedWithMe(notices, known: installed.values.compactMap { $0.link?.space })
+                .filter { !installedIDs.contains($0.installID) }
             var updates: [String: RemoteGadget] = [:]
             for (id, version) in installed {
                 if let newer = try? await gadgets.update(for: version) { updates[id] = newer }
@@ -168,6 +175,14 @@ final class GadgatAccount {
         } catch {
             self.error = "\(error)"
         }
+    }
+
+    /// Who the user follows on Bluesky, for the share picker (none on the dev network).
+    private(set) var follows: [Follows.Person]?
+
+    func loadFollows() async {
+        guard follows == nil, dev == nil, let did else { return }
+        do { follows = try await Follows().of(did) } catch { follows = [] }
     }
 
     func name(_ did: String) -> String { handles[did].map { "@\($0)" } ?? did }
@@ -199,6 +214,9 @@ final class GadgatAccount {
             dids.append(try await resolver.resolveDID(person))
         }
         let undelivered = try await gadgets.share(audience, with: dids, gadget: link, message: message)
+        // Everyone already in hears about it too (and anyone who's joined gadg.at since
+        // they were added gets all their notices, see Gadgets.share).
+        try? await gadgets.renotify(link, except: Set(dids))
         await refresh()
         return (link, undelivered.map(name))
     }

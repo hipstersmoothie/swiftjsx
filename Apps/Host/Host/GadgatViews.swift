@@ -129,6 +129,7 @@ struct PublishView: View {
     @State private var audience = "Friends"
     @State private var people = ""
     @State private var message = ""
+    @State private var includePreview = false
     @State private var working = false
     @State private var result: (link: GadgetLink, undelivered: [String])?
     @State private var error: String?
@@ -185,9 +186,20 @@ struct PublishView: View {
             TextField("friend.bsky.social, other.bsky.social", text: $people, axis: .vertical)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+            NavigationLink("Choose from People You Follow") { FollowPicker(account: account, people: $people) }
             TextField("Message (optional)", text: $message, axis: .vertical)
         } header: {
             Text("Add people")
+        }
+        if let preview, let image = UIImage(data: preview) {
+            Section {
+                Toggle("Include this picture", isOn: $includePreview)
+                if includePreview {
+                    Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 280).clipShape(RoundedRectangle(cornerRadius: 12))
+                }
+            } footer: {
+                Text("It's what was on screen the last time you opened \(app.manifest.name), so it may show your own data.")
+            }
         }
         Section {
             let access = app.manifest.permissions.map(\.rawValue) + app.manifest.network
@@ -204,11 +216,56 @@ struct PublishView: View {
             defer { working = false }
             do {
                 let handles = people.split(whereSeparator: { ", \n".contains($0) }).map(String.init)
-                result = try await account.publish(app, audienceName: audience, people: handles, message: message.isEmpty ? nil : message, preview: preview)
+                result = try await account.publish(app, audienceName: audience, people: handles, message: message.isEmpty ? nil : message,
+                                                   preview: includePreview ? preview : nil)
             } catch {
                 self.error = "\(error)"
             }
         }
+    }
+}
+
+/// Picks people from the accounts the user follows; the choice is the handles in `people`.
+struct FollowPicker: View {
+    @Bindable var account: GadgatAccount
+    @Binding var people: String
+    @State private var search = ""
+
+    private var chosen: [String] { people.split(whereSeparator: { ", \n".contains($0) }).map { $0.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "@")) } }
+
+    var body: some View {
+        List {
+            if let follows = account.follows {
+                if follows.isEmpty { Text("No one to show.").foregroundStyle(.secondary) }
+                ForEach(follows.filter(matches)) { person in
+                    Button { toggle(person) } label: {
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(person.displayName ?? person.handle).foregroundStyle(.primary)
+                                Text("@\(person.handle)").font(.footnote).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if chosen.contains(person.handle.lowercased()) { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                        }
+                    }
+                }
+            } else {
+                ProgressView()
+            }
+        }
+        .searchable(text: $search)
+        .navigationTitle("People You Follow")
+        .task { await account.loadFollows() }
+    }
+
+    private func matches(_ person: Follows.Person) -> Bool {
+        search.isEmpty || person.handle.localizedCaseInsensitiveContains(search) || (person.displayName ?? "").localizedCaseInsensitiveContains(search)
+    }
+
+    private func toggle(_ person: Follows.Person) {
+        var list = chosen
+        if let i = list.firstIndex(of: person.handle.lowercased()) { list.remove(at: i) } else { list.append(person.handle) }
+        people = list.joined(separator: ", ")
     }
 }
 
@@ -233,6 +290,7 @@ struct GadgetSheet: View {
     var onInstalled: (MiniApp) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var state: GadgatAccount.LinkState?
+    @State private var preview: UIImage?
     @State private var working = false
     @State private var asked = false
     @State private var message = ""
@@ -266,6 +324,7 @@ struct GadgetSheet: View {
         case .link(let link):
             do { state = try await account.lookup(link) } catch { self.error = "\(error)" }
         }
+        if case .gadget(let gadget)? = state, let data = await account.gadgets?.preview(gadget) { preview = UIImage(data: data) }
     }
 
     @ViewBuilder private func details(_ gadget: RemoteGadget) -> some View {
@@ -280,6 +339,10 @@ struct GadgetSheet: View {
                 }
             }
             if let description = manifest.description { Text(description) }
+            if let preview {
+                Image(uiImage: preview).resizable().scaledToFit().frame(maxHeight: 320).frame(maxWidth: .infinity)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+            }
             if gadget.forkedFrom != nil { Label("A remix", systemImage: "wand.and.stars").font(.footnote) }
         }
         Section {

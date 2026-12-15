@@ -240,4 +240,12 @@ extension Data {
         #expect(try await resolver.resolveHandle("jay.bsky.team").hasPrefix("did:plc:"))
         print("jay.bsky.team: \(start.duration(to: .now))")
     }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["GADGAT_INTERNET"] != nil))
+    func followsFromTheBlueskyAppView() async throws {
+        let people = try await Follows().of("pfrazee.com", limit: 150)
+        #expect(people.count == 150, "pages through the cursor, stops at the limit")
+        #expect(people.allSatisfy { $0.did.hasPrefix("did:") && !$0.handle.isEmpty })
+        #expect(Set(people.map(\.did)).count == people.count)
+    }
 }

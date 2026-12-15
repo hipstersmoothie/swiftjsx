@@ -57,6 +57,34 @@ import SwiftJSXHost
 }
 
 extension AtprotoNetworkTests {
+    /// Shared with someone before they ever signed in: the notice isn't seen (their inbox
+    /// didn't exist), but the link works, the group's new gadgets show up once they've
+    /// installed one, and the next notice brings the earlier ones with it. Run on a fresh
+    /// dev network: it needs an account that's never created its inbox (the third one).
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["GADGAT_FRESH_ACCOUNT"] != nil))
+    func sharingWithSomeoneNewToGadgat() async throws {
+        let network = try await DevNetwork.load()
+        let alice = Gadgets(account: try await network.login(network.accounts[0]), resolver: network.resolver)
+        let newcomer = network.accounts[2]
+        let audience = try await alice.createAudience("New \(UUID().uuidString.prefix(4))")
+        let app = MiniApp(manifest: MiniAppManifest(id: "com.alice.one", name: "One"), sources: ["App.tsx": "export default function App() { return null }"])
+        let (first, _) = try await alice.publish(app, to: audience)
+        try await alice.share(audience, with: [newcomer.did], gadget: first)
+
+        let carol = Gadgets(account: try await network.login(newcomer), resolver: network.resolver)
+        try await carol.ensureInbox()
+        #expect(try await carol.notices().isEmpty, "written before the inbox existed: not seen yet")
+        let installed = try await carol.fetch(first)
+
+        var two = app
+        two.manifest.name = "Two"
+        let (second, _) = try await alice.publish(two, to: audience)
+        #expect(await carol.sharedWithMe([], known: [installed.link.space]).contains { $0.link == second }, "found through the installed gadget's group")
+        try await alice.renotify(second)
+        let notices = try await carol.notices()
+        #expect(notices.contains { $0.gadget == first } && notices.contains { $0.gadget == second }, "the next notice brings the earlier one")
+    }
+
     /// The whole M4 loop between three people on two PDSes: publish, share, "shared with
     /// you", a link for someone who isn't in, their access request, approval, an update, a remix.
     @Test func publishShareRequestApproveUpdateRemix() async throws {
@@ -117,6 +145,10 @@ extension AtprotoNetworkTests {
         let bobAudience = try await bob.createAudience("Remixes")
         let (remixLink, _) = try await bob.publish(installed, to: bobAudience, forkedFrom: v1)
         #expect(try await bob.fetch(remixLink).forkedFrom == v1)
+
+        // Republishing tells everyone in the group again.
+        #expect(try await alice.renotify(link) == 2)
+        #expect(try await bob.notices().filter { $0.gadget == link }.count >= 2)
 
         // Spam control: Alice drops Carol's notices from her inbox.
         try await alice.removeFromInbox(carolAccount.did)

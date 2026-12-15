@@ -272,8 +272,13 @@ enum Automation {
                 copy.manifest.id = "local.\(publish[0])-demo"
                 try library.storage.install(copy)
                 library.reload()
+                // Open it once, which keeps a picture of it, and publish that.
+                if await library.open(copy) != nil { try? await Task.sleep(for: .seconds(3)) }
+                library.closeRunning()
+                let preview = try? Data(contentsOf: GadgetMeta.previewURL(library.storage, copy.id))
                 start = .now
-                let (link, undelivered) = try await account.publish(copy, audienceName: publish[1], people: Array(publish.dropFirst(2)), message: "made this for you", preview: nil)
+                let (link, undelivered) = try await account.publish(copy, audienceName: publish[1], people: Array(publish.dropFirst(2)), message: "made this for you", preview: preview)
+                log("gadgat: preview \(preview.map { "\($0.count / 1024) KB" } ?? "none")")
                 log("gadgat: published \(copy.manifest.name) to \(publish[1]) in \(ms(start.duration(to: .now))): \(link.url.absoluteString)\(undelivered.isEmpty ? "" : ", not notified: \(undelivered)")")
                 // Blob privacy on this PDS: the public endpoint mustn't serve the source.
                 if let gadgets = account.gadgets, let remote = try? await gadgets.fetch(link) {

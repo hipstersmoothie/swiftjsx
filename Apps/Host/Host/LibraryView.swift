@@ -44,7 +44,8 @@ struct LibraryView: View {
             AccountView(account: library.account)
         }
         .sheet(item: $library.publishing) { app in
-            PublishView(app: app, account: library.account)
+            PublishView(app: app, account: library.account,
+                        preview: try? Data(contentsOf: GadgetMeta.previewURL(library.storage, app.id)))
         }
         .sheet(item: $library.gadgetSheet) { subject in
             GadgetSheet(subject: subject, account: library.account) { library.installed($0) }

@@ -269,8 +269,13 @@ public struct Gadgets: Sendable {
     // MARK: Sharing
 
     /// Adds people to an audience and leaves a "shared with you" notice in each one's inbox
-    /// (about `gadget`, if given). Returns the DIDs whose inbox couldn't take it (they
-    /// haven't logged in to gadg.at yet); they're members anyway, and a link still works.
+    /// (about `gadget`, if given). Returns the DIDs whose notice failed outright.
+    ///
+    /// A notice to someone who hasn't signed in to gadg.at yet (no inbox) is written but
+    /// not seen: the PDS tells the inbox's host about a new writer once, at write time, and
+    /// drops that if the inbox doesn't exist; the writer can't tell (a missing space and
+    /// one you can't read look alike). The next notice registers the writer and shows all
+    /// of them, so `renotify` after each publish, and the link always works for members.
     @discardableResult
     public func share(_ audience: SpaceRef, with dids: [String], gadget: GadgetLink? = nil, message: String? = nil) async throws -> [String] {
         guard !dids.isEmpty else { return [] }
@@ -281,6 +286,17 @@ public struct Gadgets: Sendable {
             catch { undelivered.append(did) }
         }
         return undelivered
+    }
+
+    /// Leaves a notice about `gadget` (new or updated) for every member of its audience, up
+    /// to `limit` (so members who've joined gadg.at since they were added see it).
+    @discardableResult
+    public func renotify(_ gadget: GadgetLink, except: Set<String> = [], limit: Int = 50) async throws -> Int {
+        var sent = 0
+        for did in try await spaces.members(gadget.space).prefix(limit) where !except.contains(did) {
+            if (try? await notify(did, .shared, space: gadget.space, gadget: gadget, message: nil)) != nil { sent += 1 }
+        }
+        return sent
     }
 
     public func unshare(_ audience: SpaceRef, from dids: [String]) async throws {
@@ -358,12 +374,15 @@ public struct Gadgets: Sendable {
 
     /// "Shared with you": the gadgets in every audience someone told the user about that
     /// they can actually read (a notice alone proves nothing; membership does).
-    public func sharedWithMe(_ notices: [GadgetNotice]) async -> [RemoteGadget] {
+    /// `known` adds audiences the user is already in without a notice (those of gadgets they
+    /// installed from a link), so new gadgets there show up too.
+    public func sharedWithMe(_ notices: [GadgetNotice], known: [SpaceRef] = []) async -> [RemoteGadget] {
         let me = await me
         var seen = Set<SpaceRef>()
         var out: [RemoteGadget] = []
-        for notice in notices where notice.kind == .shared && notice.space.authority != me && seen.insert(notice.space).inserted {
-            if let found = try? await gadgets(in: notice.space) { out += found }
+        let spaces = notices.filter { $0.kind == .shared }.map(\.space) + known
+        for space in spaces where space.type == Gadgat.audienceType && space.authority != me && seen.insert(space).inserted {
+            if let found = try? await gadgets(in: space) { out += found }
         }
         return out
     }
@@ -385,6 +404,14 @@ public struct Gadgets: Sendable {
             if (preview?.count ?? 0) > Gadgat.maxPreviewBytes { preview = nil }
         }
         return (app, preview)
+    }
+
+    /// The preview picture, if it has one (for the install sheet, before installing).
+    public func preview(_ gadget: RemoteGadget) async -> Data? {
+        guard let cid = gadget.previewCID else { return nil }
+        let credential = gadget.link.did == (await me) ? nil : try? await credential(gadget.link.space)
+        let data = try? await spaces.blob(gadget.link.space, repo: gadget.link.did, cid: cid, credential: credential)
+        return (data?.count ?? 0) <= Gadgat.maxPreviewBytes ? data : nil
     }
 
     /// Whether `installed` has a newer version: the current one, if its CID differs.
