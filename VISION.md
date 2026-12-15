@@ -323,11 +323,22 @@ and the host's account, publish, share and install screens. Tested against two l
   vouched for by their PDS. A notice proves nothing about access: "Shared with you" lists
   only what the user can actually read. Spam: the owner can remove a writer, but they're
   back if they write again, so the host also keeps its own blocklist.
+  - *Someone new to gadg.at:* a notice written before their inbox exists isn't seen. The
+    sender's PDS tells the inbox's host about a new writer once, at write time, and that's
+    dropped while the inbox doesn't exist; the sender can't tell (a missing space and one
+    you can't read look alike). The next notice registers them and brings the earlier ones,
+    so publishing re-notifies everyone in the group, "Shared with you" also re-reads the
+    groups of gadgets you installed, and the link works for members regardless.
 - **Sharing:** `https://gadg.at/<did>/<group>/<rkey>`, a universal link into the host.
   The link alone grants nothing: a member installs; anyone else gets "Ask for Access",
   which leaves a request in the author's inbox, and "Let In" adds them and notifies them.
   The fallback web page is static and shows no details.
-- **Install:** a sheet shows who made it and what it may do (capabilities, network hosts),
+- **Choosing people:** by handle, or from the accounts you follow (read from Bluesky's
+  public AppView, which needs no login or extra scope).
+- **Preview picture:** the host keeps a picture of each of your gadgets from the last time
+  you opened it. Publishing it is off by default and shows the picture first, since it
+  shows your own data.
+- **Install:** a sheet shows who made it, its picture and what it may do (capabilities, network hosts),
   then the host downloads, checks and compiles it. An installed gadget's id (which names
   its storage) comes from its link (`gadg.<did>.<group>.<rkey>`), never from the author's
   manifest, so a gadget can't claim another app's data. Source paths and sizes are
@@ -466,8 +477,8 @@ Next:
    the deployed client metadata. Check that blob privacy holds on Bluesky's PDSes too.
 2. **Universal links:** turn on Associated Domains for the App ID, then build with
    `GADGAT_ENTITLEMENTS=Host.entitlements`.
-3. **M4 polish:** a preview image when publishing (the agent's last screenshot); pick
-   people from the accounts you follow; a badge for new notices.
+3. **M4 polish:** a badge for new notices; a preview picture without the user's data (a
+   fresh-storage render) instead of an opt-in screenshot.
 4. **On the phone, with it unlocked:** `--agent-model openrouter:deepseek/deepseek-v4.1-flash
    --agent-eval` (about $0.10) for pass/fail and peak memory per app; then
    `--open todos hacker-news recipes --cycle 40` for the retained-memory rerun.
