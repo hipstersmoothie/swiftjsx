@@ -50,11 +50,14 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
     public var forkedFrom: String?
     /// Home Screen widgets it offers (each one also exported from `main`: `export const widgets`).
     public var widgets: [WidgetDeclaration]
+    /// Actions it offers to Shortcuts and Siri (each one also exported from `main`: `export const actions`).
+    public var actions: [ActionDeclaration]
 
     public init(id: String, name: String, version: String = "1.0.0", description: String? = nil,
                 sdkVersion: Int = MiniAppManifest.currentSDKVersion, icon: Icon = Icon(symbol: "app", color: "blue"),
                 main: String = "App.tsx", permissions: [GuestCapability] = [], network: [String] = [],
-                openURL: String? = nil, forkedFrom: String? = nil, widgets: [WidgetDeclaration] = []) {
+                openURL: String? = nil, forkedFrom: String? = nil, widgets: [WidgetDeclaration] = [],
+                actions: [ActionDeclaration] = []) {
         self.id = id
         self.name = name
         self.version = version
@@ -67,6 +70,7 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
         self.openURL = openURL
         self.forkedFrom = forkedFrom
         self.widgets = widgets
+        self.actions = actions
     }
 
     public init(from decoder: Decoder) throws {
@@ -86,6 +90,7 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
         openURL = try c.decodeIfPresent(String.self, forKey: .openURL)
         forkedFrom = try c.decodeIfPresent(String.self, forKey: .forkedFrom)
         widgets = try c.decodeIfPresent([WidgetDeclaration].self, forKey: .widgets) ?? []
+        actions = try c.decodeIfPresent([ActionDeclaration].self, forKey: .actions) ?? []
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -102,10 +107,11 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
         try c.encodeIfPresent(openURL, forKey: .openURL)
         try c.encodeIfPresent(forkedFrom, forKey: .forkedFrom)
         if !widgets.isEmpty { try c.encode(widgets, forKey: .widgets) }
+        if !actions.isEmpty { try c.encode(actions, forKey: .actions) }
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, version, description, sdkVersion, icon, main, permissions, network, openURL, forkedFrom, widgets
+        case id, name, version, description, sdkVersion, icon, main, permissions, network, openURL, forkedFrom, widgets, actions
     }
 
     private var unknownPermissions: [String] = []
@@ -126,6 +132,7 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
         if let openURL, !["web", "any", "none"].contains(openURL) { out.append("openURL: \"\(openURL)\" must be \"web\", \"any\" or \"none\"") }
         if icon.symbol == nil && icon.image == nil { out.append("icon: needs a \"symbol\" or an \"image\"") }
         out += WidgetDeclaration.problems(widgets)
+        out += ActionDeclaration.problems(actions)
         return out
     }
 

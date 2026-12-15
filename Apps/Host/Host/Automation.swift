@@ -63,7 +63,7 @@ enum Automation {
         }
         guard args.contains(where: { ["--open", "--create-demo", "--cycle", "--agent-demo", "--agent", "--agent-eval", "--settings",
                                       "--atproto-dev", "--publish", "--request-access", "--approve-requests", "--install-shared", "--widgets",
-                                      "--background-refresh"].contains($0) }) else { return }
+                                      "--background-refresh", "--run-action"].contains($0) }) else { return }
         try? FileManager.default.removeItem(at: logURL)
         // A locked phone suspends the app mid-run.
         UIApplication.shared.isIdleTimerDisabled = true
@@ -72,6 +72,14 @@ enum Automation {
         log("device: \(UIDevice.current.model) \(UIDevice.current.systemVersion), footprint \(footprint())")
         if args.contains("--widgets") { await widgets(library) }
         // What the background refresh task runs (the simulator can't schedule one).
+        // What Shortcuts' "Run Gadget Action" runs: --run-action <gadget id> <action> [input]
+        let action = values(after: "--run-action")
+        if action.count >= 2 {
+            do {
+                let result = try await library.runAction(appID: action[0], action: action[1], input: action.count > 2 ? action[2...].joined(separator: " ") : nil)
+                log("run-action: \(result)")
+            } catch { log("run-action failed: \(error)") }
+        }
         if args.contains("--background-refresh") { await library.widgets.finish(); await library.refreshWidgetsInBackground() }
         if args.contains("--open") { await open(values(after: "--open"), library) }
         if args.contains("--create-demo") { await createDemo(library) }

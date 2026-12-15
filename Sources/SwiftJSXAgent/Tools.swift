@@ -59,7 +59,7 @@ public final class Toolbox {
             ToolSpec(name: "delete_file", description: "Deletes a file.",
                      parameters: ["type": "object", "properties": ["path": ["type": "string"]], "required": ["path"]]),
             ToolSpec(name: "set_manifest",
-                     description: "Changes the app's name, description, icon, permissions, network hosts or Home Screen widgets. Only the fields you pass change.",
+                     description: "Changes the app's name, description, icon, permissions, network hosts, Home Screen widgets or Shortcuts actions. Only the fields you pass change.",
                      parameters: ["type": "object", "properties": [
                         "name": ["type": "string", "description": "Short, like a home screen name"],
                         "description": ["type": "string"],
@@ -75,6 +75,13 @@ public final class Toolbox {
                             "families": ["type": "array", "items": ["type": "string", "enum": ["small", "medium", "large"]]],
                         ], "required": ["id", "title", "families"]],
                                     "description": "The whole list of Home Screen widgets (docs \"widgets\")"],
+                        "actions": ["type": "array", "items": ["type": "object", "properties": [
+                            "id": ["type": "string", "description": "Its key in the `actions` export of App.tsx"],
+                            "title": ["type": "string", "description": "What Shortcuts and Siri call it, like \"Add a Todo\""],
+                            "input_title": ["type": "string", "description": "If it takes an input: its name, like \"Title\""],
+                            "input_type": ["type": "string", "enum": ["text", "number"]],
+                        ], "required": ["id", "title"]],
+                                    "description": "The whole list of Shortcuts and Siri actions (docs \"actions\")"],
                      ], "required": []]),
             ToolSpec(name: "use_template",
                      description: "Replaces the app's files with a starter template to fill in: \(Templates.all.map { "\($0.name) (\($0.summary))" }.joined(separator: "; ")).",
@@ -89,6 +96,12 @@ public final class Toolbox {
                      parameters: ["type": "object", "properties": [
                         "id": ["type": "string"],
                         "family": ["type": "string", "enum": ["small", "medium", "large"]],
+                     ], "required": ["id"]]),
+            ToolSpec(name: "run_action",
+                     description: "Runs one of the app's Shortcuts actions as Siri would (with the preview's data, which it changes) and returns what it said. The preview restarts after.",
+                     parameters: ["type": "object", "properties": [
+                        "id": ["type": "string"],
+                        "input": ["type": "string", "description": "For actions that take an input"],
                      ], "required": ["id"]]),
             ToolSpec(name: "logs", description: "The app's recent console output.",
                      parameters: ["type": "object", "properties": [:], "required": []]),
@@ -178,6 +191,13 @@ public final class Toolbox {
                     manifest.permissions = permissions.compactMap(GuestCapability.init(rawValue:))
                 }
                 if let network = args["network"]?.array?.compactMap(\.string) { manifest.network = network }
+                if let actions = args["actions"]?.array {
+                    manifest.actions = actions.compactMap { item in
+                        guard let o = item.object, let id = o["id"]?.string else { return nil }
+                        let input = o["input_title"]?.string.map { ActionDeclaration.Input(title: $0, type: o["input_type"]?.string ?? "text") }
+                        return ActionDeclaration(id: id, title: o["title"]?.string ?? id, input: input)
+                    }
+                }
                 if let widgets = args["widgets"]?.array {
                     manifest.widgets = widgets.compactMap { item in
                         guard let id = item.object?["id"]?.string else { return nil }
@@ -186,7 +206,7 @@ public final class Toolbox {
                     }
                 }
             }
-            for key in ["name", "description", "icon_symbol", "icon_color", "permissions", "network", "widgets"] where args[key] != nil { changes.append(key) }
+            for key in ["name", "description", "icon_symbol", "icon_color", "permissions", "network", "widgets", "actions"] where args[key] != nil { changes.append(key) }
             if let unknown = args["permissions"]?.array?.compactMap(\.string).filter({ GuestCapability(rawValue: $0) == nil }), !unknown.isEmpty {
                 return .failure(Message(text: "Unknown permissions: \(unknown.joined(separator: ", ")). Use notifications, location or clipboard."))
             }
@@ -209,7 +229,7 @@ public final class Toolbox {
         switch call.name {
         case "list_files":
             let m = session.app.manifest
-            var lines = ["Manifest: name \"\(m.name)\", main \(m.main), icon \(m.icon.symbol ?? "-") on \(m.icon.color ?? "-"), permissions [\(m.permissions.map(\.rawValue).joined(separator: ", "))], network [\(m.network.joined(separator: ", "))], widgets [\(m.widgets.map { "\($0.id) (\($0.families.joined(separator: "/")))" }.joined(separator: ", "))]", "Files:"]
+            var lines = ["Manifest: name \"\(m.name)\", main \(m.main), icon \(m.icon.symbol ?? "-") on \(m.icon.color ?? "-"), permissions [\(m.permissions.map(\.rawValue).joined(separator: ", "))], network [\(m.network.joined(separator: ", "))], widgets [\(m.widgets.map { "\($0.id) (\($0.families.joined(separator: "/")))" }.joined(separator: ", "))], actions [\(m.actions.map { $0.id + ($0.input.map { "(\($0.type))" } ?? "") }.joined(separator: ", "))]", "Files:"]
             for path in session.app.sources.keys.sorted() {
                 lines.append("- \(path) (\(session.app.sources[path]!.split(separator: "\n", omittingEmptySubsequences: false).count) lines)")
             }
@@ -269,6 +289,21 @@ public final class Toolbox {
                 return .toolResult(call, lines.joined(separator: "\n\n"), images: images)
             } catch {
                 return .toolResult(call, "The widget failed: \(error)", isError: true)
+            }
+        case "run_action":
+            guard let id = args["id"]?.string else { return .toolResult(call, "run_action needs \"id\".", isError: true) }
+            let declared = session.app.manifest.actions
+            guard let action = declared.first(where: { $0.id == id }) else {
+                return .toolResult(call, "The manifest has no action \"\(id)\"" + (declared.isEmpty ? ": declare it with set_manifest(actions) first." : ". Actions: \(declared.map(\.id).joined(separator: ", ")).") , isError: true)
+            }
+            let raw = args["input"]?.string
+            let input: Any? = action.input?.type == "number" ? raw.flatMap { Double($0) } : raw
+            do {
+                let said = try await session.runAction(id, input: input)
+                _ = await session.restart()
+                return .toolResult(call, said.isEmpty ? "It ran and returned nothing (Siri says \"Done\")." : "It said: \(said)")
+            } catch {
+                return .toolResult(call, "The action failed: \(error)", isError: true)
             }
         case "logs":
             let logs = (session.runtime?.logs ?? []).suffix(50)

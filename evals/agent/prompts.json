@@ -53,5 +53,10 @@
     "id": "water",
     "prompt": "Track how many glasses of water I drink each day, with a goal of 8, and a Home Screen widget that shows today's count with a button to add a glass.",
     "expect": { "nodes": ["Button"], "anyText": ["water", "glass"], "widget": { "anyText": ["8", "glass", "water"], "button": true } }
+  },
+  {
+    "id": "siri-shopping",
+    "prompt": "A shopping list. I also want to add items by asking Siri, without opening the app.",
+    "expect": { "nodes": ["Button|TextField"], "actionInput": "oat milk" }
   }
 ]

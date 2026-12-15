@@ -186,6 +186,43 @@ import SwiftJSXHost
         #expect((seen.first?["args"] as? [String: Any])?["by"] as? Double == 2)
     }
 
+    // MARK: Shortcuts actions
+
+    @Test func shortcutsActionsRunInTheGadgetsStorage() async throws {
+        let app = try MiniApp.load(from: MiniAppTests.folder.appendingPathComponent("todos"))
+        #expect(app.manifest.actions.map(\.id) == ["add", "today"])
+        #expect(app.manifest.problems().isEmpty)
+        let storage = HostStorage(root: root.appendingPathComponent("actions"))
+        let compiler = GuestCompiler(mode: .production, cacheDirectory: storage.buildCache)
+        let start = ContinuousClock.now
+        let today = try await ActionRunner.run(app, action: "today", compiler: compiler, storage: storage)
+        print("action: \(ContinuousClock.now - start) (build + run)")
+        #expect(today.hasPrefix("3 due today:"), "\(today)")
+        let added = try await ActionRunner.run(app, action: "add", input: "Buy milk", compiler: compiler, storage: storage)
+        #expect(added == "Added “Buy milk” to the Inbox.")
+        // Saved: the app (and its widget) see it.
+        let running = try await RunningMiniApp.launch(app, compiler: compiler, storage: storage)
+        #expect(await eventually { running.runtime.texts().contains("Inbox") })
+        running.close()
+        let widget = try await WidgetRenderer.render(app, widget: "today", family: "large", compiler: compiler, storage: storage)
+        #expect(!widget.entries[0].tree.allText.contains("Buy milk"), "added to the Inbox with no due date")
+        let inbox = try await ActionRunner.run(app, action: "today", compiler: compiler, storage: storage)
+        #expect(inbox == today)
+
+        await #expect(throws: ActionError.self) {
+            try await ActionRunner.run(app, action: "nope", compiler: compiler, storage: storage)
+        }
+        var broken = app
+        broken.manifest.actions.append(ActionDeclaration(id: "missing", title: "Missing"))
+        do {
+            _ = try await ActionRunner.run(broken, action: "missing", compiler: compiler, storage: storage)
+            Issue.record("expected an error")
+        } catch {
+            #expect("\(error)".contains("must export the action"), "\(error)")
+        }
+        #expect(MiniAppManifest(id: "a.b", name: "A", actions: [ActionDeclaration(id: "1x", title: "")]).problems().count == 2)
+    }
+
     @Test func theShelfKeepsTimelinesAndTheIndex() throws {
         let shelf = WidgetShelf(root: root.appendingPathComponent("shelf"))
         let item = WidgetShelf.Item(appID: "dev.test.a", appName: "A", widget: "today", title: "Today", families: ["small"], symbol: "star", color: "blue")

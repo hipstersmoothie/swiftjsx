@@ -1,6 +1,6 @@
 # Agent eval
 
-Eleven app prompts (`prompts.json`) that the agent builds from a blank app. The runner,
+Twelve app prompts (`prompts.json`) that the agent builds from a blank app. The runner,
 `swift run AgentEval`, uses the same harness as the phone: `EditSession`, the compiler,
 the type checker and `Agent`. It runs on a Mac with a real model:
 
@@ -17,6 +17,8 @@ An app **passes** when all of these hold:
 - The screen has what the prompt implies, like a text field for the converter or "london" for the weather.
 - For a widget prompt: the manifest declares a widget, every declared size renders, the
   widget shows what's asked, and its button's action runs (in scratch storage).
+- For a Siri prompt: there's a Shortcuts action that takes text, and run with the
+  prompt's input (in scratch storage) it says something.
 
 The checks are loose on purpose: they catch broken or missing apps, not ugly ones.
 Results, with each app's files and transcript, go to `results/` (not committed).
@@ -131,4 +133,15 @@ re-runs a module on the same exports object, and Babel defines re-exports as
 non-configurable getters. Development bundles now define them configurable (a test covers
 it). DeepSeek still reads 8 docs pages before its first edit on this prompt.
 
-Spend so far, all live runs: about $4.10 of the $10 approved.
+## A Shortcuts prompt (2026-12-15)
+
+`siri-shopping`: "A shopping list. I also want to add items by asking Siri, without
+opening the app." The agent got an `actions` docs topic, `actions` in `set_manifest` and
+a `run_action` tool.
+
+| | Calls | Time | Cost | |
+|---|---|---|---|---|
+| Claude Opus 5.5 | 7 | 25 s | $0.118 | pass |
+| DeepSeek V4.1 Flash | 12 | 22 s | $0.005 | pass |
+
+Spend so far, all live runs: about $4.23 of the $10 approved.

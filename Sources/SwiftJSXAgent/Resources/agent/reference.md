@@ -93,8 +93,8 @@ export default function App() {
 
 `Avatar` (`name`, `src`), `IconTile` (`systemImage`, `color`), `Chip` (`label`, `selected`, `onPress`), `Badge` (`value`), `ProgressRing` (`value` 0…1), `Pager` with `PageIndicator`.
 
-## Widgets
+## Widgets and Shortcuts
 
-Home Screen widgets (with timelines and buttons) are declared in the manifest and exported from App.tsx as `widgets`: see docs "widgets".
+Home Screen widgets (with timelines and buttons) are declared in the manifest and exported from App.tsx as `widgets`: see docs "widgets". Shortcuts and Siri actions likewise, as `actions`: see docs "actions".
 
 Call the docs tool with a topic or any name above for the details.

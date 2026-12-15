@@ -135,6 +135,20 @@ public struct RemoteGadget: Sendable {
                 return out
             }
         }
+        if let actions = object["actions"] {
+            guard let list = actions as? [[String: Any]], list.count <= 16 else { throw GadgetError.badRecord("actions") }
+            json["actions"] = try list.map { action -> [String: Any] in
+                guard let id = action["id"] as? String, id.count <= 64, let title = action["title"] as? String, title.count <= 100
+                else { throw GadgetError.badRecord("actions") }
+                var out: [String: Any] = ["id": id, "title": title]
+                if let description = action["description"] as? String { out["description"] = String(description.prefix(200)) }
+                if let input = action["input"] as? [String: Any] {
+                    guard let inputTitle = input["title"] as? String, let type = input["type"] as? String else { throw GadgetError.badRecord("actions") }
+                    out["input"] = ["title": String(inputTitle.prefix(100)), "type": String(type.prefix(16))]
+                }
+                return out
+            }
+        }
         let fork = (object["forkedFrom"] as? [String: Any]).flatMap { ref -> GadgetVersion? in
             guard let uri = ref["uri"] as? String, let cid = ref["cid"] as? String, SpaceRecordURI(uri) != nil else { return nil }
             return GadgetVersion(uri: uri, cid: cid)
@@ -266,6 +280,14 @@ public struct Gadgets: Sendable {
             record["widgets"] = m.widgets.map { widget -> [String: Any] in
                 var out: [String: Any] = ["id": widget.id, "title": widget.title, "families": widget.families]
                 if let description = widget.description { out["description"] = description }
+                return out
+            }
+        }
+        if !m.actions.isEmpty {
+            record["actions"] = m.actions.map { action -> [String: Any] in
+                var out: [String: Any] = ["id": action.id, "title": action.title]
+                if let description = action.description { out["description"] = description }
+                if let input = action.input { out["input"] = ["title": input.title, "type": input.type] }
                 return out
             }
         }

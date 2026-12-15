@@ -22,5 +22,21 @@
         "large"
       ]
     }
+  ],
+  "actions": [
+    {
+      "id": "add",
+      "title": "Add a Todo",
+      "description": "Adds a todo to the Inbox",
+      "input": {
+        "title": "Title",
+        "type": "text"
+      }
+    },
+    {
+      "id": "today",
+      "title": "What's Due Today",
+      "description": "Lists today's todos"
+    }
   ]
 }

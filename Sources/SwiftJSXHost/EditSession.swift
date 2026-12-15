@@ -69,6 +69,13 @@ public final class EditSession {
         await rebuild(relaunch: true, changed: Array(app.buildFiles.keys))
     }
 
+    /// Starts the app again from scratch (its state goes; its storage stays):
+    /// after something changed its data from outside, like an action.
+    @discardableResult
+    public func restart() async -> EditReport {
+        await rebuild(relaunch: true, changed: [])
+    }
+
     /// Applies `edits`, then rebuilds, hot-updates and re-checks.
     @discardableResult
     public func apply(_ edits: [Edit]) async -> EditReport {
@@ -133,6 +140,11 @@ public final class EditSession {
     /// Runs a widget button's action, with the preview's data or in `storage`.
     public func runWidgetAction(_ widget: String, action: String, argsJSON: String = "{}", in storage: HostStorage? = nil) async throws {
         try await WidgetRenderer.perform(app, widget: widget, action: action, argsJSON: argsJSON, compiler: compiler, storage: storage ?? self.storage)
+    }
+
+    /// Runs one of the app's Shortcuts actions, with the preview's data or in `storage`.
+    public func runAction(_ action: String, input: Any? = nil, in storage: HostStorage? = nil) async throws -> String {
+        try await ActionRunner.run(app, action: action, input: input, compiler: compiler, storage: storage ?? self.storage)
     }
 
     public func save() throws {

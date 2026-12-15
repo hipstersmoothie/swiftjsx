@@ -35059,6 +35059,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     cancelAnimation: () => cancelAnimation,
     configureToasts: () => configureToasts,
     createNavigationRef: () => createNavigationRef,
+    defineActions: () => defineActions,
     defineNativeClass: () => defineNativeClass,
     defineWidgets: () => defineWidgets,
     format: () => format,
@@ -39829,6 +39830,11 @@ ${error.stack}` : String(error));
       else state.dispose.push(callback);
     }
   };
+
+  // js/actions.ts
+  function defineActions(actions) {
+    return actions;
+  }
 
   // js/widgets.ts
   function defineWidgets(widgets) {

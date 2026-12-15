@@ -646,6 +646,36 @@ export default function App() {
         #expect(await prompts[1].failures(session, outcome: .finished) == ["none of [\"nowhere\"] in the widget"])
     }
 
+    @Test func writesAShortcutsActionAndRunsIt() async throws {
+        let session = await session()
+        defer { session.close() }
+        let app = """
+        import { Text, defineActions } from "swiftjsx";
+        const count = () => Number(localStorage.getItem("count") ?? "0");
+        export const actions = defineActions({
+          bump: (by: number) => { localStorage.setItem("count", String(count() + by)); return `Now ${count()}.`; },
+        });
+        export default function App() { return <Text>{`Count ${count()}`}</Text>; }
+        """
+        let provider = ScriptedProvider([
+            calls([("set_manifest", ["actions": [["id": "bump", "title": "Bump", "input_title": "By", "input_type": "number"]]]),
+                   ("write_file", ["path": "App.tsx", "content": .string(app)])]),
+            calls([("run_action", ["id": "bump", "input": "2"]), ("run_action", ["id": "nope"])]),
+            { request in
+                let results = request.messages.suffix(2).map(\.text)
+                #expect(results[0] == "It said: Now 2.", "\(results[0])")
+                #expect(results[1].contains("no action \"nope\""), "\(results[1])")
+                return try done("Done.")(request)
+            },
+        ])
+        let agent = Agent(session: session, model: testModel, provider: provider)
+        #expect(await agent.send("a counter siri can bump") == .finished)
+        #expect(session.app.manifest.actions == [ActionDeclaration(id: "bump", title: "Bump", input: .init(title: "By", type: "number"))])
+        // The preview restarted with the new data.
+        let runtime = try #require(session.runtime)
+        #expect(await eventually { runtime.texts().contains("Count 2") }, "\(runtime.texts())")
+    }
+
     @Test func docsLookup() {
         #expect(Docs.lookup("canvas").contains("<Canvas"))
         #expect(Docs.lookup("Sheet").contains("Sheet"))

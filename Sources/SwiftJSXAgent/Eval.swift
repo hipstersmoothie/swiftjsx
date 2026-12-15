@@ -19,6 +19,8 @@ public struct EvalPrompt: Decodable, Sendable {
         public var network: String?
         /// A Home Screen widget it must have, rendered in every family it declares.
         public var widget: WidgetExpect?
+        /// A Shortcuts action it must have that takes text: run with this input, it must say something.
+        public var actionInput: String?
     }
 
     public struct WidgetExpect: Decodable, Sendable {
@@ -54,6 +56,21 @@ public struct EvalPrompt: Decodable, Sendable {
         }
         if let wanted = expect.widget {
             failures += await widgetFailures(session, wanted)
+        }
+        if let input = expect.actionInput {
+            if let action = session.app.manifest.actions.first(where: { $0.input?.type == "text" }) {
+                // In a copy of the data, so the grade doesn't change the app's.
+                let scratch = HostStorage(root: FileManager.default.temporaryDirectory.appendingPathComponent("eval-action-\(UUID().uuidString)"))
+                defer { try? FileManager.default.removeItem(at: scratch.root) }
+                do {
+                    let said = try await session.runAction(action.id, input: input, in: scratch)
+                    if said.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { failures.append("the \"\(action.id)\" action said nothing") }
+                } catch {
+                    failures.append("the \"\(action.id)\" action failed: \(String(describing: error).prefix(200))")
+                }
+            } else {
+                failures.append("no Shortcuts action that takes text")
+            }
         }
         return failures
     }

@@ -22,6 +22,8 @@ struct HostApp: App {
                 return
             }
             try await library.widgets.perform(app: app, widget: widget, action: action, argsJSON: argsJSON)
+            // Open, it would show stale data (and save over the change): restart it.
+            if library.running?.app.id == appID { Task { await library.open(app) } }
             if let last = library.widgets.lastAction {
                 Automation.log("widget button: \(appID) \(action) ran in \(last.ran), widgets redrawn after \(last.total)")
             }
@@ -113,6 +115,32 @@ final class Library {
         Automation.log("widgets: background refresh took \(ContinuousClock.now - start); next \(widgets.nextRefresh.map { "\($0)" } ?? "not scheduled")")
     }
 
+    /// Runs a gadget's Shortcuts action (manifest.json → actions) in the
+    /// background with its own data, then draws its widgets again. A gadget
+    /// that's open restarts, so it shows the change (and doesn't overwrite it).
+    func runAction(appID: String, action: String, input: String?) async throws -> String {
+        guard let app = allApps.first(where: { $0.id == appID }) else { throw GadgetActionFailure("That gadget isn't installed any more.") }
+        guard let declared = app.manifest.actions.first(where: { $0.id == action }) else {
+            throw GadgetActionFailure("\(app.manifest.name) doesn't have that action any more.")
+        }
+        let value: Any? = declared.input?.type == "number" ? input.flatMap { Double($0.trimmingCharacters(in: .whitespaces)) } : input
+        if declared.input?.type == "number", input != nil, value == nil { throw GadgetActionFailure("\(declared.input!.title) has to be a number.") }
+        let compiler = GuestCompiler(mode: .production, cacheDirectory: storage.buildCache)
+        defer { compiler.close() }
+        let start = ContinuousClock.now
+        let result: String
+        do {
+            result = try await ActionRunner.run(app, action: action, input: value, compiler: compiler, storage: storage)
+        } catch {
+            Automation.log("action: \(appID) \(action) failed: \(error)")
+            throw GadgetActionFailure("\(app.manifest.name) couldn't do that: \(String(describing: error).prefix(200))")
+        }
+        Automation.log("action: \(appID) \(action) → \(result) in \(ContinuousClock.now - start)")
+        if running?.app.id == appID { Task { await open(app) } }
+        if !app.manifest.widgets.isEmpty { widgets.refresh(apps: allApps, only: [appID]) }
+        return result
+    }
+
     /// Every app in the library.
     var allApps: [MiniApp] { mine + installed + examples }
 
@@ -141,6 +169,8 @@ final class Library {
         let fromOthers = Set(apps.filter { GadgetMeta.load(storage, $0.id).installedFrom != nil }.map(\.id))
         mine = apps.filter { !fromOthers.contains($0.id) }
         installed = apps.filter { fromOthers.contains($0.id) }
+        // Shortcuts' phrases name gadgets' actions.
+        GadgetShortcuts.updateAppShortcutParameters()
     }
 
     /// Builds the app (from the cache when it hasn't changed) and opens it.
