@@ -136,6 +136,19 @@ xcrun devicectl device copy from --device <udid> --domain-type appDataContainer 
 - `--run-action <gadget id> <action> [input]`: runs a gadget's Shortcuts action the way
   "Run Gadget Action" does, and logs what it said.
 - `--spotlight <words>`: logs which of the app's Spotlight items match.
+- `--live-activity <gadget id> <activity> <props JSON>`: starts a gadget's Live Activity
+  the way the gadget would (`"@in:N"` in the props means N seconds from now), logs its
+  packed size and render time, and saves a picture of every place to
+  `Documents/live-activity.png` (the headless simulator can't show the Lock Screen).
+- `--share <gadget id> <url or text>`: queues an item as the share extension would and
+  hands it to the gadget. `--share-sheet <url>` opens the system share sheet on a link
+  (`HostUITests/ShareUITests` picks gadg.at and Todos in it, then finds the link in
+  Todos' Inbox).
+- `--toggle <gadget id> <toggle> on|off`: flips a gadget's Control Center toggle as the
+  control would, and logs the new state.
+- `--gallery …`: screenshots for `evals/agent/gallery/make_gallery.py`; a
+  `seed-data.json` next to the app (`{ "<type>": [{ "id"?, "value" }] }`) is put in its
+  data store first.
 - `--background-refresh`: runs what the background refresh task runs (every widget
   again, then schedules the next) and logs how long it took. The simulator can't
   schedule the real task (`BGTaskSchedulerErrorDomain` 1); on the phone, background the

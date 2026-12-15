@@ -28,6 +28,38 @@ An app **passes** when all of these hold:
 The checks are loose on purpose: they catch broken or missing apps, not ugly ones.
 Results, with each app's files and transcript, go to `results/` (not committed).
 
+## Results, 2026-12-15: all 13 prompts, after the example mini-apps moved to `useCollection`
+
+Both models on every prompt with the current harness (the gallery,
+`gallery/make_gallery.py`, compares these two runs side by side).
+
+| | Claude Opus 5.5 | DeepSeek V4.1 Flash |
+|---|---|---|
+| Passed | **13/13** | **12/13** |
+| Cost | $1.21 ($0.093 per app) | $0.109 ($0.0084 per app) |
+
+| Prompt | Opus calls / cost | DeepSeek calls / cost |
+|---|---|---|
+| tip-calculator | 7 / $0.137 | 8 / $0.005 |
+| todo | 2 / $0.034 | 4 / $0.002 |
+| habit-streaks | 5 / $0.093 | 9 / $0.007 |
+| pomodoro | 7 / $0.096 | 11 / $0.012 |
+| unit-converter | 2 / $0.038 | 7 / $0.002 |
+| flashcards | 5 / $0.074 | 17 / $0.017 |
+| expenses | 6 / $0.116 | 23 / $0.023 |
+| dice | 6 / $0.113 | 8 / $0.006 |
+| weather | 5 / $0.115 | 6 / $0.004 |
+| countdown | 3 / $0.064 | 10 / $0.006 |
+| bluesky-posts | 5 / $0.070 | 13 / $0.008 **fail** |
+| water | 8 / $0.194 | 16 / $0.011 |
+| siri-shopping | 5 / $0.065 | 9 / $0.003 |
+
+DeepSeek's `bluesky-posts` failure: it built a working feed, but by calling Bluesky's
+public AppView (`getAuthorFeed` on `public.api.bsky.app`, declared as a network host)
+with `fetch` and TanStack Query, instead of declaring `app.bsky.feed.post` and reading
+the records through the host. The grader asks for the lexicon path, so it fails. It
+passed in the earlier M6 run; cheap models are uneven here.
+
 ## Results, 2026-12-15: data on atproto (M6)
 
 After the switch to `useCollection` by default (docs, templates, system prompt, the
