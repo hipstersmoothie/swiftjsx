@@ -17,6 +17,15 @@ public struct EvalPrompt: Decodable, Sendable {
         public var anyText: [String]?
         /// A host the manifest must declare.
         public var network: String?
+        /// A Home Screen widget it must have, rendered in every family it declares.
+        public var widget: WidgetExpect?
+    }
+
+    public struct WidgetExpect: Decodable, Sendable {
+        /// At least one of these must appear in the rendered widget.
+        public var anyText: [String]?
+        /// Whether it needs a `<WidgetButton>` (that runs an action).
+        public var button: Bool?
     }
 
     public static func load(from url: URL) throws -> [EvalPrompt] {
@@ -25,7 +34,7 @@ public struct EvalPrompt: Decodable, Sendable {
 
     /// Why the app fails the prompt; empty when it passes.
     @MainActor
-    public func failures(_ session: EditSession, outcome: Agent.Outcome) -> [String] {
+    public func failures(_ session: EditSession, outcome: Agent.Outcome) async -> [String] {
         var failures: [String] = []
         if outcome != .finished { failures.append("outcome: \(outcome)") }
         failures += session.errors.map { "problem: " + $0.split(separator: "\n").prefix(2).joined(separator: " ") }
@@ -42,6 +51,51 @@ public struct EvalPrompt: Decodable, Sendable {
         }
         if let host = expect.network, !session.app.manifest.network.contains(host) {
             failures.append("\(host) isn't in the manifest's network list")
+        }
+        if let wanted = expect.widget {
+            failures += await widgetFailures(session, wanted)
+        }
+        return failures
+    }
+
+    @MainActor
+    func widgetFailures(_ session: EditSession, _ wanted: WidgetExpect) async -> [String] {
+        let declared = session.app.manifest.widgets
+        guard !declared.isEmpty else { return ["no widget in the manifest"] }
+        var failures: [String] = []
+        var texts: [String] = []
+        var buttons: [(widget: String, node: ViewTreeNode)] = []
+        for widget in declared {
+            for family in widget.families {
+                do {
+                    let timeline = try await session.renderWidget(widget.id, family: family)
+                    if timeline.entries.isEmpty { failures.append("widget \(widget.id) \(family) rendered nothing") }
+                    for entry in timeline.entries {
+                        texts += entry.tree.allText
+                        buttons += entry.tree.all(where: { $0.type == "Button" && $0.props["intent"] != nil }).map { (widget.id, $0) }
+                    }
+                } catch {
+                    failures.append("widget \(widget.id) \(family) failed: \(String(describing: error).prefix(200))")
+                }
+            }
+        }
+        let text = texts.joined(separator: " ").lowercased()
+        if let words = wanted.anyText, !words.contains(where: { text.contains($0.lowercased()) }) {
+            failures.append("none of \(words) in the widget")
+        }
+        if wanted.button == true {
+            if buttons.isEmpty { failures.append("no WidgetButton in the widget") }
+            // Its action runs (in a copy of the data, so the grade doesn't change the app's).
+            else if case .object(let intent)? = buttons[0].node.props["intent"], case .string(let action)? = intent["action"] {
+                let args = intent["args"].flatMap { try? String(decoding: JSONEncoder().encode($0), as: UTF8.self) } ?? "{}"
+                let scratch = HostStorage(root: FileManager.default.temporaryDirectory.appendingPathComponent("eval-widget-\(UUID().uuidString)"))
+                defer { try? FileManager.default.removeItem(at: scratch.root) }
+                do {
+                    try await session.runWidgetAction(buttons[0].widget, action: action, argsJSON: args, in: scratch)
+                } catch {
+                    failures.append("the widget's \"\(action)\" action failed: \(String(describing: error).prefix(200))")
+                }
+            }
         }
         return failures
     }

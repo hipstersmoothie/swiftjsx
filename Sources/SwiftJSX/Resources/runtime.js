@@ -35060,6 +35060,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     configureToasts: () => configureToasts,
     createNavigationRef: () => createNavigationRef,
     defineNativeClass: () => defineNativeClass,
+    defineWidgets: () => defineWidgets,
     format: () => format,
     geolocation: () => geolocation,
     haptic: () => haptic,
@@ -39828,6 +39829,11 @@ ${error.stack}` : String(error));
       else state.dispose.push(callback);
     }
   };
+
+  // js/widgets.ts
+  function defineWidgets(widgets) {
+    return widgets;
+  }
 
   // cli/libraries.mjs
   var LIBRARIES = [

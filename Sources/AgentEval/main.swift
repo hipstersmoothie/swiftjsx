@@ -111,7 +111,7 @@ struct AgentEval {
         await session.settle(quiet: .milliseconds(500), timeout: .seconds(5))
         let seconds = start.duration(to: .now) / .seconds(1)
 
-        let failures = prompt.failures(session, outcome: outcome)
+        let failures = await prompt.failures(session, outcome: outcome)
         return Result(
             id: prompt.id, passed: failures.isEmpty, failures: failures, outcome: "\(outcome)",
             steps: agent.turns.last?.steps ?? 0, seconds: seconds,

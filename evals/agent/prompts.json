@@ -48,5 +48,10 @@
     "id": "countdown",
     "prompt": "Countdowns to events I add (a name and a date), sorted by the soonest, showing how many days are left for each.",
     "expect": { "nodes": ["Button"] }
+  },
+  {
+    "id": "water",
+    "prompt": "Track how many glasses of water I drink each day, with a goal of 8, and a Home Screen widget that shows today's count with a button to add a glass.",
+    "expect": { "nodes": ["Button"], "anyText": ["water", "glass"], "widget": { "anyText": ["8", "glass", "water"], "button": true } }
   }
 ]

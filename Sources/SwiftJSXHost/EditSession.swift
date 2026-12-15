@@ -124,6 +124,17 @@ public final class EditSession {
     }
 
     /// Saves the app to the user's library.
+    /// Renders one of the app's widgets as the widget extension would draw it
+    /// (with the preview's data), for the agent to check.
+    public func renderWidget(_ widget: String, family: String) async throws -> WidgetTimeline {
+        try await WidgetRenderer.render(app, widget: widget, family: family, compiler: compiler, storage: storage)
+    }
+
+    /// Runs a widget button's action, with the preview's data or in `storage`.
+    public func runWidgetAction(_ widget: String, action: String, argsJSON: String = "{}", in storage: HostStorage? = nil) async throws {
+        try await WidgetRenderer.perform(app, widget: widget, action: action, argsJSON: argsJSON, compiler: compiler, storage: storage ?? self.storage)
+    }
+
     public func save() throws {
         try storage.install(app)
     }

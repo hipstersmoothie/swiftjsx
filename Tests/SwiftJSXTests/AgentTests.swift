@@ -587,6 +587,65 @@ export default function App() {
         }
     }
 
+    @Test func writesAWidgetAndLooksAtIt() async throws {
+        let session = await session()
+        defer { session.close() }
+        // The docs' widget example, as the agent would write it.
+        let page = try #require(Docs.topics["widgets"])
+        let widgetsFile = try #require(page.firstMatch(of: /```tsx\n([\s\S]*?)```/)).output.1
+        let store = """
+        import { create } from "zustand";
+        import { persist, createJSONStorage } from "zustand/middleware";
+        import { startOfToday } from "date-fns";
+        type Water = { byDay: Record<number, number> };
+        export const useWater = create<Water>()(persist(() => ({ byDay: {} as Record<number, number> }),
+          { name: "water", storage: createJSONStorage(() => localStorage) }));
+        export function addGlass() {
+          const day = startOfToday().getTime();
+          useWater.setState((s) => ({ byDay: { ...s.byDay, [day]: (s.byDay[day] ?? 0) + 1 } }));
+        }
+        """
+        let app = """
+        import { VStack, Text, Button } from "swiftjsx";
+        import { startOfToday } from "date-fns";
+        import { useWater, addGlass } from "./store";
+        export { widgets } from "./Widgets";
+        export default function App() {
+          const glasses = useWater((s) => s.byDay[startOfToday().getTime()] ?? 0);
+          return <VStack><Text>{`${glasses} glasses`}</Text><Button title="Add" onPress={addGlass} /></VStack>;
+        }
+        """
+        let provider = ScriptedProvider([
+            calls([("set_manifest", ["widgets": [["id": "today", "title": "Water today", "families": ["small", "medium"]]]]),
+                   ("write_file", ["path": "store.ts", "content": .string(store)]),
+                   ("write_file", ["path": "Widgets.tsx", "content": .string(String(widgetsFile))]),
+                   ("write_file", ["path": "App.tsx", "content": .string(app)])]),
+            { request in
+                #expect(request.messages.last?.text.contains("no errors") == true, "\(request.messages.last?.text ?? "")")
+                return try calls([("render_widget", ["id": "today"]), ("render_widget", ["id": "nope"])])(request)
+            },
+            { request in
+                let results = request.messages.suffix(2).map(\.text)
+                #expect(results[0].contains("2 entries, small"), "\(results[0])")
+                #expect(results[0].contains("Water") && results[0].contains("Button"), "\(results[0])")
+                #expect(results[1].contains("no widget \"nope\""), "\(results[1])")
+                return try done("A water tracker with a widget.")(request)
+            },
+        ])
+        let agent = Agent(session: session, model: testModel, provider: provider)
+        #expect(await agent.send("water tracker with a widget") == .finished)
+        #expect(session.app.manifest.widgets.map(\.families) == [["small", "medium"]])
+        #expect(provider.requests.first?.tools.map(\.name).contains("render_widget") == true)
+
+        // The eval's widget grading: renders every family and runs the button's action.
+        let prompts = try JSONDecoder().decode([EvalPrompt].self, from: Data("""
+        [{"id": "w", "prompt": "", "expect": {"widget": {"anyText": ["glasses"], "button": true}}},
+         {"id": "x", "prompt": "", "expect": {"widget": {"anyText": ["nowhere"]}}}]
+        """.utf8))
+        #expect(await prompts[0].failures(session, outcome: .finished) == [])
+        #expect(await prompts[1].failures(session, outcome: .finished) == ["none of [\"nowhere\"] in the widget"])
+    }
+
     @Test func docsLookup() {
         #expect(Docs.lookup("canvas").contains("<Canvas"))
         #expect(Docs.lookup("Sheet").contains("Sheet"))

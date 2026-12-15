@@ -2,6 +2,7 @@ import Foundation
 import SwiftJSX
 import SwiftJSXCompiler
 import SwiftJSXHost
+import SwiftUI
 
 /// The agent's tools, all local, over the app open in an `EditSession`.
 ///
@@ -58,7 +59,7 @@ public final class Toolbox {
             ToolSpec(name: "delete_file", description: "Deletes a file.",
                      parameters: ["type": "object", "properties": ["path": ["type": "string"]], "required": ["path"]]),
             ToolSpec(name: "set_manifest",
-                     description: "Changes the app's name, description, icon, permissions or network hosts. Only the fields you pass change.",
+                     description: "Changes the app's name, description, icon, permissions, network hosts or Home Screen widgets. Only the fields you pass change.",
                      parameters: ["type": "object", "properties": [
                         "name": ["type": "string", "description": "Short, like a home screen name"],
                         "description": ["type": "string"],
@@ -68,6 +69,12 @@ public final class Toolbox {
                                         "description": "The whole list of device features it needs"],
                         "network": ["type": "array", "items": ["type": "string"],
                                     "description": "The whole list of hosts it fetches from (images too), like \"api.example.com\" or \"*.example.com\". Others are blocked."],
+                        "widgets": ["type": "array", "items": ["type": "object", "properties": [
+                            "id": ["type": "string", "description": "Its key in the `widgets` export of App.tsx"],
+                            "title": ["type": "string", "description": "What the widget gallery calls it"],
+                            "families": ["type": "array", "items": ["type": "string", "enum": ["small", "medium", "large"]]],
+                        ], "required": ["id", "title", "families"]],
+                                    "description": "The whole list of Home Screen widgets (docs \"widgets\")"],
                      ], "required": []]),
             ToolSpec(name: "use_template",
                      description: "Replaces the app's files with a starter template to fill in: \(Templates.all.map { "\($0.name) (\($0.summary))" }.joined(separator: "; ")).",
@@ -77,6 +84,12 @@ public final class Toolbox {
             ToolSpec(name: "view_tree",
                      description: "What the preview shows now, as an outline of views with their text, props and frames.",
                      parameters: ["type": "object", "properties": [:], "required": []]),
+            ToolSpec(name: "render_widget",
+                     description: "Renders one of the app's Home Screen widgets as the phone will draw it (with the preview's data): an outline of each timeline entry\(model.vision ? ", and an image of the first" : "").",
+                     parameters: ["type": "object", "properties": [
+                        "id": ["type": "string"],
+                        "family": ["type": "string", "enum": ["small", "medium", "large"]],
+                     ], "required": ["id"]]),
             ToolSpec(name: "logs", description: "The app's recent console output.",
                      parameters: ["type": "object", "properties": [:], "required": []]),
             ToolSpec(name: "docs",
@@ -165,8 +178,15 @@ public final class Toolbox {
                     manifest.permissions = permissions.compactMap(GuestCapability.init(rawValue:))
                 }
                 if let network = args["network"]?.array?.compactMap(\.string) { manifest.network = network }
+                if let widgets = args["widgets"]?.array {
+                    manifest.widgets = widgets.compactMap { item in
+                        guard let id = item.object?["id"]?.string else { return nil }
+                        return WidgetDeclaration(id: id, title: item.object?["title"]?.string ?? id,
+                                                 families: item.object?["families"]?.array?.compactMap(\.string) ?? ["small"])
+                    }
+                }
             }
-            for key in ["name", "description", "icon_symbol", "icon_color", "permissions", "network"] where args[key] != nil { changes.append(key) }
+            for key in ["name", "description", "icon_symbol", "icon_color", "permissions", "network", "widgets"] where args[key] != nil { changes.append(key) }
             if let unknown = args["permissions"]?.array?.compactMap(\.string).filter({ GuestCapability(rawValue: $0) == nil }), !unknown.isEmpty {
                 return .failure(Message(text: "Unknown permissions: \(unknown.joined(separator: ", ")). Use notifications, location or clipboard."))
             }
@@ -189,7 +209,7 @@ public final class Toolbox {
         switch call.name {
         case "list_files":
             let m = session.app.manifest
-            var lines = ["Manifest: name \"\(m.name)\", main \(m.main), icon \(m.icon.symbol ?? "-") on \(m.icon.color ?? "-"), permissions [\(m.permissions.map(\.rawValue).joined(separator: ", "))], network [\(m.network.joined(separator: ", "))]", "Files:"]
+            var lines = ["Manifest: name \"\(m.name)\", main \(m.main), icon \(m.icon.symbol ?? "-") on \(m.icon.color ?? "-"), permissions [\(m.permissions.map(\.rawValue).joined(separator: ", "))], network [\(m.network.joined(separator: ", "))], widgets [\(m.widgets.map { "\($0.id) (\($0.families.joined(separator: "/")))" }.joined(separator: ", "))]", "Files:"]
             for path in session.app.sources.keys.sorted() {
                 lines.append("- \(path) (\(session.app.sources[path]!.split(separator: "\n", omittingEmptySubsequences: false).count) lines)")
             }
@@ -224,6 +244,32 @@ public final class Toolbox {
             let png = runtime.screenshot(scale: 1) ?? runtime.renderImage(size: CGSize(width: 393, height: 852), scale: 1).flatMap(Self.png)
             guard let png else { return .toolResult(call, "Couldn't take a screenshot; use view_tree.", isError: true) }
             return .toolResult(call, "The preview:", images: [png])
+        case "render_widget":
+            guard let id = args["id"]?.string else { return .toolResult(call, "render_widget needs \"id\".", isError: true) }
+            let declared = session.app.manifest.widgets
+            guard let widget = declared.first(where: { $0.id == id }) else {
+                return .toolResult(call, "The manifest has no widget \"\(id)\"" + (declared.isEmpty ? ": declare it with set_manifest(widgets) first." : ". Widgets: \(declared.map(\.id).joined(separator: ", ")).") , isError: true)
+            }
+            let family = args["family"]?.string ?? widget.families.first ?? "small"
+            do {
+                let timeline = try await session.renderWidget(id, family: family)
+                guard !timeline.entries.isEmpty else { return .toolResult(call, "It rendered nothing.", isError: true) }
+                let size = WidgetDeclaration.size(family: family, screenWidth: 402)
+                var lines = ["\(timeline.entries.count) entr\(timeline.entries.count == 1 ? "y" : "ies"), \(family) (\(Int(size.width))×\(Int(size.height)) pt):"]
+                for entry in timeline.entries.prefix(4) {
+                    lines.append("From \(entry.date.formatted(date: .abbreviated, time: .shortened)):\n" + entry.tree.outline())
+                }
+                if timeline.entries.count > 4 { lines.append("… and \(timeline.entries.count - 4) more") }
+                var images: [Data] = []
+                if model.vision, screenshotsThisRequest < Self.screenshotLimit, let tree = timeline.entries.first?.tree,
+                   let png = Self.widgetImage(tree, width: size.width, height: size.height) {
+                    screenshotsThisRequest += 1
+                    images.append(png)
+                }
+                return .toolResult(call, lines.joined(separator: "\n\n"), images: images)
+            } catch {
+                return .toolResult(call, "The widget failed: \(error)", isError: true)
+            }
         case "logs":
             let logs = (session.runtime?.logs ?? []).suffix(50)
             return .toolResult(call, logs.isEmpty ? "(no console output)" : logs.map { "[\($0.level)] \($0.message)" }.joined(separator: "\n"))
@@ -331,6 +377,19 @@ public final class Toolbox {
         if !(path.hasSuffix(".tsx") || path.hasSuffix(".ts")) { return "Only .tsx and .ts files: \(path) isn't one. (Data goes in a .ts file as an exported constant.)" }
         if path == MiniApp.entryFile { return "\(path) is made by the host; use another name." }
         return nil
+    }
+
+    /// A widget's tree drawn like the extension draws it, on a rounded tile.
+    static func widgetImage(_ tree: ViewTreeNode, width: Double, height: Double) -> Data? {
+        let view = StaticTreeView(tree)
+            .padding(16)
+            .frame(width: width, height: height)
+            .background(Color.white, in: RoundedRectangle(cornerRadius: 22))
+            .padding(12)
+            .background(Color(white: 0.85))
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 1
+        return renderer.cgImage.flatMap(png)
     }
 
     static func png(_ image: CGImage) -> Data? {

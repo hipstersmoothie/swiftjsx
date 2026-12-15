@@ -35,3 +35,4 @@ export {
 } from "./services";
 export { useEnvironment, useColorScheme, type Environment } from "./environment";
 export { hot } from "./hot";
+export { defineWidgets, type WidgetDefinition, type WidgetProps, type WidgetContext, type WidgetEntry, type WidgetFamily } from "./widgets";

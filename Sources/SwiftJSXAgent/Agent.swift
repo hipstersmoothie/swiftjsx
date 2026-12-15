@@ -415,6 +415,7 @@ public final class Agent {
     - Save data that should outlast a restart with usePersistentState, localStorage, or zustand's persist middleware.
     - fetch only reaches hosts listed in the manifest's network (set_manifest). Prefer apps that work offline; use only free APIs that need no key.
     - The `native` APIs aren't available to apps.
+    - Home Screen widgets: declare them with set_manifest (widgets), export them from App.tsx, and check each with render_widget (docs "widgets").
     - Use ask_user only when a choice really matters to the person.
     """
 
@@ -458,11 +459,12 @@ public final class Agent {
         case "write_file": return "Wrote \(path)\(failed)"
         case "read_file": return "Read \(path)\(failed)"
         case "delete_file": return "Deleted \(path)\(failed)"
-        case "set_manifest": return "Changed the name, icon or permissions\(failed)"
+        case "set_manifest": return "Changed the app's settings\(failed)"
         case "use_template": return "Started from the \(args?["name"]?.string ?? "") template\(failed)"
         case "list_files": return "Looked at the files"
         case "check": return "Checked for problems"
         case "view_tree": return "Looked at the preview"
+        case "render_widget": return "Looked at the \(args?["id"]?.string ?? "") widget\(failed)"
         case "screenshot": return "Took a screenshot\(failed)"
         case "logs": return "Read the console"
         case "docs": return "Read the docs on \(args?["topic"]?.string ?? "")"

@@ -2,11 +2,9 @@
 // of time from the same store the app uses, so they show the real todos. The
 // circle completes a todo right from the widget: a WidgetButton names an
 // action below, which the host runs in the gadget, then draws the widget again.
-import { VStack, HStack, Text, Image, Spacer, WidgetButton } from "swiftjsx";
+import { VStack, HStack, Text, Image, Spacer, WidgetButton, defineWidgets, type WidgetProps } from "swiftjsx";
 import { startOfDay, startOfTomorrow } from "date-fns";
 import { useTodos, inScope, sortTodos, updateTodo } from "./store";
-
-type WidgetProps = { family: "small" | "medium" | "large"; date: Date };
 
 function TodayWidget({ family, date }: WidgetProps) {
   const todos = useTodos((s) => s.todos);
@@ -36,13 +34,13 @@ function TodayWidget({ family, date }: WidgetProps) {
   );
 }
 
-export const widgets = {
+export const widgets = defineWidgets({
   today: {
     render: TodayWidget,
     // What's due changes at midnight: a second entry then.
-    timeline: ({ now }: { now: Date }) => [{ date: now }, { date: startOfTomorrow() }],
+    timeline: ({ now }) => [{ date: now }, { date: startOfTomorrow() }],
     actions: {
       complete: ({ id }: { id: string }) => updateTodo(id, { done: true }),
     },
   },
-};
+});

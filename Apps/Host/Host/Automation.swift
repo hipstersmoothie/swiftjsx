@@ -229,7 +229,7 @@ enum Automation {
             sampler.cancel()
             let top = await sampler.value
             peak = max(peak, top)
-            let failures = prompt.failures(editor.session, outcome: outcome)
+            let failures = await prompt.failures(editor.session, outcome: outcome)
             if failures.isEmpty { passed += 1 }
             cost += agent.cost
             log("\(failures.isEmpty ? "PASS" : "FAIL") \(prompt.id): \(agent.turns.last?.steps ?? 0) calls, \(ms(elapsed)), \(agent.usage.total) tokens, $\(String(format: "%.4f", agent.cost)), peak \(top) MB, after \(footprint())")
