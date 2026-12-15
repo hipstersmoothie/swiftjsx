@@ -1,31 +1,87 @@
-// Boards in zustand (immer for mutations), persisted to localStorage. Actions
-// are plain functions next to the store, so components don't select them.
-import { create } from "zustand";
-import { persist, createJSONStorage } from "zustand/middleware";
-import { immer } from "zustand/middleware/immer";
+// Boards and cards are records of the "board" and "card" types in manifest.json's
+// "data", kept with useCollection: saved on the phone and synced to the person's
+// atproto account. A board record holds its columns (and their card order); each
+// card is its own record, so editing two cards on two devices doesn't collide.
+// The actions below edit a plain copy of a board (`updateBoard`), and only the
+// records that changed are written.
+import { useCollection, collection, type Item, type GadgetData, type Color } from "swiftjsx";
 import { nanoid } from "nanoid";
-import type { Color } from "swiftjsx";
 import { newBoard, newCard, newColumn, seedBoards, type Board, type BoardColor, type Card, type Column } from "./model";
 
-type State = { boards: Board[] };
+// MARK: Records ↔ boards
 
-export const useKanban = create<State>()(
-  persist(
-    immer(() => ({ boards: seedBoards() })),
-    { name: "kanban", version: 1, storage: createJSONStorage(() => localStorage) },
-  ),
-);
+type BoardRecord = GadgetData["board"];
+type CardRecord = GadgetData["card"];
 
-/** A board, selected as raw state (zustand v5 loops on selectors that build new objects). */
-export const useBoard = (id: string) => useKanban((s) => s.boards.find((b) => b.id === id));
+const iso = (ms: number) => new Date(ms).toISOString();
 
-// MARK: Helpers (immer drafts)
+function toCard({ id, value: v }: Item<CardRecord>): Card {
+  return {
+    id, columnId: v.columnId, title: v.title, description: v.description, labelIds: v.labelIds, assigneeId: v.assigneeId ?? null,
+    due: v.due ? new Date(v.due).getTime() : null, checklist: v.checklist, archived: v.archived, createdAt: new Date(v.createdAt).getTime(),
+  };
+}
+
+function cardRecord(boardId: string, { id: _, assigneeId, due, createdAt, ...card }: Card): CardRecord {
+  return { ...card, boardId, createdAt: iso(createdAt), ...(assigneeId ? { assigneeId } : {}), ...(due === null ? {} : { due: iso(due) }) };
+}
+
+function toBoard({ id, value: v }: Item<BoardRecord>, cards: Item<CardRecord>[]): Board {
+  return {
+    id, name: v.name, color: v.color as BoardColor, symbol: v.symbol,
+    labels: v.labels.map((l) => ({ ...l, color: l.color as Color })),
+    columns: v.columns.map((c) => ({ ...c, color: c.color as Color })),
+    cards: Object.fromEntries(cards.filter((c) => c.value.boardId === id).map((c) => [c.id, toCard(c)])),
+    createdAt: new Date(v.createdAt).getTime(),
+  };
+}
+
+function boardRecord({ id: _, cards: __, createdAt, ...board }: Board): BoardRecord {
+  return { ...board, createdAt: iso(createdAt) };
+}
+
+/** Writes what changed between two versions of a board (`before` undefined: a new board). */
+function save(before: Board | undefined, after: Board) {
+  const record = boardRecord(after);
+  if (!before || JSON.stringify(boardRecord(before)) !== JSON.stringify(record)) collection("board").put(after.id, record);
+  for (const card of Object.values(after.cards)) {
+    const old = before?.cards[card.id];
+    if (!old || JSON.stringify(old) !== JSON.stringify(card)) collection("card").put(card.id, cardRecord(after.id, card));
+  }
+  for (const id of Object.keys(before?.cards ?? {})) if (!after.cards[id]) collection("card").remove(id);
+}
+
+function loadBoard(id: string): Board | undefined {
+  const item = collection("board").get(id);
+  return item && toBoard(item, collection("card").items);
+}
+
+/** Every board, oldest first. */
+export function useBoards(): Board[] {
+  const cards = useCollection("card").items;
+  return useCollection("board").items.map((b) => toBoard(b, cards)).sort((a, b) => a.createdAt - b.createdAt);
+}
+
+export function useBoard(id: string): Board | undefined {
+  const board = useCollection("board").get(id);
+  const cards = useCollection("card").items;
+  return board && toBoard(board, cards);
+}
+
+// First launch: the sample boards.
+if (collection("board").items.length === 0 && !localStorage.getItem("seeded")) {
+  localStorage.setItem("seeded", "1");
+  for (const board of seedBoards()) save(undefined, board);
+}
+
+// MARK: Helpers (edit a copy, write what changed)
 
 function updateBoard(boardId: string, fn: (board: Board) => void) {
-  useKanban.setState((s) => {
-    const board = s.boards.find((b) => b.id === boardId);
-    if (board) fn(board);
-  });
+  const before = loadBoard(boardId);
+  if (!before) return;
+  const draft: Board = JSON.parse(JSON.stringify(before));
+  fn(draft);
+  save(before, draft);
 }
 
 function updateCardIn(boardId: string, cardId: string, fn: (card: Card, board: Board) => void) {
@@ -43,9 +99,7 @@ const detach = (board: Board, cardId: string) => {
 
 export function addBoard(name: string, color: BoardColor, symbol: string, columnNames?: string[]): string {
   const board = newBoard(name, color, symbol, columnNames);
-  useKanban.setState((s) => {
-    s.boards.push(board);
-  });
+  save(undefined, board);
   return board.id;
 }
 
@@ -54,9 +108,8 @@ export function updateBoardInfo(boardId: string, changes: Partial<Pick<Board, "n
 }
 
 export function deleteBoard(boardId: string) {
-  useKanban.setState((s) => {
-    s.boards = s.boards.filter((b) => b.id !== boardId);
-  });
+  collection("board").remove(boardId);
+  for (const card of collection("card").items.filter((c) => c.value.boardId === boardId)) collection("card").remove(card.id);
 }
 
 // MARK: Columns

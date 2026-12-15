@@ -10,5 +10,90 @@
   },
   "main": "App.tsx",
   "permissions": [],
-  "network": []
+  "network": [],
+  "data": {
+    "deck": {
+      "type": "object",
+      "required": [
+        "name",
+        "theme",
+        "symbol",
+        "createdAt"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "theme": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "symbol": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "datetime"
+        }
+      }
+    },
+    "card": {
+      "type": "object",
+      "required": [
+        "deckId",
+        "front",
+        "back",
+        "box",
+        "due",
+        "createdAt"
+      ],
+      "properties": {
+        "deckId": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "front": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "back": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "box": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "description": "Its Leitner box: 1 is due daily, 5 every two weeks."
+        },
+        "due": {
+          "type": "string",
+          "format": "datetime"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "datetime"
+        }
+      }
+    },
+    "streak": {
+      "type": "object",
+      "description": "One record, id \"streak\".",
+      "required": [
+        "days"
+      ],
+      "properties": {
+        "days": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lastStudied": {
+          "type": "string",
+          "format": "datetime"
+        }
+      }
+    }
+  }
 }

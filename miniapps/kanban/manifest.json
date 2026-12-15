@@ -10,5 +10,182 @@
   },
   "main": "App.tsx",
   "permissions": [],
-  "network": []
+  "network": [],
+  "data": {
+    "board": {
+      "type": "object",
+      "description": "A board and its columns; its cards are \"card\" records.",
+      "required": [
+        "name",
+        "color",
+        "symbol",
+        "labels",
+        "columns",
+        "createdAt"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "color": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "symbol": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "labels": {
+          "type": "array",
+          "maxLength": 50,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "color"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "color": {
+                "type": "string",
+                "maxLength": 30
+              }
+            }
+          }
+        },
+        "columns": {
+          "type": "array",
+          "maxLength": 50,
+          "description": "In display order.",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "color",
+              "cardIds",
+              "archived"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "color": {
+                "type": "string",
+                "maxLength": 30
+              },
+              "cardIds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "description": "Order of the column's unarchived cards."
+              },
+              "archived": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "datetime"
+        }
+      }
+    },
+    "card": {
+      "type": "object",
+      "required": [
+        "boardId",
+        "columnId",
+        "title",
+        "description",
+        "labelIds",
+        "checklist",
+        "archived",
+        "createdAt"
+      ],
+      "properties": {
+        "boardId": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "columnId": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "labelIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 40
+          }
+        },
+        "assigneeId": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "due": {
+          "type": "string",
+          "format": "datetime",
+          "description": "The start of the day it's due."
+        },
+        "checklist": {
+          "type": "array",
+          "maxLength": 200,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "text",
+              "done"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 1000
+              },
+              "done": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "datetime"
+        }
+      }
+    }
+  }
 }

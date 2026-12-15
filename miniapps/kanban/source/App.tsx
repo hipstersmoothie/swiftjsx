@@ -7,7 +7,7 @@ import {
   SwipeActions, ContextMenu, ContentUnavailable, withAnimation, format,
 } from "swiftjsx";
 import { activeColumns, boardColors, cardCount, columnCards, type Board } from "./model";
-import { deleteBoard, useKanban } from "./store";
+import { deleteBoard, useBoards } from "./store";
 import { BoardIcon } from "./ui";
 import { BoardScreen } from "./BoardScreen";
 import { BoardForm } from "./forms";
@@ -22,7 +22,7 @@ export function KanbanApp() {
 
 function BoardsScreen() {
   const nav = useNavigation();
-  const boards = useKanban((s) => s.boards);
+  const boards = useBoards();
   const [creating, setCreating] = useState(false);
   /** Edit (a board) or delete (confirm first). */
   const [editing, setEditing] = useState<Board | null>(null);
