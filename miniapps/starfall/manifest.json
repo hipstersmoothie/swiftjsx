@@ -1,0 +1,14 @@
+{
+  "id": "dev.swiftjsx.starfall",
+  "name": "Starfall",
+  "version": "1.0.0",
+  "description": "Drop comets through a field of planets: catch stars, dodge the vortex, land in the far cups. Scene2D physics, contacts, particles, sound and a best score",
+  "sdkVersion": 1,
+  "icon": {
+    "symbol": "sparkles",
+    "color": "indigo"
+  },
+  "main": "App.tsx",
+  "permissions": [],
+  "network": []
+}
