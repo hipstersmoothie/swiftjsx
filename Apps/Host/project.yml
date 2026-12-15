@@ -83,6 +83,7 @@ targets:
         INFOPLIST_KEY_NSMicrophoneUsageDescription: Gadgets you allow to use the microphone record and hear sound (a tuner, voice memos) while you use them.
         INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: Gadgets you allow to listen turn what you say into text, on your phone where it can.
         INFOPLIST_KEY_NSMotionUsageDescription: Gadgets use the phone's motion for tilt and parallax effects.
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: Gadgets you play together with connect straight to phones on the same Wi-Fi.
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
       configs:

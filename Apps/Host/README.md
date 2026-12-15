@@ -168,3 +168,23 @@ iPhone 15 Pro Max (no JIT), first run:
 | Memory | 25 MB at launch; 57–87 MB with a small app open, 262 MB with recipes (images); 164–198 MB in the create screen; ~90–100 MB after closing |
 | 40 open/close cycles | 25 s; 98 → 115 MB (no steady growth) |
 | 200 cycles (`--cycle 200`, logs malloc, threads, runtimes still alive) | flat: 75 MB after each collection, 179 MB before one; closed runtimes freed; 10 threads |
+
+## Privacy manifests
+
+The app and both extensions carry a `PrivacyInfo.xcprivacy` (App Store Connect rejects
+uploads, TestFlight ones too, that use required-reason APIs without one). They declare
+no tracking, no collected data, and two API reasons: UserDefaults for the app's own
+settings (`CA92.1`) and file timestamps of files in the container and App Group
+(`C617.1`). When code changes, check a Release build for new required-reason symbols:
+
+```sh
+cd build/device/Build/Products/Release-iphoneos
+for b in Host.app/Host Host.app/PlugIns/Widgets.appex/Widgets Host.app/PlugIns/Share.appex/Share; do nm -u "$b"; done | grep -E \
+  '_(f?l?stat|fstatat|getattrlist\w*|mach_absolute_time|f?statv?fs)$|UserDefaults|systemUptime|ModificationDate|CreationDate|VolumeAvailable|SystemFree|activeInputModes'
+```
+
+Lottie ships its own manifest. iroh's Rust code adds only `fstat` (file sizes, covered
+by `C617.1`). Release builds don't allow plain http to the local network
+(`NSAllowsLocalNetworking` is Debug only), so a custom provider on a Mac (Ollama, LM
+Studio) works from Debug builds only for now; allowing it in Release would also open
+local http to guests that declare such hosts, which is the guest network policy's call.

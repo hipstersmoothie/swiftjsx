@@ -644,7 +644,9 @@ Next:
    Core Image filters, files), motion polish (celebrations, particle layers, hero
    transitions, animated text, Lottie) and multiplayer rooms over iroh (§7). Docs topics
    "audio", "intelligence", "games", "create", "motion" and "multiplayer"; templates
-   `arcade-2d` and `play-together`. No eval prompts for these yet.
+   `arcade-2d` and `play-together`. Eval prompts for each (`drum-machine`, `dinner-ai`,
+   `flappy`, `sketchpad`, `streak`, `tap-race`): DeepSeek 6/6 after steering games to
+   Scene2D.
 6. **On the phone, when Andrew's around** (after the App Group is on, for the first three):
    tap a widget button; let a background refresh happen (or trigger it from Xcode, see
    `Apps/Host/README.md`); add the Control Center control and tap it; run "Run Gadget
@@ -664,3 +666,8 @@ Next:
    - Run `ai.generate` on a phone with Apple Intelligence (an iPhone 15 Pro or later), and `removeBackground` on a photo.
    - Draw with a finger (and Apple Pencil on an iPad) in `<DrawingCanvas>`.
    - **Multiplayer on two phones:** open the `play-together` template, share the invite by Messages, tap it on the other phone, play a game. Try it on the same Wi-Fi and with one phone on cellular (then traffic may go through n0's relays).
+7. **M7 so far:** privacy manifests for the app and both extensions (required-reason
+   APIs audited from the Release binaries, `Apps/Host/README.md`) and the Local Network
+   usage string (multiplayer on the same Wi-Fi). Release builds still refuse plain http
+   to the local network, so local model servers (Ollama, LM Studio) only work from Debug
+   builds; opening that in Release also opens it to guests (open question 3).
