@@ -1,0 +1,14 @@
+{
+  "id": "dev.swiftjsx.oddoneout",
+  "name": "Odd One Out",
+  "version": "1.0.0",
+  "description": "A party game for phones in the same room: everyone gets the same secret word except one player, who gets a close cousin. Give clues, vote, reveal. Rooms, shared state, messages, presence, invites",
+  "sdkVersion": 1,
+  "icon": {
+    "symbol": "person.3.sequence.fill",
+    "color": "purple"
+  },
+  "main": "App.tsx",
+  "permissions": ["multiplayer"],
+  "network": []
+}
