@@ -7,7 +7,7 @@ import { startOfDay, startOfTomorrow } from "date-fns";
 import { useTodos, inScope, sortTodos, updateTodo } from "./store";
 
 function TodayWidget({ family, date }: WidgetProps) {
-  const todos = useTodos((s) => s.todos);
+  const todos = useTodos();
   // The entry's day (the timeline has one for tomorrow, shown from midnight).
   const today = startOfDay(date).getTime();
   const due = sortTodos(todos.filter((t) => !t.done && inScope(t, { kind: "today" }, today)));

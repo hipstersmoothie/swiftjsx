@@ -1,10 +1,9 @@
-// Lists and todos in zustand (with immer), persisted to localStorage. Actions
-// are plain functions next to the store, so components don't select them.
-import { create } from "zustand";
-import { persist, createJSONStorage } from "zustand/middleware";
-import { immer } from "zustand/middleware/immer";
-import { addDays, startOfToday } from "date-fns";
-import type { Color } from "swiftjsx";
+// Lists and todos are records of the "list" and "todo" types in manifest.json's
+// "data", kept with useCollection: saved on the phone right away and synced to the
+// person's atproto account when they're signed in. Components read them through
+// the hooks below, which turn records into the shapes the screens use.
+import { useCollection, collection, type Color, type Item, type GadgetData } from "swiftjsx";
+import { addDays, startOfDay, startOfToday } from "date-fns";
 
 export type TodoList = { id: string; name: string; color: Color; icon: string };
 
@@ -31,83 +30,115 @@ export const smartLists: { scope: Scope; name: string; icon: string; color: Colo
   { scope: { kind: "all" }, name: "All", icon: "tray.2.fill", color: "gray" },
 ];
 
-type State = { lists: TodoList[]; todos: Todo[] };
+// MARK: Records ↔ the app's shapes
 
-function newTodo(listId: string, title: string, extra: Partial<Todo> = {}): Todo {
-  return { id: crypto.randomUUID(), listId, title, notes: "", done: false, flagged: false, due: null, createdAt: Date.now(), ...extra };
-}
+type TodoRecord = GadgetData["todo"];
 
-// What a first launch looks like (persisted state replaces it afterwards).
-function seed(): State {
-  const day = (n: number) => addDays(startOfToday(), n).getTime();
+function toTodo(item: Item<TodoRecord>): Todo {
+  const v = item.value;
   return {
-    lists: [
-      { id: INBOX, name: "Inbox", color: "cyan", icon: "tray.fill" },
-      { id: "work", name: "Work", color: "indigo", icon: "briefcase.fill" },
-      { id: "personal", name: "Personal", color: "green", icon: "house.fill" },
-    ],
-    todos: [
-      newTodo(INBOX, "Swipe right to flag, left to delete", { due: day(0) }),
-      newTodo(INBOX, "Long-press a todo for more actions"),
-      newTodo("work", "Review pull requests", { due: day(-1), flagged: true }),
-      newTodo("work", "Prepare the sprint demo", { due: day(1) }),
-      newTodo("work", "Update the roadmap", { done: true }),
-      newTodo("personal", "Buy groceries", { due: day(0), notes: "Milk, eggs, coffee" }),
-      newTodo("personal", "Book a dentist appointment", { due: day(5) }),
-      newTodo("personal", "Call Mom", { flagged: true }),
-      newTodo("personal", "Water the plants", { done: true }),
-    ],
+    id: item.id,
+    listId: v.listId,
+    title: v.title,
+    notes: v.notes ?? "",
+    done: v.done,
+    flagged: v.flagged,
+    due: v.due ? startOfDay(new Date(v.due)).getTime() : null,
+    createdAt: new Date(v.createdAt).getTime(),
   };
 }
 
-export const useTodos = create<State>()(
-  persist(
-    immer(() => seed()),
-    { name: "todos", version: 1, storage: createJSONStorage(() => localStorage) },
-  ),
-);
+function toRecord(todo: Omit<Todo, "id">): TodoRecord {
+  const { due, createdAt, ...rest } = todo;
+  return { ...rest, createdAt: new Date(createdAt).toISOString(), ...(due === null ? {} : { due: new Date(due).toISOString() }) };
+}
 
-// Save the first launch's todos right away, so their ids stay the same from
-// one run to the next (the widget's buttons name todos by id).
-if (localStorage.getItem("todos") === null) useTodos.setState({});
+const toList = (item: Item<GadgetData["list"]>): TodoList => ({ id: item.id, ...item.value, color: item.value.color as Color });
 
-// MARK: Actions (immer: mutate the draft)
+/** Newest first (the screens sort open todos above done ones, keeping this order). */
+const newestFirst = (todos: Todo[]) => todos.sort((a, b) => b.createdAt - a.createdAt);
+
+export function useTodos(): Todo[] {
+  return newestFirst(useCollection("todo").items.map(toTodo));
+}
+
+export function useLists(): TodoList[] {
+  return useCollection("list").items.map(toList);
+}
+
+/** The todos outside a component (Shortcuts actions). */
+export function allTodos(): Todo[] {
+  return newestFirst(collection("todo").items.map(toTodo));
+}
+
+// MARK: First launch
+
+// The first launch's lists and todos, with fixed ids: the widget's buttons name
+// todos by id, and a second device that seeds too merges into the same records.
+function seed() {
+  if (collection("list").items.length > 0 || localStorage.getItem("seeded")) return;
+  localStorage.setItem("seeded", "1");
+  const lists = collection("list");
+  lists.put(INBOX, { name: "Inbox", color: "cyan", icon: "tray.fill" });
+  lists.put("work", { name: "Work", color: "indigo", icon: "briefcase.fill" });
+  lists.put("personal", { name: "Personal", color: "green", icon: "house.fill" });
+  const day = (n: number) => addDays(startOfToday(), n).getTime();
+  const starters: [string, string, Partial<Todo>][] = [
+    [INBOX, "Swipe right to flag, left to delete", { due: day(0) }],
+    [INBOX, "Long-press a todo for more actions", {}],
+    ["work", "Review pull requests", { due: day(-1), flagged: true }],
+    ["work", "Prepare the sprint demo", { due: day(1) }],
+    ["work", "Update the roadmap", { done: true }],
+    ["personal", "Buy groceries", { due: day(0), notes: "Milk, eggs, coffee" }],
+    ["personal", "Book a dentist appointment", { due: day(5) }],
+    ["personal", "Call Mom", { flagged: true }],
+    ["personal", "Water the plants", { done: true }],
+  ];
+  const now = Date.now();
+  starters.forEach(([listId, title, extra], i) => {
+    // Older first, so the list shows them in this order (newest first).
+    const todo = { listId, title, notes: "", done: false, flagged: false, due: null, createdAt: now - i * 1000, ...extra };
+    collection("todo").put(`starter-${i + 1}`, toRecord(todo));
+  });
+}
+seed();
+
+// MARK: Changes
 
 export function addTodo(title: string, scope: Scope, today: number) {
   // Smart lists add to the Inbox, set up so the new todo shows where it was added.
-  const todo = newTodo(scope.kind === "list" ? scope.listId : INBOX, title, {
-    flagged: scope.kind === "flagged",
-    due: scope.kind === "today" ? today : null,
-  });
-  useTodos.setState((s) => {
-    s.todos.unshift(todo);
-  });
+  collection("todo").add(
+    toRecord({
+      listId: scope.kind === "list" ? scope.listId : INBOX,
+      title,
+      notes: "",
+      done: false,
+      flagged: scope.kind === "flagged",
+      due: scope.kind === "today" ? today : null,
+      createdAt: Date.now(),
+    }),
+  );
 }
 
 export function updateTodo(id: string, changes: Partial<Omit<Todo, "id">>) {
-  useTodos.setState((s) => {
-    const todo = s.todos.find((t) => t.id === id);
-    if (todo) Object.assign(todo, changes);
-  });
+  const todos = collection("todo");
+  const item = todos.get(id);
+  if (item) todos.put(id, toRecord({ ...toTodo(item), ...changes }));
 }
 
 export function deleteTodos(ids: string[]) {
-  useTodos.setState((s) => {
-    s.todos = s.todos.filter((t) => !ids.includes(t.id));
-  });
+  const todos = collection("todo");
+  ids.forEach((id) => todos.remove(id));
 }
 
 export function addList(list: Omit<TodoList, "id">) {
-  useTodos.setState((s) => {
-    s.lists.push({ id: crypto.randomUUID(), ...list });
-  });
+  collection("list").add(list);
 }
 
 export function deleteList(id: string) {
-  useTodos.setState((s) => {
-    s.lists = s.lists.filter((l) => l.id !== id);
-    s.todos = s.todos.filter((t) => t.listId !== id);
-  });
+  collection("list").remove(id);
+  const todos = collection("todo");
+  todos.items.filter((t) => t.value.listId === id).forEach((t) => todos.remove(t.id));
 }
 
 // MARK: Queries

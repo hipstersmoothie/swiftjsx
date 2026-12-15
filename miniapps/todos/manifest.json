@@ -2,7 +2,7 @@
   "id": "dev.swiftjsx.todos",
   "name": "Todos",
   "version": "1.0.0",
-  "description": "zustand + localStorage, swipe actions, search",
+  "description": "useCollection (synced to your atproto account), swipe actions, search, a widget and Siri",
   "sdkVersion": 1,
   "icon": {
     "symbol": "checklist",
@@ -11,6 +11,71 @@
   "main": "App.tsx",
   "permissions": [],
   "network": [],
+  "data": {
+    "list": {
+      "type": "object",
+      "description": "A list of todos.",
+      "required": [
+        "name",
+        "color",
+        "icon"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "color": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "icon": {
+          "type": "string",
+          "maxLength": 60
+        }
+      }
+    },
+    "todo": {
+      "type": "object",
+      "required": [
+        "listId",
+        "title",
+        "done",
+        "flagged",
+        "createdAt"
+      ],
+      "properties": {
+        "listId": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "The id of its list."
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 10000
+        },
+        "done": {
+          "type": "boolean"
+        },
+        "flagged": {
+          "type": "boolean"
+        },
+        "due": {
+          "type": "string",
+          "format": "datetime",
+          "description": "The start of the day it's due."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "datetime"
+        }
+      }
+    }
+  },
   "widgets": [
     {
       "id": "today",

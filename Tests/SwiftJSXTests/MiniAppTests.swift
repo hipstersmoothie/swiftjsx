@@ -27,7 +27,13 @@ import SwiftJSXHost
             #expect(app.sources[app.manifest.main] != nil, "\(name): no \(app.manifest.main)")
             let build = try await compiler.build(files: app.buildFiles, entry: MiniApp.entryFile)
             #expect(build.errors.isEmpty, "\(name): \(build.errors)")
-            let types = try await checker.check(files: app.sources, all: true)
+            // With the types its manifest's data and lexicons generate (as in the editor).
+            var files = app.sources
+            if !app.manifest.data.isEmpty || !app.manifest.lexicons.isEmpty {
+                let docs = try await LexiconLibrary.shared.resolveAll(app.manifest.lexicons.keys.sorted())
+                files[MiniAppManifest.dataTypesFile] = DataSchema(types: app.manifest.data, lexicons: app.manifest.lexicons, docs: docs).typeScript()
+            }
+            let types = try await checker.check(files: files, all: true)
             #expect(types.errors.isEmpty, "\(name): \(types.errors)")
         }
     }

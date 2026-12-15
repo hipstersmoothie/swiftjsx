@@ -1,7 +1,7 @@
 import {
   useNavigation, useEnvironment, withAnimation, HStack, VStack, Text, Image, Label, Button, Spacer, Divider, SwipeActions, ContextMenu, Menu,
 } from "swiftjsx";
-import { useTodos, updateTodo, deleteTodos, type Todo } from "./store";
+import { useLists, updateTodo, deleteTodos, type Todo } from "./store";
 import { dueLabel, duePresets } from "./dates";
 import { TodoDetail } from "./TodoDetail";
 
@@ -9,7 +9,7 @@ import { TodoDetail } from "./TodoDetail";
 export function TodoRow({ todo, today, showList }: { todo: Todo; today: number; showList?: boolean }) {
   const nav = useNavigation();
   const { weekStartsOn } = useEnvironment().locale;
-  const lists = useTodos((s) => s.lists);
+  const lists = useLists();
   const list = lists.find((l) => l.id === todo.listId);
   const due = todo.due === null ? null : dueLabel(todo.due, today);
   const overdue = !!due?.overdue && !todo.done;

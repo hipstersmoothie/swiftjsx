@@ -5,7 +5,7 @@ import {
   Navigator, useNavigation, useToday, format, withAnimation, Screen, ToolbarItem, List, Section, HStack, Text, Image, IconTile, Label,
   Button, Spacer, SwipeActions, Alert, ContentUnavailable, type Color,
 } from "swiftjsx";
-import { useTodos, deleteList, inScope, matchesSearch, smartLists, sortTodos, INBOX, type Scope, type TodoList } from "./store";
+import { useTodos, useLists, deleteList, inScope, matchesSearch, smartLists, sortTodos, INBOX, type Scope, type TodoList } from "./store";
 import { TodosScreen } from "./TodosScreen";
 import { TodoRow } from "./TodoRow";
 import { NewListSheet } from "./NewListSheet";
@@ -21,8 +21,8 @@ export function TodosApp() {
 function HomeScreen() {
   const nav = useNavigation();
   const today = useToday();
-  const lists = useTodos((s) => s.lists);
-  const todos = useTodos((s) => s.todos);
+  const lists = useLists();
+  const todos = useTodos();
   const [search, setSearch] = useState("");
   const [scope, setScope] = useState<SearchScope>("all");
   const [addingList, setAddingList] = useState(false);
@@ -148,8 +148,8 @@ const SEARCH_SCOPES: { value: SearchScope; label: string }[] = [
 ];
 
 function SearchResults({ query, scope, today }: { query: string; scope: SearchScope; today: number }) {
-  const lists = useTodos((s) => s.lists);
-  const todos = useTodos((s) => s.todos);
+  const lists = useLists();
+  const todos = useTodos();
   const q = query.toLowerCase();
   const inSearchScope = (done: boolean) => scope === "all" || (scope === "done") === done;
   const groups = lists

@@ -3,7 +3,7 @@ import { format } from "date-fns";
 import {
   useNavigation, useEnvironment, useToday, Screen, Form, Section, TextField, Toggle, Picker, Button, ConfirmationDialog,
 } from "swiftjsx";
-import { useTodos, updateTodo, deleteTodos } from "./store";
+import { useTodos, useLists, updateTodo, deleteTodos } from "./store";
 import { dueOptions } from "./dates";
 
 /** Edits one todo. Changes save as you make them. */
@@ -11,8 +11,8 @@ export function TodoDetail({ id }: { id: string }) {
   const nav = useNavigation();
   const today = useToday();
   const { weekStartsOn } = useEnvironment().locale;
-  const todo = useTodos((s) => s.todos.find((t) => t.id === id));
-  const lists = useTodos((s) => s.lists);
+  const todo = useTodos().find((t) => t.id === id);
+  const lists = useLists();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   if (!todo) return <Screen title="Details" titleDisplayMode="inline" />;

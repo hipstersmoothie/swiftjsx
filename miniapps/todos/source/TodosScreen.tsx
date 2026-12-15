@@ -3,7 +3,7 @@ import {
   useToday, format, withAnimation, Screen, ToolbarItem, List, Section, Picker, HStack, Image, TextField, Button,
   ConfirmationDialog, ContentUnavailable, type Color, type HostInstance,
 } from "swiftjsx";
-import { useTodos, addTodo, deleteTodos, inScope, matchesSearch, scopeName, smartLists, sortTodos, type Scope } from "./store";
+import { useTodos, useLists, addTodo, deleteTodos, inScope, matchesSearch, scopeName, smartLists, sortTodos, type Scope } from "./store";
 import { TodoRow } from "./TodoRow";
 
 type Filter = "all" | "active" | "done";
@@ -16,8 +16,8 @@ const filters: { value: Filter; label: string }[] = [
 /** One list, or a smart list (Today, Flagged, All). */
 export function TodosScreen({ scope }: { scope: Scope }) {
   const today = useToday();
-  const lists = useTodos((s) => s.lists);
-  const todos = useTodos((s) => s.todos);
+  const lists = useLists();
+  const todos = useTodos();
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
   const [confirmingClear, setConfirmingClear] = useState(false);
