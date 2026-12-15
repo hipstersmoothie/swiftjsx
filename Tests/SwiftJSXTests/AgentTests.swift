@@ -490,7 +490,8 @@ export default function App() {
         ])
         let agent = Agent(session: session, model: testModel, provider: provider)
         #expect(await agent.send("a list app") == .finished)
-        #expect(session.app.sources.keys.sorted() == ["App.tsx", "model.ts"])
+        #expect(session.app.sources.keys.sorted() == ["App.tsx"])
+        #expect(session.app.manifest.data.keys.sorted() == ["item"])
         #expect(session.problems.isEmpty, "\(session.problems)")
     }
 

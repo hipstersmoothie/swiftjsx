@@ -29,7 +29,7 @@ let package = Package(
         .target(name: "SwiftJSXAtproto", dependencies: ["SwiftJSXHost"]),
         .executableTarget(name: "Demo", dependencies: ["SwiftJSX"]),
         // The agent's eval set, run on a Mac with a real model: `swift run AgentEval --help`.
-        .executableTarget(name: "AgentEval", dependencies: ["SwiftJSX", "SwiftJSXHost", "SwiftJSXAgent"]),
+        .executableTarget(name: "AgentEval", dependencies: ["SwiftJSX", "SwiftJSXHost", "SwiftJSXAgent", "SwiftJSXAtproto"]),
         .testTarget(name: "SwiftJSXTests", dependencies: ["SwiftJSX", "SwiftJSXCompiler", "SwiftJSXHost", "SwiftJSXAgent", "SwiftJSXAtproto"]),
     ],
     cxxLanguageStandard: .cxx20

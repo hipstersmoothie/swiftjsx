@@ -1,6 +1,7 @@
 import Foundation
 import SwiftJSX
 import SwiftJSXAgent
+import SwiftJSXAtproto
 import SwiftJSXHost
 
 /// Runs the agent on the eval prompts (evals/agent/prompts.json) with a real
@@ -67,6 +68,10 @@ struct AgentEval {
         let prompts = try EvalPrompt.load(from: root.appendingPathComponent("evals/agent/prompts.json"))
             .filter { only?.contains($0.id) ?? true }
         let storage = HostStorage(root: FileManager.default.temporaryDirectory.appendingPathComponent("agent-eval-\(UUID().uuidString)"))
+        // Signed out, like a new user: data stays local, public records come from the network.
+        let dataSync = DataSync()
+        GadgetDataStore.service = dataSync
+        LexiconLibrary.shared.resolver = LexiconLibrary.atprotoResolver(dataSync.resolver)
         print("\(model.name) (\(model.id)) on \(prompts.count) prompts")
 
         var results: [Result] = []

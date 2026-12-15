@@ -152,6 +152,9 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
         for (name, value) in unknownLexiconAccess.sorted(by: { $0.key < $1.key }) {
             out.append("lexicons.\(name): \"\(value)\" must be \"read\", \"write\" or \"publish\"")
         }
+        for (nsid, access) in lexicons.sorted(by: { $0.key < $1.key }) where access == .publish && !LexiconAccess.publishable.contains(nsid) {
+            out.append("lexicons.\(nsid): only \(LexiconAccess.publishable.joined(separator: ", ")) can be published; use \"read\" or \"write\"")
+        }
         for nsid in lexicons.keys.sorted() where !Lexicon.isNSID(nsid) {
             out.append("lexicons: \"\(nsid)\" isn't an NSID (like \"app.bsky.feed.post\")")
         }
@@ -200,6 +203,10 @@ public enum LexiconAccess: String, Codable, Sendable, Hashable, CaseIterable {
     case write
     /// Read, and write public records into the user's repo (posting to Bluesky). The user grants it.
     case publish
+
+    /// The lexicons a gadget may publish: gadg.at's sign-in can ask for these scopes
+    /// (its client metadata lists them; a PDS grants nothing else).
+    public static let publishable = ["app.bsky.feed.like", "app.bsky.feed.post", "app.bsky.graph.follow"]
 }
 
 /// A mini-app package: `manifest.json` plus its TypeScript in `source/`.

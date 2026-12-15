@@ -1,4 +1,5 @@
 import Foundation
+import SwiftJSXHost
 
 /// atproto OAuth for a public native client: PAR, PKCE (S256) and DPoP (ES256), from the
 /// phone, with no server of ours. The client id is a URL serving the client metadata
@@ -37,30 +38,24 @@ public struct OAuthClient: Sendable {
 
     /// Public writes a gadget may be granted ("publish" in its manifest), asked for
     /// only when one is: a PDS accepts only scopes listed verbatim in the client
-    /// metadata, so this is the menu. `repo:*` covers collections not listed.
-    public static let gadgatPublishScopes: [String: String] = [
-        "app.bsky.feed.post": "repo:app.bsky.feed.post?action=create&action=delete",
-        "app.bsky.feed.like": "repo:app.bsky.feed.like?action=create&action=delete",
-        "app.bsky.feed.repost": "repo:app.bsky.feed.repost?action=create&action=delete",
-        "app.bsky.graph.follow": "repo:app.bsky.graph.follow?action=create&action=delete",
-        "community.lexicon.calendar.event": "repo:community.lexicon.calendar.event?action=create&action=delete",
-        "community.lexicon.calendar.rsvp": "repo:community.lexicon.calendar.rsvp?action=create&action=delete",
-    ]
-    public static let gadgatAnyRepoScope = "repo:*"
+    /// metadata, so this is the menu (`LexiconAccess.publishable`). Adding one is a
+    /// metadata redeploy; there's deliberately no `repo:*` fallback.
+    public static let gadgatPublishScopes: [String: String] = Dictionary(uniqueKeysWithValues:
+        LexiconAccess.publishable.map { ($0, "repo:\($0)?action=create&action=delete") })
 
-    /// The scope that lets the user publish `collection`.
-    public static func publishScope(for collection: String) -> String {
-        gadgatPublishScopes[collection] ?? gadgatAnyRepoScope
+    /// The scope that lets the user publish `collection`, if it's on the menu.
+    public static func publishScope(for collection: String) -> String? {
+        gadgatPublishScopes[collection]
     }
 
     /// Every scope gadg.at may ask for: what its client metadata lists.
     public static var gadgatMetadataScope: String {
-        ([gadgatBaseScope] + gadgatPublishScopes.keys.sorted().map { gadgatPublishScopes[$0]! } + [gadgatAnyRepoScope]).joined(separator: " ")
+        ([gadgatBaseScope] + gadgatPublishScopes.keys.sorted().map { gadgatPublishScopes[$0]! }).joined(separator: " ")
     }
 
     /// The base scopes plus the public writes granted to gadgets (a step-up asks for these).
     public static func gadgatScope(publishing collections: Set<String> = []) -> String {
-        let extra = Set(collections.map(publishScope(for:)))
+        let extra = Set(collections.compactMap(publishScope(for:)))
         return ([gadgatBaseScope] + extra.sorted()).joined(separator: " ")
     }
 

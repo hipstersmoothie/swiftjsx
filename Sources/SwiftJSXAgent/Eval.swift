@@ -21,6 +21,22 @@ public struct EvalPrompt: Decodable, Sendable {
         public var widget: WidgetExpect?
         /// A Shortcuts action it must have that takes text: run with this input, it must say something.
         public var actionInput: String?
+        /// It keeps its data with useCollection, over types (or a lexicon) in the manifest.
+        public var data: Bool?
+        /// A lexicon the manifest must declare (any access).
+        public var lexicon: String?
+        /// Records loaded from the network show on screen (at least three longer texts).
+        public var records: Bool?
+
+        public init(nodes: [String]? = nil, anyText: [String]? = nil, network: String? = nil, widget: WidgetExpect? = nil,
+                    actionInput: String? = nil, data: Bool? = nil, lexicon: String? = nil, records: Bool? = nil) {
+            self.nodes = nodes; self.anyText = anyText; self.network = network; self.widget = widget
+            self.actionInput = actionInput; self.data = data; self.lexicon = lexicon; self.records = records
+        }
+    }
+
+    public init(id: String, prompt: String, expect: Expect) {
+        self.id = id; self.prompt = prompt; self.expect = expect
     }
 
     public struct WidgetExpect: Decodable, Sendable {
@@ -53,6 +69,25 @@ public struct EvalPrompt: Decodable, Sendable {
         }
         if let host = expect.network, !session.app.manifest.network.contains(host) {
             failures.append("\(host) isn't in the manifest's network list")
+        }
+        let source = session.app.sources.values.joined(separator: "\n")
+        if expect.data == true {
+            let m = session.app.manifest
+            if m.data.isEmpty && !m.lexicons.values.contains(.write) { failures.append("no data types in the manifest") }
+            if !source.contains("useCollection(") && !source.contains("collection(") { failures.append("doesn't keep its data with useCollection") }
+        }
+        if let nsid = expect.lexicon {
+            if session.app.manifest.lexicons[nsid] == nil { failures.append("\(nsid) isn't in the manifest's lexicons") }
+            if !source.contains(nsid) { failures.append("doesn't use \(nsid)") }
+        }
+        if expect.records == true {
+            // Loading takes a moment: look again for a few seconds. Posts are longer texts.
+            var loaded = false
+            for _ in 0..<20 {
+                if let tree = session.runtime?.viewTree(), tree.allText.filter({ $0.count >= 20 }).count >= 3 { loaded = true; break }
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+            if !loaded { failures.append("no records loaded on screen") }
         }
         if let wanted = expect.widget {
             failures += await widgetFailures(session, wanted)

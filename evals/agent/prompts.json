@@ -2,61 +2,158 @@
   {
     "id": "tip-calculator",
     "prompt": "A tip calculator: type the bill, pick the tip percentage, and split it between a number of people.",
-    "expect": { "nodes": ["TextField"], "anyText": ["tip"] }
+    "expect": {
+      "nodes": [
+        "TextField"
+      ],
+      "anyText": [
+        "tip"
+      ]
+    }
   },
   {
     "id": "todo",
     "prompt": "A to-do list where I can add tasks, tick them off, and swipe to delete. Keep them when I close the app.",
-    "expect": { "nodes": ["TextField|Button"] }
+    "expect": {
+      "nodes": [
+        "TextField|Button"
+      ],
+      "data": true
+    }
   },
   {
     "id": "habit-streaks",
     "prompt": "Track three habits (water, reading, exercise). Tap one to mark it done today, and show my current streak for each.",
-    "expect": { "anyText": ["water", "reading", "exercise", "streak"] }
+    "expect": {
+      "anyText": [
+        "water",
+        "reading",
+        "exercise",
+        "streak"
+      ],
+      "data": true
+    }
   },
   {
     "id": "pomodoro",
     "prompt": "A pomodoro timer: 25 minutes of focus, then a 5 minute break, with start, pause and reset, and a count of finished pomodoros today.",
-    "expect": { "anyText": ["25:00", "start"] }
+    "expect": {
+      "anyText": [
+        "25:00",
+        "start"
+      ]
+    }
   },
   {
     "id": "unit-converter",
     "prompt": "Convert between kilometers and miles, Celsius and Fahrenheit, and kilograms and pounds. Pick the kind, type a number, see the result.",
-    "expect": { "nodes": ["TextField"], "anyText": ["mile", "\"mi\"", "fahrenheit", "°f", "pound", "\"lb\""] }
+    "expect": {
+      "nodes": [
+        "TextField"
+      ],
+      "anyText": [
+        "mile",
+        "\"mi\"",
+        "fahrenheit",
+        "°f",
+        "pound",
+        "\"lb\""
+      ]
+    }
   },
   {
     "id": "flashcards",
     "prompt": "Flashcards to learn Spanish: show a word, tap to flip and see the English, then mark it right or wrong. Show my score. Include 10 starter words.",
-    "expect": { "anyText": ["score", "flip", "tap"] }
+    "expect": {
+      "anyText": [
+        "score",
+        "flip",
+        "tap"
+      ]
+    }
   },
   {
     "id": "expenses",
     "prompt": "An expense tracker: add an expense with an amount and a category, see the list, and a chart of spending by category this month.",
-    "expect": { "anyText": ["expense", "add"] }
+    "expect": {
+      "anyText": [
+        "expense",
+        "add"
+      ],
+      "data": true
+    }
   },
   {
     "id": "dice",
     "prompt": "A dice roller for board games: choose how many dice (1 to 6), roll them with a little animation and a haptic, and show the total.",
-    "expect": { "anyText": ["roll", "total"] }
+    "expect": {
+      "anyText": [
+        "roll",
+        "total"
+      ]
+    }
   },
   {
     "id": "weather",
     "prompt": "Show the current weather in London from the free Open-Meteo API: temperature, wind and a short description, with pull to refresh.",
-    "expect": { "anyText": ["london"], "network": "api.open-meteo.com" }
+    "expect": {
+      "anyText": [
+        "london"
+      ],
+      "network": "api.open-meteo.com"
+    }
   },
   {
     "id": "countdown",
     "prompt": "Countdowns to events I add (a name and a date), sorted by the soonest, showing how many days are left for each.",
-    "expect": { "nodes": ["Button"] }
+    "expect": {
+      "nodes": [
+        "Button"
+      ],
+      "data": true
+    }
+  },
+  {
+    "id": "bluesky-posts",
+    "prompt": "Show the latest Bluesky posts from an account: I type a handle (start with bsky.app) and see their recent posts, newest first, with when each was posted. Pull to refresh.",
+    "expect": {
+      "anyText": [
+        "bsky.app"
+      ],
+      "lexicon": "app.bsky.feed.post",
+      "records": true
+    }
   },
   {
     "id": "water",
     "prompt": "Track how many glasses of water I drink each day, with a goal of 8, and a Home Screen widget that shows today's count with a button to add a glass.",
-    "expect": { "nodes": ["Button"], "anyText": ["water", "glass"], "widget": { "anyText": ["8", "glass", "water"], "button": true } }
+    "expect": {
+      "nodes": [
+        "Button"
+      ],
+      "anyText": [
+        "water",
+        "glass"
+      ],
+      "widget": {
+        "anyText": [
+          "8",
+          "glass",
+          "water"
+        ],
+        "button": true
+      }
+    }
   },
   {
     "id": "siri-shopping",
     "prompt": "A shopping list. I also want to add items by asking Siri, without opening the app.",
-    "expect": { "nodes": ["Button|TextField"], "actionInput": "oat milk" }
+    "expect": {
+      "nodes": [
+        "Button|TextField"
+      ],
+      "actionInput": "oat milk",
+      "data": true
+    }
   }
 ]
