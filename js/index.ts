@@ -6,6 +6,7 @@
 export { render, withAnimation, openURL, canOpenURL, HostInstance } from "./renderer";
 export type { Frame, ScrollTarget, ScrollOptions } from "./renderer";
 export * from "./components";
+export * from "./scene3d";
 export { useNow, useToday, useDebouncedValue, useDebouncedCallback, useAppState, usePersistentState, format, type AppState } from "./kit";
 export { toast, configureToasts, type ToastOptions } from "./toast";
 export {

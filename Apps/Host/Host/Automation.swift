@@ -243,7 +243,7 @@ enum Automation {
     }
 
     private static func galleryShot(_ app: MiniApp, _ name: String, _ library: Library, to out: URL) async {
-        guard let running = await library.open(app) else { log("gallery: \(name) didn't open"); return }
+        guard let running = await library.open(app) else { log("gallery: \(name) didn't open: \(library.alert ?? "")"); return }
         _ = await until { running.runtime.lastCommit != nil || running.runtime.error != nil }
         // Sheet animation, fonts, images and network (weather).
         try? await Task.sleep(for: .seconds(4))

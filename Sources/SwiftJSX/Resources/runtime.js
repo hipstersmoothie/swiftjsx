@@ -15803,7 +15803,7 @@
                 if (hook == null) {
                   return;
                 }
-                var _ref = options || {}, _ref$host = _ref.host, host4 = _ref$host === void 0 ? "localhost" : _ref$host, nativeStyleEditorValidAttributes = _ref.nativeStyleEditorValidAttributes, _ref$path = _ref.path, path = _ref$path === void 0 ? "" : _ref$path, _ref$useHttps = _ref.useHttps, useHttps = _ref$useHttps === void 0 ? false : _ref$useHttps, _ref$port = _ref.port, port = _ref$port === void 0 ? 8097 : _ref$port, websocket = _ref.websocket, _ref$resolveRNStyle = _ref.resolveRNStyle, resolveRNStyle = _ref$resolveRNStyle === void 0 ? null : _ref$resolveRNStyle, _ref$retryConnectionD = _ref.retryConnectionDelay, retryConnectionDelay = _ref$retryConnectionD === void 0 ? 2e3 : _ref$retryConnectionD, _ref$isAppActive = _ref.isAppActive, isAppActive = _ref$isAppActive === void 0 ? function() {
+                var _ref = options || {}, _ref$host = _ref.host, host5 = _ref$host === void 0 ? "localhost" : _ref$host, nativeStyleEditorValidAttributes = _ref.nativeStyleEditorValidAttributes, _ref$path = _ref.path, path = _ref$path === void 0 ? "" : _ref$path, _ref$useHttps = _ref.useHttps, useHttps = _ref$useHttps === void 0 ? false : _ref$useHttps, _ref$port = _ref.port, port = _ref$port === void 0 ? 8097 : _ref$port, websocket = _ref.websocket, _ref$resolveRNStyle = _ref.resolveRNStyle, resolveRNStyle = _ref$resolveRNStyle === void 0 ? null : _ref$resolveRNStyle, _ref$retryConnectionD = _ref.retryConnectionDelay, retryConnectionDelay = _ref$retryConnectionD === void 0 ? 2e3 : _ref$retryConnectionD, _ref$isAppActive = _ref.isAppActive, isAppActive = _ref$isAppActive === void 0 ? function() {
                   return true;
                 } : _ref$isAppActive, onSettingsUpdated = _ref.onSettingsUpdated, _ref$isReloadAndProfi = _ref.isReloadAndProfileSupported, isReloadAndProfileSupported = _ref$isReloadAndProfi === void 0 ? getIsReloadAndProfileSupported() : _ref$isReloadAndProfi, isProfiling = _ref.isProfiling, onReloadAndProfile2 = _ref.onReloadAndProfile, onReloadAndProfileFlagsReset2 = _ref.onReloadAndProfileFlagsReset;
                 var protocol = useHttps ? "wss" : "ws";
@@ -15829,7 +15829,7 @@
                   }
                 }
                 var messageListeners = [];
-                var uri = protocol + "://" + host4 + ":" + port + prefixedPath;
+                var uri = protocol + "://" + host5 + ":" + port + prefixedPath;
                 var ws = websocket ? websocket : new window.WebSocket(uri);
                 ws.onclose = handleClose;
                 ws.onerror = handleFailed;
@@ -34922,11 +34922,11 @@ Content-Type: ${value.type || "application/octet-stream"}\r
   var import_react_devtools_core = __toESM(require_backend(), 1);
   (0, import_react_devtools_core.initialize)();
   var connected = false;
-  globalThis.__swiftjsx_connectDevTools = (host4, port = 8097) => {
+  globalThis.__swiftjsx_connectDevTools = (host5, port = 8097) => {
     if (connected) return;
     connected = true;
     (0, import_react_devtools_core.connectToDevTools)({
-      host: host4,
+      host: host5,
       port,
       retryConnectionDelay: 3e3
     });
@@ -34965,6 +34965,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     Background: () => Background,
     Badge: () => Badge,
     BarMark: () => BarMark,
+    Box: () => Box,
     Button: () => Button,
     CameraView: () => CameraView,
     Canvas: () => Canvas,
@@ -34973,10 +34974,12 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     Chip: () => Chip,
     Circle: () => Circle,
     ColorPicker: () => ColorPicker,
+    Cone: () => Cone,
     ConfirmationDialog: () => ConfirmationDialog,
     ConfirmationDialogHost: () => ConfirmationDialogHost,
     ContentUnavailable: () => ContentUnavailable,
     ContextMenu: () => ContextMenu,
+    Cylinder: () => Cylinder,
     DatePicker: () => DatePicker,
     Divider: () => Divider,
     EditButton: () => EditButton,
@@ -34985,6 +34988,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     Form: () => Form,
     Grid: () => Grid,
     GridRow: () => GridRow,
+    Group: () => Group,
     HStack: () => HStack,
     HostInstance: () => HostInstance,
     IconTile: () => IconTile,
@@ -34995,6 +34999,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     LazyHStack: () => LazyHStack,
     LazyVGrid: () => LazyVGrid,
     LazyVStack: () => LazyVStack,
+    Light: () => Light,
     LineMark: () => LineMark,
     List: () => List,
     MapAnnotation: () => MapAnnotation,
@@ -35005,6 +35010,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     Marker: () => Marker,
     Menu: () => Menu,
     MenuLabel: () => MenuLabel,
+    Model: () => Model,
     NativeView: () => NativeView,
     NavigationPage: () => NavigationPage,
     NavigationRow: () => NavigationRow,
@@ -35015,9 +35021,11 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     Overlay: () => Overlay,
     PageIndicator: () => PageIndicator,
     Pager: () => Pager,
+    Particles: () => Particles,
     Path: () => Path,
     Picker: () => Picker,
     PickerHost: () => PickerHost,
+    Plane: () => Plane,
     PointMark: () => PointMark,
     Polyline: () => Polyline,
     Portal: () => Portal,
@@ -35028,6 +35036,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     RoundedRectangle: () => RoundedRectangle,
     RuleMark: () => RuleMark,
     SafeAreaInset: () => SafeAreaInset,
+    Scene3D: () => Scene3D,
     Screen: () => Screen,
     ScrollView: () => ScrollView,
     Section: () => Section,
@@ -35038,6 +35047,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     SheetHost: () => SheetHost,
     Slider: () => Slider,
     Spacer: () => Spacer,
+    Sphere: () => Sphere,
     SplitColumn: () => SplitColumn,
     Stepper: () => Stepper,
     SwipeActions: () => SwipeActions,
@@ -35045,6 +35055,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     TabAccessory: () => TabAccessory,
     TabView: () => TabView,
     Text: () => Text,
+    Text3D: () => Text3D,
     TextEditor: () => TextEditor,
     TextField: () => TextField,
     TimePicker: () => TimePicker,
@@ -35573,6 +35584,24 @@ Content-Type: ${value.type || "application/octet-stream"}\r
         __native.command(this.id, "capturePhoto", options, cb);
       });
     }
+    /**
+     * 3D entities only: a push (newton-seconds; a 1 kg body gains 1 m/s per
+     * unit) on a body with dynamic `physics`, and optionally a spin (`torque`).
+     */
+    applyImpulse(impulse, torque) {
+      __native.command(this.id, "applyImpulse", {
+        impulse,
+        torque: torque ?? null
+      }, 0);
+    }
+    /** 3D entities only: where it is now (physics moves bodies without re-rendering). */
+    getTransform() {
+      return new Promise((resolve) => {
+        const cb = nextCallback++;
+        callbacks.set(cb, resolve);
+        __native.command(this.id, "getTransform", null, cb);
+      });
+    }
     /** @internal */
     _measureInWindow() {
       return new Promise((resolve) => {
@@ -36076,6 +36105,20 @@ ${e.stack}` : String(e);
   var PointMark = host("PointMark");
   var RuleMark = host("RuleMark");
   var RectangleMark = host("RectangleMark");
+
+  // js/scene3d.ts
+  var host2 = (tag) => tag;
+  var Scene3D = host2("Scene3D");
+  var Box = host2("Box");
+  var Sphere = host2("Sphere");
+  var Plane = host2("Plane");
+  var Cylinder = host2("Cylinder");
+  var Cone = host2("Cone");
+  var Text3D = host2("Text3D");
+  var Model = host2("Model");
+  var Group = host2("Group");
+  var Light = host2("Light");
+  var Particles = host2("Particles");
 
   // js/kit.ts
   var import_compiler_runtime2 = __toESM(require_compiler_runtime(), 1);
@@ -37813,24 +37856,24 @@ ${e.stack}` : String(e);
   // js/native.ts
   var import_compiler_runtime5 = __toESM(require_compiler_runtime(), 1);
   var import_react6 = __toESM(require_react(), 1);
-  var host2 = globalThis;
+  var host3 = globalThis;
   function isNativeAvailable() {
-    return host2.native != null;
+    return host3.native != null;
   }
   var native = new Proxy({}, {
     get(_target, key) {
-      const n = host2.native;
+      const n = host3.native;
       if (n == null) {
         throw new Error(`native.${String(key)}: the native backend is off. Create the runtime with JSXRuntime(\u2026, native: NativeOptions(addonURL: \u2026)) (iOS: NativeOptions.embedded).`);
       }
       return n[key];
     },
     has(_target, key) {
-      return host2.native != null && key in host2.native;
+      return host3.native != null && key in host3.native;
     }
   });
   function onMain(fn) {
-    const hop = host2.__swiftjsx_mainHop;
+    const hop = host3.__swiftjsx_mainHop;
     if (typeof hop !== "function") {
       return Promise.reject(new Error("onMain() needs the native backend (JSXRuntime(\u2026, native: \u2026))"));
     }
@@ -37960,7 +38003,7 @@ ${e.stack}` : String(e);
     return console.error(e);
   }
   function defineNativeClass(name, spec) {
-    const registry = host2.__swiftjsx_nativeClasses ?? (host2.__swiftjsx_nativeClasses = /* @__PURE__ */ new Map());
+    const registry = host3.__swiftjsx_nativeClasses ?? (host3.__swiftjsx_nativeClasses = /* @__PURE__ */ new Map());
     const existing = registry.get(name);
     if (existing) {
       Object.assign(existing.table, spec.methods);
@@ -39966,7 +40009,7 @@ ${error.stack}` : String(error));
   // js/data.ts
   var import_compiler_runtime14 = __toESM(require_compiler_runtime(), 1);
   var import_react14 = __toESM(require_react(), 1);
-  function host3(name, args) {
+  function host4(name, args) {
     if (typeof __host === "undefined") {
       throw new Error("Gadget data (useCollection) only works in a gadget run by the gadg.at host.");
     }
@@ -39995,7 +40038,7 @@ ${error.stack}` : String(error));
         reject
       });
       try {
-        host3(name, {
+        host4(name, {
           ...args,
           callback
         });
@@ -40015,21 +40058,21 @@ ${error.stack}` : String(error));
       listen("data", (payload) => {
         const changed = entries.get(payload.collection);
         if (!changed) return;
-        changed.items = host3("data.list", {
+        changed.items = host4("data.list", {
           collection: payload.collection
         });
         changed.listeners.forEach((l) => l());
       });
     }
     const made = {
-      items: host3("data.list", {
+      items: host4("data.list", {
         collection: name
       }),
       listeners: /* @__PURE__ */ new Set(),
       collection: void 0
     };
     const refresh = () => {
-      made.items = host3("data.list", {
+      made.items = host4("data.list", {
         collection: name
       });
       made.listeners.forEach((l) => l());
@@ -40040,7 +40083,7 @@ ${error.stack}` : String(error));
       },
       get: (id) => made.items.find((item) => item.id === id),
       add(value) {
-        const item = host3("data.put", {
+        const item = host4("data.put", {
           collection: name,
           value
         });
@@ -40048,7 +40091,7 @@ ${error.stack}` : String(error));
         return item.id;
       },
       put(id, value) {
-        host3("data.put", {
+        host4("data.put", {
           collection: name,
           id,
           value
@@ -40062,7 +40105,7 @@ ${error.stack}` : String(error));
           ...current3.value,
           ...change
         };
-        host3("data.put", {
+        host4("data.put", {
           collection: name,
           id,
           value
@@ -40070,7 +40113,7 @@ ${error.stack}` : String(error));
         refresh();
       },
       remove(id) {
-        host3("data.remove", {
+        host4("data.remove", {
           collection: name,
           id
         });
@@ -40133,7 +40176,7 @@ ${error.stack}` : String(error));
         statusListeners.forEach((l) => l());
       });
     }
-    if (!status) status = host3("data.status", {});
+    if (!status) status = host4("data.status", {});
     return status;
   }
   function useSyncStatus() {
@@ -40151,7 +40194,7 @@ ${error.stack}` : String(error));
     return () => statusListeners.delete(listener);
   }
   function syncNow() {
-    host3("data.sync", {});
+    host4("data.sync", {});
   }
   async function listPublicRecords(collection2, options = {}) {
     return hostAsync("public.list", {
@@ -40298,14 +40341,14 @@ ${error.stack}` : String(error));
     });
   }
   function runningLiveActivities() {
-    return host3("activity.list", {});
+    return host4("activity.list", {});
   }
 
   // js/spotlight.ts
   var import_compiler_runtime15 = __toESM(require_compiler_runtime(), 1);
   var import_react15 = __toESM(require_react(), 1);
   function setSearchableItems(items) {
-    host3("spotlight.set", {
+    host4("spotlight.set", {
       items
     });
   }
@@ -40354,7 +40397,7 @@ ${error.stack}` : String(error));
     (0, import_react15.useEffect)(() => {
       const stop = listen("spotlightOpen", (payload) => handler.current(payload.id));
       try {
-        const opened = host3("spotlight.opened", {});
+        const opened = host4("spotlight.opened", {});
         if (opened) handler.current(opened);
       } catch {
       }

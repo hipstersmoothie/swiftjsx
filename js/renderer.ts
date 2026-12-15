@@ -112,6 +112,21 @@ export class HostInstance {
       __native.command(this.id, "capturePhoto", options, cb);
     });
   }
+  /**
+   * 3D entities only: a push (newton-seconds; a 1 kg body gains 1 m/s per
+   * unit) on a body with dynamic `physics`, and optionally a spin (`torque`).
+   */
+  applyImpulse(impulse: [number, number, number], torque?: [number, number, number]): void {
+    __native.command(this.id, "applyImpulse", { impulse, torque: torque ?? null }, 0);
+  }
+  /** 3D entities only: where it is now (physics moves bodies without re-rendering). */
+  getTransform(): Promise<{ position: [number, number, number]; rotation: [number, number, number] } | null> {
+    return new Promise((resolve) => {
+      const cb = nextCallback++;
+      callbacks.set(cb, resolve as (v: unknown) => void);
+      __native.command(this.id, "getTransform", null, cb);
+    });
+  }
   /** @internal */ _measureInWindow(): Promise<Frame> {
     return new Promise((resolve) => {
       const cb = nextCallback++;

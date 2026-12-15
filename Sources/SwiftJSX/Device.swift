@@ -56,7 +56,7 @@ enum DeviceCommands {
 
 /// A date from JS: an ISO 8601 string or milliseconds since 1970.
 func jsDate(_ value: Any?) -> Date? {
-    if let ms = value as? NSNumber, !(value is Bool) { return Date(timeIntervalSince1970: ms.doubleValue / 1000) }
+    if let ms = value as? NSNumber, CFGetTypeID(ms) != CFBooleanGetTypeID() { return Date(timeIntervalSince1970: ms.doubleValue / 1000) }
     guard let string = value as? String else { return nil }
     let full = ISO8601DateFormatter()
     full.formatOptions = [.withInternetDateTime, .withFractionalSeconds]

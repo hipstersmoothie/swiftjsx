@@ -245,6 +245,8 @@ public final class JSXRuntime {
     @ObservationIgnored private lazy var device = DeviceServices()
     /// `<CameraView>`s that are showing, for `capturePhoto` on their refs.
     @ObservationIgnored lazy var cameras = CameraRegistry()
+    /// `<Scene3D>`s that are showing, for entity refs (`applyImpulse`, `getTransform`).
+    @ObservationIgnored var scenes = NSHashTable<SceneModelBox>.weakObjects()
     /// AsyncStorage: the guest's own folder, or the app's.
     @ObservationIgnored private let asyncStorage: KeyValueFiles
     #if os(iOS)
@@ -410,6 +412,13 @@ public final class JSXRuntime {
             // VoiceOver reads it out (a toast, a finished upload).
             AccessibilityNotification.Announcement(args["text"] as? String ?? "").post()
             engine.resolve(callback: callback, value: NSNull())
+        case "applyImpulse", "getTransform":
+            let scene = scenes.allObjects.compactMap(\.model).first { $0.entity(for: node.id) != nil }
+            if name == "applyImpulse" {
+                _ = scene?.applyImpulse(node.id, vector(args["impulse"]) ?? .zero, torque: vector(args["torque"]))
+            } else {
+                engine.resolve(callback: callback, value: scene?.transform(of: node.id) ?? NSNull())
+            }
         case "capturePhoto":
             cameras.capture(node.id, maxSize: CGFloat((args["maxSize"] as? NSNumber)?.doubleValue ?? 1600)) { [engine] result in
                 switch result {
