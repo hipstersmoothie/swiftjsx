@@ -132,6 +132,56 @@ import SwiftJSXHost
         #expect(Self.hasOrange(image))
     }
 
+    @Test func aWidgetButtonCompletesATodo() async throws {
+        let app = try MiniApp.load(from: MiniAppTests.folder.appendingPathComponent("todos"))
+        let storage = HostStorage(root: root)
+        let compiler = GuestCompiler(mode: .production, cacheDirectory: storage.buildCache)
+        let before = try await WidgetRenderer.render(app, widget: "today", family: "large", compiler: compiler, storage: storage)
+        let tree = try #require(before.entries.first?.tree)
+        // Each circle is a button naming the action and the todo.
+        let buttons = tree.all(where: { $0.type == "Button" })
+        #expect(buttons.count == 3)
+        guard case .object(let intent) = buttons[0].props["intent"], case .string("complete") = intent["action"],
+              case .object(let args) = intent["args"], case .string(let id) = args["id"] else {
+            Issue.record("no intent on \(buttons[0].props)"); return
+        }
+        #expect(tree.allText.contains("3"))
+
+        let start = ContinuousClock.now
+        try await WidgetRenderer.perform(app, widget: "today", action: "complete", argsJSON: #"{"id":"\#(id)"}"#,
+                                         compiler: compiler, storage: storage)
+        print("widget action: \(ContinuousClock.now - start) (build + run)")
+        let after = try await WidgetRenderer.render(app, widget: "today", family: "large", compiler: compiler, storage: storage)
+        let text = try #require(after.entries.first?.tree.allText)
+        #expect(text.contains("2") && !text.contains("3"), "\(text)")
+        #expect(after.entries[0].tree.all(where: { $0.type == "Button" }).count == 2)
+
+        // An action the widget doesn't have is an error, not a crash.
+        await #expect(throws: WidgetRenderError.self) {
+            try await WidgetRenderer.perform(app, widget: "today", action: "nope", compiler: compiler, storage: storage)
+        }
+    }
+
+    @Test func widgetButtonsDrawThroughTheHostsBuilder() async throws {
+        let build = try await GuestCompiler(mode: .production).build(files: ["main.tsx": """
+        import { render, WidgetButton, Button, Text } from "swiftjsx";
+        render(<>
+          <WidgetButton intent={{ action: "bump", args: { by: 2 } }} title="Bump" />
+          <Button title="Plain" onPress={() => {}} />
+        </>);
+        """], entry: "main.tsx")
+        let tree = try await JSXRuntime.renderHeadless(app: try #require(build.bundle))
+        var seen: [[String: Any]] = []
+        let view = StaticTreeView(tree) { intent, label in
+            seen.append(intent)
+            return AnyView(label)
+        }
+        _ = ImageRenderer(content: view.frame(width: 170, height: 170)).cgImage
+        #expect(seen.count == 1)
+        #expect(seen.first?["action"] as? String == "bump")
+        #expect((seen.first?["args"] as? [String: Any])?["by"] as? Double == 2)
+    }
+
     @Test func theShelfKeepsTimelinesAndTheIndex() throws {
         let shelf = WidgetShelf(root: root.appendingPathComponent("shelf"))
         let item = WidgetShelf.Item(appID: "dev.test.a", appName: "A", widget: "today", title: "Today", families: ["small"], symbol: "star", color: "blue")

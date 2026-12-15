@@ -67,6 +67,10 @@ export const useTodos = create<State>()(
   ),
 );
 
+// Save the first launch's todos right away, so their ids stay the same from
+// one run to the next (the widget's buttons name todos by id).
+if (localStorage.getItem("todos") === null) useTodos.setState({});
+
 // MARK: Actions (immer: mutate the draft)
 
 export function addTodo(title: string, scope: Scope, today: number) {

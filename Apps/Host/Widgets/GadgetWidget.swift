@@ -48,9 +48,11 @@ struct SelectGadgetWidget: WidgetConfigurationIntent {
 }
 
 struct GadgetEntry: TimelineEntry {
-    let date: Date
+    var date: Date
     var tree: ViewTreeNode?
     var appID: String?
+    /// Which of the gadget's widgets (for its buttons' intents).
+    var widget: String?
     var message = ""
     /// Drawn from the bundled sample, with the extension's memory on it (no App Group).
     var isSample = false
@@ -94,9 +96,9 @@ struct Provider: AppIntentTimelineProvider {
         }
         // The first entry from now on (an earlier one shows until the next).
         let now = Date()
-        var list = timeline.entries.map { GadgetEntry(date: $0.date, tree: $0.tree, appID: item.appID) }
+        var list = timeline.entries.map { GadgetEntry(date: $0.date, tree: $0.tree, appID: item.appID, widget: item.widget) }
         if let current = list.lastIndex(where: { $0.date <= now }) {
-            list[current] = GadgetEntry(date: now, tree: list[current].tree, appID: item.appID)
+            list[current].date = now
             list.removeFirst(current)
         }
         return list
@@ -114,10 +116,23 @@ struct Provider: AppIntentTimelineProvider {
 struct GadgetWidgetView: View {
     let entry: GadgetEntry
 
+    /// `<WidgetButton intent={{ action, args }}>`: a button that runs the
+    /// action in the app (see WidgetButtonIntent).
+    private var intentButton: IntentButtonBuilder? {
+        guard let appID = entry.appID, let widget = entry.widget else { return nil }
+        return { intent, label in
+            let action = intent["action"] as? String ?? ""
+            let args = (intent["args"] as? [String: Any])
+                .flatMap { try? JSONSerialization.data(withJSONObject: $0) }
+                .map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+            return AnyView(Button(intent: WidgetButtonIntent(appID: appID, widget: widget, action: action, argsJSON: args)) { label })
+        }
+    }
+
     var body: some View {
         Group {
             if let tree = entry.tree {
-                StaticTreeView(tree)
+                StaticTreeView(tree, intentButton: intentButton)
                     .onAppear { ExtensionReport.write(event: "drew") }
                     .overlay(alignment: .bottomTrailing) {
                         if entry.isSample { Text(ExtensionReport.summary()).font(.system(size: 9).monospacedDigit()).foregroundStyle(.red) }

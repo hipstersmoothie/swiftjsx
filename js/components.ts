@@ -777,6 +777,25 @@ export const Button = host<
   }
 >("Button");
 
+/**
+ * A button in a widget (see `export const widgets`): widgets don't run your
+ * code, so instead of `onPress` it names one of the widget's `actions`, which
+ * gadg.at runs in your gadget (its storage) before drawing the widget again.
+ *
+ *     <WidgetButton intent={{ action: "complete", args: { id: todo.id } }}>
+ *       <Image systemName="circle" />
+ *     </WidgetButton>
+ */
+export const WidgetButton = host<
+  Modifiers & WithChildren & {
+    intent: { action: string; args?: Record<string, string | number | boolean | null> };
+    title?: string;
+    systemImage?: string;
+    buttonStyle?: "automatic" | "bordered" | "borderedProminent" | "borderless" | "plain";
+    tint?: ColorValue;
+  }
+>("Button");
+
 type TextInputProps = {
   value: string;
   onChange: (value: string) => void;

@@ -24,6 +24,8 @@ targets:
     platform: iOS
     sources:
       - path: Host
+      # Shared with the widget extension (the widget buttons' App Intent).
+      - path: Shared
       # The bundled mini-apps (manifest.json + source/ each), compiled on the
       # phone the first time they're opened.
       - path: ../../miniapps
@@ -80,6 +82,7 @@ targets:
     sources:
       - path: Widgets
         excludes: [sample-timeline.json]
+      - path: Shared
       # The Todos widget's tree, drawn with the memory on it when there's no App Group.
       - path: Widgets/sample-timeline.json
         buildPhase: resources

@@ -1,8 +1,10 @@
 // Home Screen widgets (declared in manifest.json). The host renders them ahead
-// of time from the same store the app uses, so they show the real todos.
-import { VStack, HStack, Text, Image, Spacer } from "swiftjsx";
+// of time from the same store the app uses, so they show the real todos. The
+// circle completes a todo right from the widget: a WidgetButton names an
+// action below, which the host runs in the gadget, then draws the widget again.
+import { VStack, HStack, Text, Image, Spacer, WidgetButton } from "swiftjsx";
 import { startOfToday } from "date-fns";
-import { useTodos, inScope, sortTodos } from "./store";
+import { useTodos, inScope, sortTodos, updateTodo } from "./store";
 
 type WidgetProps = { family: "small" | "medium" | "large"; date: Date };
 
@@ -21,7 +23,9 @@ function TodayWidget({ family }: WidgetProps) {
       </HStack>
       {shown.map((todo) => (
         <HStack key={todo.id} spacing={6}>
-          <Image systemName={todo.flagged ? "flag.fill" : "circle"} foregroundStyle={todo.flagged ? "orange" : "secondary"} font="caption" />
+          <WidgetButton intent={{ action: "complete", args: { id: todo.id } }} buttonStyle="plain">
+            <Image systemName="circle" foregroundStyle={todo.flagged ? "orange" : "secondary"} font="caption" />
+          </WidgetButton>
           <Text font="subheadline" lineLimit={1}>{todo.title}</Text>
         </HStack>
       ))}
@@ -32,5 +36,10 @@ function TodayWidget({ family }: WidgetProps) {
 }
 
 export const widgets = {
-  today: { render: TodayWidget },
+  today: {
+    render: TodayWidget,
+    actions: {
+      complete: ({ id }: { id: string }) => updateTodo(id, { done: true }),
+    },
+  },
 };

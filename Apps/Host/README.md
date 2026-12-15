@@ -82,7 +82,18 @@ widget and size, and `extension.json`, the extension's own memory).
   Until then the widget draws a bundled sample (the Todos widget) with its memory in red.
 - `--widgets` logs how long the timelines took and what the extension reported.
 - `HostUITests/WidgetUITests` adds the widget to the simulator's Home Screen through
-  SpringBoard (`TEST_RUNNER_GADGAT_WIDGET_TEST=1`; it edits the Home Screen).
+  SpringBoard (`TEST_RUNNER_GADGAT_WIDGET_TEST=1`; it edits the Home Screen), and taps a
+  todo's circle in it: the count drops from 3 to 2 about 5 s after the tap, with the app
+  launched in the background for it (the action itself 0.19 s, redrawing Todos' widgets
+  0.76 s; the rest is the launch and WidgetKit). `--reset-app <id>` clears a gadget's data
+  at launch.
+
+Widget buttons: a gadget's widget uses `<WidgetButton intent={{ action, args }}>` and
+exports the action next to `render` (`widgets.today.actions.complete`). The extension
+draws it as `Button(intent: WidgetButtonIntent)` (`Shared/`, compiled into both targets);
+as a `LiveActivityIntent` it runs in the app's process, which runs the action in the
+gadget's sandbox (`WidgetRenderer.perform`), saves its storage, renders the gadget's
+widgets again and reloads them.
 
 On the iPhone 15 Pro Max (Release) the extension uses **10.6 MB, peak 12.5 MB**, drawing
 the Todos widget; the limit is about 30 MB. In the simulator: the three Todos timelines

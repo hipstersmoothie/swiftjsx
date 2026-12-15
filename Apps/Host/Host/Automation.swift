@@ -37,6 +37,16 @@ import SwiftUI
 /// - `--account` opens the account screen at the end.
 @MainActor
 enum Automation {
+    /// `--reset-app <id>…`: deletes those gadgets' data before anything runs
+    /// (the widget button UI test starts from the seed). Called from Library.init.
+    static func resetIfRequested(_ storage: HostStorage) {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "--reset-app") else { return }
+        for id in args[(i + 1)...].prefix(while: { !$0.hasPrefix("--") }) {
+            try? FileManager.default.removeItem(at: storage.root.appendingPathComponent("data").appendingPathComponent(id))
+        }
+    }
+
     static func runIfRequested(_ library: Library) async {
         let args = ProcessInfo.processInfo.arguments
         // The sign-in UI test: the local PDS, signed in through the browser sheet.

@@ -35053,6 +35053,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     Video: () => Video,
     VirtualList: () => VirtualList,
     WebView: () => WebView,
+    WidgetButton: () => WidgetButton,
     ZStack: () => ZStack,
     canOpenURL: () => canOpenURL,
     cancelAnimation: () => cancelAnimation,
@@ -35985,6 +35986,7 @@ ${e.stack}` : String(e);
   var Divider = host("Divider");
   var ProgressView = host("ProgressView");
   var Button = host("Button");
+  var WidgetButton = host("Button");
   var TextField = host("TextField");
   var TextEditor = host("TextEditor");
   var ColorPicker = host("ColorPicker");

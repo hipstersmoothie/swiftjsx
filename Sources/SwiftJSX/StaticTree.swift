@@ -35,18 +35,30 @@ extension Node {
     }
 }
 
+/// Builds the button for a `<WidgetButton intent>` (its `intent` prop, and the
+/// label): in a widget, `Button(intent:)` with an App Intent that runs it.
+public typealias IntentButtonBuilder = @MainActor (_ intent: [String: Any], _ label: AnyView) -> AnyView
+
+extension EnvironmentValues {
+    @Entry var intentButton: IntentButtonBuilder? = nil
+}
+
 /// Draws a `ViewTreeNode` (its children, like `ReactView` draws its root's)
 /// without a runtime: for widgets, whose extension never starts JavaScriptCore.
 /// Views that need a runtime or the network (web views, video, remote images
-/// not yet cached) draw empty.
+/// not yet cached) draw empty. Buttons do nothing, except `<WidgetButton>`s
+/// when there's an `intentButton` builder.
 public struct StaticTreeView: View {
     private let root: Node
+    private let intentButton: IntentButtonBuilder?
 
-    public init(_ tree: ViewTreeNode) {
+    public init(_ tree: ViewTreeNode, intentButton: IntentButtonBuilder? = nil) {
         root = Node.rebuilt(from: tree)
+        self.intentButton = intentButton
     }
 
     public var body: some View {
         ZStack { Children(node: root) }
+            .environment(\.intentButton, intentButton)
     }
 }

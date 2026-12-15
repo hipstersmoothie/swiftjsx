@@ -72,6 +72,38 @@ final class WidgetPublisher {
         }
     }
 
+    /// A widget button was tapped: runs its action in the gadget's sandbox
+    /// (after the renders queued so far), draws that gadget's widgets again and
+    /// reloads them. Returns when the widgets are saved, so the intent that
+    /// called it finishes after the new timelines are there.
+    func perform(app: MiniApp, widget: String, action: String, argsJSON: String) async throws {
+        let previous = queue
+        let width = screenWidth
+        let task = Task { [storage, shelf] () throws -> Void in
+            await previous?.value
+            let compiler = GuestCompiler(mode: .production, cacheDirectory: storage.buildCache)
+            defer { compiler.close() }
+            let start = ContinuousClock.now
+            try await WidgetRenderer.perform(app, widget: widget, action: action, argsJSON: argsJSON,
+                                             compiler: compiler, storage: storage)
+            let ran = ContinuousClock.now - start
+            for declared in app.manifest.widgets {
+                for family in declared.families {
+                    if let timeline = try? await WidgetRenderer.render(app, widget: declared.id, family: family, screenWidth: width,
+                                                                        compiler: compiler, storage: storage) {
+                        try? shelf?.save(timeline)
+                    }
+                }
+            }
+            self.lastAction = (app.id, action, ran, ContinuousClock.now - start)
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+        queue = Task { _ = try? await task.value }
+        try await task.value
+    }
+    /// The last widget button's action: how long running it took, and running plus drawing again.
+    private(set) var lastAction: (appID: String, action: String, ran: Duration, total: Duration)?
+
     /// Waits for the renders queued so far.
     func finish() async {
         await queue?.value

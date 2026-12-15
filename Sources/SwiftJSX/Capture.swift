@@ -124,6 +124,11 @@ public struct ViewTreeNode: Codable, Sendable, Equatable {
             type == "Text" && child.type == "#text" ? [] : child.allText
         }
     }
+
+    /// The nodes in this subtree (this one included) that match, in order.
+    public func all(where match: (ViewTreeNode) -> Bool) -> [ViewTreeNode] {
+        (match(self) ? [self] : []) + children.flatMap { $0.all(where: match) }
+    }
 }
 
 extension Node {

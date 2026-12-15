@@ -9,7 +9,23 @@ import SwiftUI
 /// a create screen where the agent builds an app on the phone.
 @main
 struct HostApp: App {
-    @State private var library = Library()
+    @State private var library = Library.shared
+
+    init() {
+        // Widget buttons run here: the system may launch the app in the
+        // background just for one, before any scene (or view) exists.
+        WidgetButtonIntent.handler = { appID, widget, action, argsJSON in
+            let library = Library.shared
+            guard let app = library.allApps.first(where: { $0.id == appID }) else {
+                Automation.log("widget button: no gadget \(appID)")
+                return
+            }
+            try await library.widgets.perform(app: app, widget: widget, action: action, argsJSON: argsJSON)
+            if let last = library.widgets.lastAction {
+                Automation.log("widget button: \(appID) \(action) ran in \(last.ran), widgets redrawn after \(last.total)")
+            }
+        }
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -27,6 +43,9 @@ struct HostApp: App {
 /// The apps on this phone and the one that's open.
 @MainActor @Observable
 final class Library {
+    /// The one library (widget buttons reach it without a view).
+    static let shared = Library()
+
     let storage = HostStorage.standard
     /// The bundled examples (miniapps/ in the repo).
     private(set) var examples: [MiniApp] = []
@@ -67,6 +86,7 @@ final class Library {
     private(set) var agentReady: (model: ModelPreset, key: String?)?
 
     init() {
+        Automation.resetIfRequested(storage)
         account = GadgatAccount(storage: storage)
         // The sign-in UI test starts signed out (see --atproto-browser in Automation).
         if !ProcessInfo.processInfo.arguments.contains("--atproto-browser") { account.restore() }

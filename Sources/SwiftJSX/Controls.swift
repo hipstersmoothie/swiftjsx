@@ -416,17 +416,33 @@ extension View {
 struct ButtonHost: View {
     let node: Node
     @Environment(\.jsxRuntime) private var runtime
+    @Environment(\.intentButton) private var intentButton
     @State private var pressing = false
 
     var body: some View {
+        // A widget's button (`<WidgetButton intent>`), drawn without a runtime:
+        // the host turns it into a system intent button.
+        if runtime == nil, let intentButton, let intent = node.prop("intent") as? [String: Any] {
+            intentButton(intent, AnyView(label))
+                .modifier(ButtonStyleModifier(node: node))
+        } else {
+            interactive
+        }
+    }
+
+    @ViewBuilder private var label: some View {
+        if let title = node.string("title") {
+            if let icon = node.string("systemImage") { Label(title, systemImage: icon) } else { Text(title) }
+        } else {
+            Children(node: node)
+        }
+    }
+
+    @ViewBuilder private var interactive: some View {
         let button = Button(role: buttonRole(node.string("role"))) {
             fire("onPress")
         } label: {
-            if let title = node.string("title") {
-                if let icon = node.string("systemImage") { Label(title, systemImage: icon) } else { Text(title) }
-            } else {
-                Children(node: node)
-            }
+            label
         }
         .modifier(ButtonStyleModifier(node: node))
         .modifier(KeyboardShortcutModifier(spec: node.prop("keyboardShortcut")))

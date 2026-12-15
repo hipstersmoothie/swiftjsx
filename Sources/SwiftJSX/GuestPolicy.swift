@@ -149,3 +149,12 @@ final class SharedByPath<Value: AnyObject>: @unchecked Sendable {
         }
     }
 }
+
+extension GuestPolicy {
+    /// Writes the guest's pending `localStorage` changes to disk now (they're
+    /// otherwise saved within 200 ms): before a process that ran it in the
+    /// background (a widget button) may be suspended.
+    public func flushStorage() {
+        WebStorage.at(storageDirectory.appendingPathComponent("localStorage.json")).flush()
+    }
+}

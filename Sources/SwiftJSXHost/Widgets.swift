@@ -106,6 +106,31 @@ extension MiniApp {
     }
 }
 
+extension MiniApp {
+    /// The file the host adds to run a widget button's action.
+    public static let widgetActionFile = "__widgetaction.tsx"
+
+    /// `sources` plus an entry that runs `widgets[widget].actions[action](args)`
+    /// and then renders a marker (so the headless run knows it's done).
+    public func widgetActionBuildFiles(widget: String, action: String, argsJSON: String) -> [String: String] {
+        var files = sources
+        let main = "./" + manifest.main.replacingOccurrences(of: #"\.tsx?$"#, with: "", options: .regularExpression)
+        let missing = "\(manifest.main) must export the action: export const widgets = { \(widget): { render, actions: { \(action): (args) => { … } } } }"
+        files[Self.widgetActionFile] = """
+        import { render, Text } from "swiftjsx";
+        import * as main from \(String(reflecting: main));
+        const spec = ((main as any).widgets ?? {})[\(String(reflecting: widget))];
+        const action = typeof spec === "object" && spec ? (spec.actions ?? {})[\(String(reflecting: action))] : undefined;
+        if (typeof action !== "function") throw new Error(\(String(reflecting: missing)));
+        (async () => {
+          await action(JSON.parse(\(String(reflecting: argsJSON))));
+          render(<Text>done</Text>);
+        })().catch((error) => setTimeout(() => { throw error; }));
+        """
+        return files
+    }
+}
+
 public enum WidgetRenderError: Error, CustomStringConvertible {
     case notDeclared(String)
     case build([Diagnostic])
@@ -151,5 +176,25 @@ public enum WidgetRenderer {
             return WidgetTimeline.Entry(date: Date(timeIntervalSince1970: ms / 1000), tree: tree)
         }.sorted { $0.date < $1.date }
         return WidgetTimeline(appID: app.id, widget: widget, family: family, renderedAt: now, entries: entries)
+    }
+
+    /// Runs a widget button's action (`<WidgetButton intent={{ action, args }}>`)
+    /// in `app`'s sandbox, and saves what it stored. The caller re-renders the
+    /// gadget's widgets afterwards.
+    public static func perform(_ app: MiniApp, widget: String, action: String, argsJSON: String = "{}",
+                               compiler: GuestCompiler, storage: HostStorage,
+                               timeout: Duration = .seconds(5)) async throws {
+        guard app.manifest.widgets.contains(where: { $0.id == widget }) else { throw WidgetRenderError.notDeclared(widget) }
+        let args = (try? JSONSerialization.jsonObject(with: Data(argsJSON.utf8))) is [String: Any] ? argsJSON : "{}"
+        let build = try await compiler.build(files: app.widgetActionBuildFiles(widget: widget, action: action, argsJSON: args),
+                                             entry: MiniApp.widgetActionFile)
+        guard let bundle = build.bundle else { throw WidgetRenderError.build(build.errors) }
+        let policy = app.manifest.policy(storageDirectory: storage.dataDirectory(for: app))
+        do {
+            _ = try await JSXRuntime.renderHeadless(app: bundle, guest: policy, settle: .milliseconds(20), timeout: timeout)
+        } catch {
+            throw WidgetRenderError.render(String(describing: error))
+        }
+        policy.flushStorage()
     }
 }
