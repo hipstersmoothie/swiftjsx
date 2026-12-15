@@ -12,7 +12,8 @@ Served from `public/` by Caddy (`Caddyfile`, `Dockerfile`) on Railway.
 | `https://gadg.at/did:…/<group>/<record key>` | `public/share.html` (a rewrite, not a redirect) | A share link opened without the app: "open this on an iPhone with gadg.at". It never shows anything about the gadget. |
 | `https://gadg.at/join/<gadget id>#<ticket>` | `public/join.html` (a rewrite) | A multiplayer invite. With universal links on, the app opens it; otherwise the page's button hands it to `at.gadg://join/<gadget id>#<ticket>`. The ticket stays in the fragment, which browsers never send. |
 | `https://gadg.at/blocklist.json` | `public/blocklist.json` | Gadgets taken down for everyone: record CIDs, source blob CIDs and author DIDs. The app fetches it every few hours (keeping its last copy offline) and won't show, install, update or open what's on it. To take something down, add it here and redeploy. |
-| `https://gadg.at/` | `public/index.html` | A placeholder home page. |
+| `https://gadg.at/` | `public/index.html` | The marketing page: one self-contained file (styles, scripts and the Fredoka font inlined; it loads nothing else). The phone demo is a web imitation of five gadgets. |
+| `https://gadg.at/og.png` | `public/og.png` | The link-preview picture the home page names (1200×630). |
 
 ## Hosting
 
