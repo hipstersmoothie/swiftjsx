@@ -43,6 +43,9 @@ struct LibraryView: View {
         .sheet(isPresented: $library.showAccount) {
             AccountView(account: library.account)
         }
+        .sheet(isPresented: $library.showWelcome, onDismiss: { UserDefaults.standard.set(true, forKey: "gadgat.welcomed") }) {
+            AccountView(account: library.account, welcome: true)
+        }
         .sheet(item: $library.publishing) { app in
             PublishView(app: app, account: library.account, storage: library.storage, takePicture: library.publishTakesPicture)
         }

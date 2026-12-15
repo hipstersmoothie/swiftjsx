@@ -9,6 +9,8 @@ import SwiftUI
 
 struct AccountView: View {
     @Bindable var account: GadgatAccount
+    /// The first-launch sheet: what an account is for, and "Not Now".
+    var welcome = false
     @Environment(\.webAuthenticationSession) private var webAuth
     @Environment(\.dismiss) private var dismiss
     @State private var handle = ""
@@ -21,12 +23,23 @@ struct AccountView: View {
             }
             .navigationTitle("Account")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: welcome ? .cancellationAction : .confirmationAction) {
+                    Button(welcome && !account.isSignedIn ? "Not Now" : "Done") { dismiss() }
+                }
+            }
             .refreshable { await account.refresh() }
+            .onChange(of: account.isSignedIn) { if welcome && account.isSignedIn { dismiss() } }
         }
     }
 
     @ViewBuilder private var signedOut: some View {
+        if welcome {
+            Section {
+                Text("Sign in with your atproto account to keep your gadgets' data in your own account, use it on all your devices, and share gadgets with friends.")
+                Text("You can do this later: until then, everything stays on this phone.").foregroundStyle(.secondary)
+            }
+        }
         Section {
             TextField("you.bsky.social", text: $handle)
                 .textContentType(.username)
@@ -46,7 +59,14 @@ struct AccountView: View {
         } header: {
             Text("Your atproto handle")
         } footer: {
-            Text("A Bluesky account works. Your gadgets are kept in your own account's storage, shared only with the people you pick.")
+            Text("A Bluesky account works. Your gadgets and their data are kept in your own account's private storage, shared only with the people you pick.")
+        }
+        Section {
+            Link("Create a Bluesky Account", destination: URL(string: "https://bsky.app")!)
+        } header: {
+            Text("No account yet?")
+        } footer: {
+            Text("Any atproto account works; Bluesky's is free. Come back and sign in with its handle.")
         }
         if let error = account.error {
             Section { Text(error).foregroundStyle(.red).font(.footnote) }
@@ -60,10 +80,7 @@ struct AccountView: View {
         Task {
             defer { signingIn = false }
             do {
-                let pending = try await account.startLogin(handle)
-                let callback = try await webAuth.authenticate(using: pending.authorizationURL, callback: .customScheme("at.gadg"),
-                                                              preferredBrowserSession: nil, additionalHeaderFields: [:])
-                try await account.finishLogin(pending, callback: callback)
+                try await account.signIn(handle, webAuth: webAuth)
             } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
                 return
             } catch {
@@ -139,6 +156,7 @@ struct PublishView: View {
     @State private var people = ""
     @State private var message = ""
     @State private var includePreview = false
+    @State private var shareData = false
     @State private var working = false
     @State private var result: (link: GadgetLink, undelivered: [String])?
     @State private var error: String?
@@ -217,6 +235,15 @@ struct PublishView: View {
         } footer: {
             Text("Taken from a fresh copy of \(app.manifest.name), with none of your data in it.")
         }
+        if GadgetSheet.keepsData(app.manifest) {
+            Section {
+                Toggle("Share its data with the group", isOn: $shareData)
+            } footer: {
+                Text(shareData
+                     ? "Everyone in the group sees and edits the same \(app.manifest.name) data, and what you have now moves into the group's storage."
+                     : "Each person keeps their own \(app.manifest.name) data.")
+            }
+        }
         Section {
             let access = app.manifest.permissions.map(\.rawValue) + app.manifest.network
             LabeledContent("Asks for", value: access.isEmpty ? "Nothing" : access.joined(separator: ", "))
@@ -233,7 +260,7 @@ struct PublishView: View {
             do {
                 let handles = people.split(whereSeparator: { ", \n".contains($0) }).map(String.init)
                 result = try await account.publish(app, audienceName: audience, people: handles, message: message.isEmpty ? nil : message,
-                                                   preview: includePreview ? preview : nil)
+                                                   preview: includePreview ? preview : nil, shareData: shareData)
             } catch {
                 self.error = "\(error)"
             }
@@ -379,6 +406,9 @@ struct GadgetSheet: View {
     @Bindable var account: GadgatAccount
     var onInstalled: (MiniApp) -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.webAuthenticationSession) private var webAuth
+    /// Collections the user lets it publish publicly (off until they turn one on).
+    @State private var allowPublishing: Set<String> = []
     @State private var state: GadgatAccount.LinkState?
     @State private var preview: UIImage?
     @State private var working = false
@@ -445,10 +475,29 @@ struct GadgetSheet: View {
             ForEach(manifest.network, id: \.self) { host in
                 Label("Go online to \(host)", systemImage: "network")
             }
+            if let space = gadget.dataSpace {
+                Label("Share its data with everyone in “\(gadget.link.audience)”", systemImage: "person.2")
+                    .help(space.description)
+            } else if Self.keepsData(manifest) {
+                Label("Keep its data in your account's private storage", systemImage: "externaldrive.badge.person.crop")
+            }
+            ForEach(manifest.lexicons.keys.sorted(), id: \.self) { nsid in
+                switch manifest.lexicons[nsid]! {
+                case .read: Label("Read public \(Self.recordName(nsid))", systemImage: "eye")
+                case .write: Label("Keep \(Self.recordName(nsid)) in its private storage", systemImage: "tray.full")
+                case .publish:
+                    Toggle(isOn: Binding(get: { allowPublishing.contains(nsid) },
+                                         set: { if $0 { allowPublishing.insert(nsid) } else { allowPublishing.remove(nsid) } })) {
+                        Label("Publish \(Self.recordName(nsid)) as you, for anyone to see", systemImage: "megaphone")
+                    }
+                }
+            }
         } header: {
             Text("It can")
         } footer: {
-            Text("A gadget can't change what it asks for without you seeing it again: updates show up here first.")
+            Text(manifest.lexicons.values.contains(.publish)
+                 ? "Publishing is off unless you turn it on; you can sign in again to allow it. A gadget can't change what it asks for without you seeing it again: updates show up here first."
+                 : "A gadget can't change what it asks for without you seeing it again: updates show up here first.")
         }
         Section {
             Button(installed == nil ? "Install" : installed?.cid == gadget.cid ? "Installed" : "Update") {
@@ -485,12 +534,32 @@ struct GadgetSheet: View {
             defer { working = false }
             do {
                 let app = try await account.install(gadget)
+                // A public write needs its scope in the session: sign in again to add it.
+                if await account.grantPublishing(app.id, allowPublishing.sorted()), let handle = account.handle ?? account.did {
+                    do { try await account.signIn(handle, webAuth: webAuth) }
+                    catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {}
+                }
                 onInstalled(app)
                 dismiss()
             } catch {
                 self.error = "\(error)"
             }
         }
+    }
+
+    /// Whether a gadget keeps data with `useCollection` (types of its own, or records of a lexicon).
+    static func keepsData(_ manifest: MiniAppManifest) -> Bool {
+        !manifest.data.isEmpty || manifest.lexicons.values.contains(.write)
+    }
+
+    /// "Bluesky posts" for app.bsky.feed.post; the NSID when there's no name for it.
+    static func recordName(_ nsid: String) -> String {
+        let names = [
+            "app.bsky.feed.post": "Bluesky posts", "app.bsky.feed.like": "Bluesky likes", "app.bsky.feed.repost": "Bluesky reposts",
+            "app.bsky.graph.follow": "Bluesky follows", "app.bsky.actor.profile": "Bluesky profiles",
+            "community.lexicon.calendar.event": "calendar events", "community.lexicon.calendar.rsvp": "calendar RSVPs",
+        ]
+        return names[nsid] ?? "\(nsid) records"
     }
 
     static func describe(_ permission: GuestCapability) -> String {

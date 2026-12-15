@@ -71,6 +71,8 @@ final class Library {
     /// The user's atproto account (gadg.at).
     let account: GadgatAccount
     var showAccount = false
+    /// The first-launch sign-in sheet (once, and not when automated).
+    var showWelcome = false
     /// A gadget being published, or one being looked at before install.
     var publishing: MiniApp?
     var gadgetSheet: GadgetSheet.Subject?
@@ -104,7 +106,9 @@ final class Library {
         Automation.resetIfRequested(storage)
         account = GadgatAccount(storage: storage)
         // The sign-in UI test starts signed out (see --atproto-browser in Automation).
-        if !ProcessInfo.processInfo.arguments.contains("--atproto-browser") { account.restore() }
+        let restored = ProcessInfo.processInfo.arguments.contains("--atproto-browser") ? false : account.restore()
+        let automated = ProcessInfo.processInfo.arguments.dropFirst().contains { $0.hasPrefix("--") }
+        showWelcome = !restored && !automated && !UserDefaults.standard.bool(forKey: "gadgat.welcomed")
         reload()
         refreshAgentReadiness()
         widgets.refresh(apps: allApps)

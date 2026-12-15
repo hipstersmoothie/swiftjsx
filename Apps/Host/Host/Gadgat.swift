@@ -1,3 +1,5 @@
+import AuthenticationServices
+import SwiftUI
 import Foundation
 import SwiftJSXAgent
 import SwiftJSXAtproto
@@ -78,31 +80,77 @@ final class GadgatAccount {
 
     var isSignedIn: Bool { gadgets != nil }
 
+    /// Syncs gadgets' data with the account (GadgetDataStore.service).
+    private(set) var dataSync = DataSync()
+    /// Gadget id → collections the user let it publish publicly.
+    private(set) var publishGrants: [String: [String]] {
+        didSet { UserDefaults.standard.set(publishGrants, forKey: "gadgat.publishGrants") }
+    }
+
     init(storage: HostStorage) {
         self.storage = storage
+        publishGrants = UserDefaults.standard.dictionary(forKey: "gadgat.publishGrants") as? [String: [String]] ?? [:]
         dismissed = Set(UserDefaults.standard.stringArray(forKey: "gadgat.dismissed") ?? [])
         blocked = Set(UserDefaults.standard.stringArray(forKey: "gadgat.blocked") ?? [])
         seen = Set(UserDefaults.standard.stringArray(forKey: "gadgat.seen") ?? [])
+        useDataSync(DataSync())
+    }
+
+    private func useDataSync(_ sync: DataSync) {
+        let grants = publishGrants
+        sync.publishGrant = { gadget, collection in grants[gadget]?.contains(collection) == true }
+        dataSync = sync
+        GadgetDataStore.service = sync
+        LexiconLibrary.shared.cacheDirectory = storage.root.appendingPathComponent("lexicons")
+        LexiconLibrary.shared.resolver = LexiconLibrary.atprotoResolver(sync.resolver)
+    }
+
+    /// Every collection some gadget may publish (the sign-in asks for their scopes too).
+    var grantedCollections: Set<String> { Set(publishGrants.values.flatMap { $0 }) }
+
+    /// Lets `gadget` publish `collections` publicly. Returns whether the session must be
+    /// stepped up (signed in again with the new scopes) before it can.
+    func grantPublishing(_ gadget: String, _ collections: [String]) async -> Bool {
+        guard !collections.isEmpty else { return false }
+        publishGrants[gadget] = Array(Set((publishGrants[gadget] ?? []) + collections)).sorted()
+        let grants = publishGrants
+        dataSync.publishGrant = { id, collection in grants[id]?.contains(collection) == true }
+        guard let session = gadgets?.spaces.account as? OAuthSession else { return false }
+        let scope = await session.state.scope
+        return !collections.allSatisfy { DataSync.scope(scope, allowsPublishing: $0) }
     }
 
     var resolver: IdentityResolver { dev?.resolver ?? IdentityResolver() }
     var client: OAuthClient {
-        guard let dev else { return .gadgat(resolver: resolver) }
-        guard dev.browser else { return .loopback(resolver: resolver) }
-        var client = OAuthClient.gadgat(resolver: resolver)
+        let publishing = grantedCollections
+        guard let dev else { return .gadgat(resolver: resolver, publishing: publishing) }
+        guard dev.browser else { return .loopback(scope: OAuthClient.gadgatScope(publishing: publishing), resolver: resolver) }
+        var client = OAuthClient.gadgat(resolver: resolver, publishing: publishing)
         client.allowHTTP = true  // the local PDS
         return client
     }
 
     // MARK: Session
 
+    /// The client a saved session was made with: this one, or a loopback client whose
+    /// scope (in its client id) predates a grant.
+    private func clientFor(_ state: OAuthSession.State) -> OAuthClient? {
+        if state.clientID == client.clientID { return client }
+        guard dev != nil, dev?.browser == false, state.clientID.hasPrefix("http://localhost"),
+              let scope = URLComponents(string: state.clientID)?.queryItems?.first(where: { $0.name == "scope" })?.value
+        else { return nil }
+        return .loopback(scope: scope, resolver: resolver)
+    }
+
     nonisolated private static let keychainSlot = "gadgat.session"
 
     /// Signs back in from the Keychain, if there's a session for this client.
-    func restore() {
+    @discardableResult
+    func restore() -> Bool {
         guard let json = APIKeys.get(Self.keychainSlot), let state = try? JSONDecoder().decode(OAuthSession.State.self, from: Data(json.utf8)),
-              state.clientID == client.clientID else { return }
+              let client = clientFor(state) else { return false }
         Task { await adopt(OAuthSession(state: state, client: client)) }
+        return true
     }
 
     /// Uses the dev network instead of the real one (automation and tests).
@@ -112,6 +160,7 @@ final class GadgatAccount {
         guard let plc = (config["plc"] as? String).flatMap(URL.init(string:)) else { throw URLError(.badServerResponse) }
         let pdses = (config["pdses"] as? [String] ?? []).compactMap(URL.init(string:))
         dev = Dev(base: base, resolver: IdentityResolver(plc: plc, fallbackHandleResolvers: pdses), browser: browser)
+        useDataSync(DataSync(resolver: resolver))
     }
 
     func startLogin(_ handle: String) async throws -> OAuthClient.PendingLogin {
@@ -120,6 +169,15 @@ final class GadgatAccount {
 
     func finishLogin(_ pending: OAuthClient.PendingLogin, callback: URL) async throws {
         await adopt(try await client.finish(pending, callback: callback))
+    }
+
+    /// Signs in through the system's web sign-in sheet (also a step-up: signing in again
+    /// asks for the scopes of any new publish grants).
+    func signIn(_ handle: String, webAuth: WebAuthenticationSession) async throws {
+        let pending = try await startLogin(handle)
+        let callback = try await webAuth.authenticate(using: pending.authorizationURL, callback: .customScheme("at.gadg"),
+                                                      preferredBrowserSession: nil, additionalHeaderFields: [:])
+        try await finishLogin(pending, callback: callback)
     }
 
     /// On the dev network: the helper signs in and consents in place of a browser.
@@ -145,6 +203,7 @@ final class GadgatAccount {
         self.did = did
         gadgets = Gadgets(account: session, resolver: resolver)
         handle = await resolver.verifiedHandle(did)
+        dataSync.setAccount(session, did: did, handle: handle)
         do { try await gadgets?.ensureInbox() } catch { self.error = "Couldn't set up your inbox: \(error)" }
         await refresh()
     }
@@ -152,6 +211,7 @@ final class GadgatAccount {
     func logout() async {
         if let session = gadgets?.spaces.account as? OAuthSession { await session.revoke() }
         APIKeys.set(nil, for: Self.keychainSlot)
+        dataSync.setAccount(nil, did: nil, handle: nil)
         gadgets = nil
         did = nil
         handle = nil
@@ -216,20 +276,29 @@ final class GadgatAccount {
 
     /// Publishes `app` to the audience named `audienceName` (created if new), adds the people
     /// (handles or DIDs) and tells them. Returns the link and who couldn't be notified.
-    func publish(_ app: MiniApp, audienceName: String, people: [String], message: String?, preview: Data?) async throws -> (GadgetLink, [String]) {
+    func publish(_ app: MiniApp, audienceName: String, people: [String], message: String?, preview: Data?,
+                 shareData: Bool = false) async throws -> (GadgetLink, [String]) {
         guard let gadgets else { throw URLError(.userAuthenticationRequired) }
         let audience = try await gadgets.createAudience(audienceName)
         var meta = GadgetMeta.load(storage, app.id)
         let previous = meta.published.first { $0.link?.space == audience }
-        let (link, version) = try await gadgets.publish(app, to: audience, replacing: previous?.link?.rkey, preview: preview,
-                                                         forkedFrom: forkedFrom(app))
-        meta.published.removeAll { $0.link?.space == audience }
-        meta.published.append(version)
-        try meta.save(storage, app.id)
         var dids: [String] = []
         for person in people.map({ $0.trimmingCharacters(in: CharacterSet(charactersIn: " @")) }).filter({ !$0.isEmpty }) {
             dids.append(try await resolver.resolveDID(person))
         }
+        // Shared with its data: the data moves to a group space everyone in the group writes.
+        var dataSpace: SpaceRef?
+        if shareData {
+            let members = Set((try? await gadgets.members(audience)) ?? []).union(dids)
+            let store = GadgetDataStore.at(storage.dataDirectory(for: app))
+            store.configure(app.manifest)
+            dataSpace = try await dataSync.share(store, key: "\(audience.skey).\(app.id)", with: Array(members).sorted())
+        }
+        let (link, version) = try await gadgets.publish(app, to: audience, replacing: previous?.link?.rkey, preview: preview,
+                                                         forkedFrom: forkedFrom(app), dataSpace: dataSpace)
+        meta.published.removeAll { $0.link?.space == audience }
+        meta.published.append(version)
+        try meta.save(storage, app.id)
         let undelivered = try await gadgets.share(audience, with: dids, gadget: link, message: message)
         // Everyone already in hears about it too (and anyone who's joined gadg.at since
         // they were added gets all their notices, see Gadgets.share).
@@ -289,6 +358,12 @@ final class GadgatAccount {
         guard problems.isEmpty else { throw GadgetError.badRecord(problems.joined(separator: "; ")) }
         try storage.install(app)
         try GadgetMeta(installedFrom: remote.version, authorHandle: handles[remote.link.did]).save(storage, app.id)
+        // Shared with its data: this copy syncs with the group's space.
+        if let space = remote.dataSpace {
+            let store = GadgetDataStore.at(storage.dataDirectory(for: app))
+            store.configure(app.manifest)
+            do { try await dataSync.join(store, space: space) } catch { self.error = "Couldn't load its shared data yet: \(error)" }
+        }
         shared.removeAll { $0.installID == app.id }
         updates[app.id] = nil
         return app
