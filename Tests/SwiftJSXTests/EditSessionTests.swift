@@ -73,6 +73,37 @@ import SwiftJSXHost
         #expect(await eventually { running.runtime.texts().contains("Each person pays") })
     }
 
+    /// `export { x } from` and `export *` are getters on the exports object; a
+    /// hot update re-runs the module on the same object (an agent found this:
+    /// editing a re-exported file crashed the preview).
+    @Test func reExportedModulesHotUpdate() async throws {
+        let session = EditSession(app: .blank(id: "local.reexport"), storage: HostStorage(root: root))
+        defer { session.close() }
+        await session.start()
+        let label = { (n: Int) in """
+        export const label = "v\(n)";
+        export const other = 1;
+        """ }
+        let app = """
+        import { Text } from "swiftjsx";
+        import { label } from "./reexports";
+        export default function App() { return <Text>{label}</Text>; }
+        """
+        let reexports = """
+        export { label } from "./label";
+        export * from "./label";
+        """
+        await session.apply([.write("label.ts", label(1)), .write("reexports.ts", reexports), .write("App.tsx", app)])
+        let runtime = try #require(session.runtime)
+        #expect(await eventually { runtime.texts().contains("v1") })
+        for n in 2...3 {
+            await session.apply([.write("label.ts", label(n))])
+            #expect(await eventually { runtime.texts().contains("v\(n)") }, "\(session.problems)")
+            #expect(runtime.error == nil, "\(runtime.error ?? "")")
+        }
+        #expect(session.runtime === runtime, "hot-updated, not restarted")
+    }
+
     @Test func aManifestChangeToThePolicyRestartsTheApp() async throws {
         let session = EditSession(app: .blank(id: "local.policy"), storage: HostStorage(root: root))
         defer { session.close() }

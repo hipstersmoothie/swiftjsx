@@ -236,7 +236,11 @@ export function link(modules, entry, { dev = true } = {}) {
     push(`__versions[${id}] = ${JSON.stringify(hash(code))};\n__defs[${id}] = function (module, exports, require) {`);
     if (dev) push(`var $RefreshReg$ = function (type, name) { __swiftjsx_refresh.register(type, ${id} + " " + name); };\nvar $RefreshSig$ = __swiftjsx_refresh.signature;`);
     placed.push({ file, line });
-    push(`${code}\n};`);
+    // Babel defines re-exports (`export { x } from`, `export *`) as getters,
+    // non-configurable: a hot update re-runs the module on the same exports
+    // object, and defining them again would throw. In development they're
+    // configurable.
+    push(`${dev ? code.replaceAll("Object.defineProperty(exports, ", "__defineExport(exports, ") : code}\n};`);
   }
   push(`${dev ? DEV_LOADER : LOADER}\n__start(${JSON.stringify(entry)});\n})();`);
   return { bundle: chunks.join("\n"), modules: placed };
@@ -271,6 +275,10 @@ function __load(path) {
 function __start(entry) { __load(entry); }`;
 
 const DEV_LOADER = `${RESOLVE}
+function __defineExport(exports, name, descriptor) {
+  descriptor.configurable = true;
+  return Object.defineProperty(exports, name, descriptor);
+}
 var app = globalThis.__swiftjsx_app;
 var update = !!app;
 if (!app) app = globalThis.__swiftjsx_app = { defs: {}, versions: {}, cache: {}, importers: {} };

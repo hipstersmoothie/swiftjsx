@@ -4511,7 +4511,7 @@ Please consider using \`${n}\`${i}, or add @babel/plugin-transform-modules-commo
 `).length};r||a(aJe),a(`(function () {
 var __defs = {}, __versions = {};`);for(let[o,u]of Object.entries(e)){let l=JSON.stringify(o);a(`__versions[${l}] = ${JSON.stringify(fJe(u))};
 __defs[${l}] = function (module, exports, require) {`),r&&a(`var $RefreshReg$ = function (type, name) { __swiftjsx_refresh.register(type, ${l} + " " + name); };
-var $RefreshSig$ = __swiftjsx_refresh.signature;`),i.push({file:o,line:s}),a(`${u}
+var $RefreshSig$ = __swiftjsx_refresh.signature;`),i.push({file:o,line:s}),a(`${r?u.replaceAll("Object.defineProperty(exports, ","__defineExport(exports, "):u}
 };`)}return a(`${r?mJe:hJe}
 __start(${JSON.stringify(t)});
 })();`),{bundle:n.join(`
@@ -4533,6 +4533,10 @@ function __load(path) {
   return module.exports;
 }
 function __start(entry) { __load(entry); }`,mJe=`${$W}
+function __defineExport(exports, name, descriptor) {
+  descriptor.configurable = true;
+  return Object.defineProperty(exports, name, descriptor);
+}
 var app = globalThis.__swiftjsx_app;
 var update = !!app;
 if (!app) app = globalThis.__swiftjsx_app = { defs: {}, versions: {}, cache: {}, importers: {} };
