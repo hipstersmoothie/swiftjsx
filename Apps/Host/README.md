@@ -55,6 +55,16 @@ xcrun simctl launch --terminate-running-process booted at.gadg.app $ARGS --atpro
 xcrun simctl launch --terminate-running-process booted at.gadg.app $ARGS --atproto-login bob.test2 hunter2-bob.test2 --install-shared
 ```
 
+**The examples past their first screen** (`HostUITests/ExamplesUITests.swift`): Beat Pad
+edits the grid and plays, Starfall plays a round to "Play again", Sketchbook draws, saves,
+opens the sketch and its Looks. Screenshots are attachments, and PNGs in `TEST_RUNNER_SHOTS`
+when it's set. About 80 s:
+
+```sh
+TEST_RUNNER_SHOTS=/tmp/example-shots xcodebuild test -project Host.xcodeproj -scheme Host \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -only-testing:HostUITests/ExamplesUITests
+```
+
 **The browser sign-in sheet** has a UI test (`HostUITests/SignInTests.swift`) that signs in
 as a person would: Account, the handle, the system's "Continue", the PDS's own sign-in and
 consent pages in the sheet, and the `at.gadg:` callback. It uses gadg.at's real client (the
