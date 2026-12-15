@@ -22,25 +22,61 @@ public struct OAuthClient: Sendable {
         self.allowHTTP = allowHTTP
     }
 
-    /// The scopes gadg.at asks for (the same as its client metadata).
-    public static let gadgatScope = [
+    /// The scopes gadg.at signs in with: its gadgets and inbox, and gadgets' data spaces
+    /// (any collection: a gadget's own records and the lexicons it writes privately).
+    public static let gadgatBaseScope = [
         "atproto",
         "blob:*/*",
         "space:at.gadg.space?authority=self&collection=at.gadg.gadget&action=read&action=create&action=update&action=delete&manage=create&manage=update&manage=delete",
         "space:at.gadg.space?authority=*&collection=at.gadg.gadget&action=read",
         "space:at.gadg.inbox?authority=self&collection=at.gadg.notice&action=read&action=delete&manage=create&manage=update",
         "space:at.gadg.inbox?authority=*&collection=at.gadg.notice&action=create&action=delete",
+        "space:at.gadg.data?authority=self&collection=*&action=read&action=create&action=update&action=delete&manage=create&manage=update&manage=delete",
+        "space:at.gadg.data?authority=*&collection=*&action=read&action=create&action=update&action=delete",
     ].joined(separator: " ")
 
-    /// gadg.at's client, as published at https://gadg.at/oauth/client-metadata.json.
-    public static func gadgat(resolver: IdentityResolver = IdentityResolver()) -> OAuthClient {
+    /// Public writes a gadget may be granted ("publish" in its manifest), asked for
+    /// only when one is: a PDS accepts only scopes listed verbatim in the client
+    /// metadata, so this is the menu. `repo:*` covers collections not listed.
+    public static let gadgatPublishScopes: [String: String] = [
+        "app.bsky.feed.post": "repo:app.bsky.feed.post?action=create&action=delete",
+        "app.bsky.feed.like": "repo:app.bsky.feed.like?action=create&action=delete",
+        "app.bsky.feed.repost": "repo:app.bsky.feed.repost?action=create&action=delete",
+        "app.bsky.graph.follow": "repo:app.bsky.graph.follow?action=create&action=delete",
+        "community.lexicon.calendar.event": "repo:community.lexicon.calendar.event?action=create&action=delete",
+        "community.lexicon.calendar.rsvp": "repo:community.lexicon.calendar.rsvp?action=create&action=delete",
+    ]
+    public static let gadgatAnyRepoScope = "repo:*"
+
+    /// The scope that lets the user publish `collection`.
+    public static func publishScope(for collection: String) -> String {
+        gadgatPublishScopes[collection] ?? gadgatAnyRepoScope
+    }
+
+    /// Every scope gadg.at may ask for: what its client metadata lists.
+    public static var gadgatMetadataScope: String {
+        ([gadgatBaseScope] + gadgatPublishScopes.keys.sorted().map { gadgatPublishScopes[$0]! } + [gadgatAnyRepoScope]).joined(separator: " ")
+    }
+
+    /// The base scopes plus the public writes granted to gadgets (a step-up asks for these).
+    public static func gadgatScope(publishing collections: Set<String> = []) -> String {
+        let extra = Set(collections.map(publishScope(for:)))
+        return ([gadgatBaseScope] + extra.sorted()).joined(separator: " ")
+    }
+
+    @available(*, deprecated, renamed: "gadgatBaseScope")
+    public static var gadgatScope: String { gadgatBaseScope }
+
+    /// gadg.at's client, as published at https://gadg.at/oauth/client-metadata.json,
+    /// asking for the base scopes plus `publishing`'s.
+    public static func gadgat(resolver: IdentityResolver = IdentityResolver(), publishing: Set<String> = []) -> OAuthClient {
         OAuthClient(clientID: "https://gadg.at/oauth/client-metadata.json", redirectURI: "at.gadg:/oauth/callback",
-                    scope: gadgatScope, resolver: resolver)
+                    scope: gadgatScope(publishing: publishing), resolver: resolver)
     }
 
     /// A loopback client (`http://localhost?…`), which needs no hosted metadata: for
     /// development against a local PDS.
-    public static func loopback(scope: String = gadgatScope, redirectURI: String = "http://127.0.0.1/oauth/callback",
+    public static func loopback(scope: String = gadgatBaseScope, redirectURI: String = "http://127.0.0.1/oauth/callback",
                                 resolver: IdentityResolver, allowHTTP: Bool = true) -> OAuthClient {
         var components = URLComponents(string: "http://localhost")!
         components.queryItems = [URLQueryItem(name: "redirect_uri", value: redirectURI), URLQueryItem(name: "scope", value: scope)]

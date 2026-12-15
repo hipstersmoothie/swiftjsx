@@ -24,7 +24,12 @@ import SwiftJSXHost
         let metadata = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: site.appendingPathComponent("oauth/client-metadata.json"))) as? [String: Any])
         let client = OAuthClient.gadgat()
         #expect(metadata["client_id"] as? String == client.clientID)
-        #expect(metadata["scope"] as? String == client.scope)
+        #expect(metadata["scope"] as? String == OAuthClient.gadgatMetadataScope)
+        // Every scope the app asks for, sign-in or step-up, is listed verbatim (the PDS checks that).
+        let listed = Set((metadata["scope"] as? String ?? "").split(separator: " ").map(String.init))
+        for scope in client.scope.split(separator: " ") { #expect(listed.contains(String(scope)), "\(scope)") }
+        let everything = OAuthClient.gadgatScope(publishing: Set(OAuthClient.gadgatPublishScopes.keys).union(["com.example.other"]))
+        for scope in everything.split(separator: " ") { #expect(listed.contains(String(scope)), "\(scope)") }
         #expect(metadata["redirect_uris"] as? [String] == [client.redirectURI])
         #expect(metadata["dpop_bound_access_tokens"] as? Bool == true)
         let association = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: site.appendingPathComponent(".well-known/apple-app-site-association"))) as? [String: Any])

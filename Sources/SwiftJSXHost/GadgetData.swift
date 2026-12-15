@@ -162,6 +162,13 @@ public final class GadgetDataStore: GuestBridge, @unchecked Sendable {
         public var deleted: Bool?
         /// The record's CID on the PDS once pushed (or pulled).
         public var cid: String?
+
+        public init(value: JSONValue?, updatedAt: String, deleted: Bool? = nil, cid: String? = nil) {
+            self.value = value
+            self.updatedAt = updatedAt
+            self.deleted = deleted
+            self.cid = cid
+        }
     }
 
     struct State: Codable {

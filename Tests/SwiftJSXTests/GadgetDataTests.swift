@@ -10,7 +10,7 @@ import SwiftJSXCompiler
 @Suite(.serialized) struct GadgetDataTests {
     let root = FileManager.default.temporaryDirectory.appendingPathComponent("SwiftJSXData-\(UUID().uuidString)")
 
-    static let todoType: JSONValue = .object([
+    nonisolated static let todoType: JSONValue = .object([
         "type": .string("object"),
         "required": .array([.string("title"), .string("done")]),
         "properties": .object([

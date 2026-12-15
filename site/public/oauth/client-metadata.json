@@ -3,10 +3,17 @@
   "client_name": "gadg.at",
   "client_uri": "https://gadg.at",
   "application_type": "native",
-  "grant_types": ["authorization_code", "refresh_token"],
-  "response_types": ["code"],
-  "redirect_uris": ["at.gadg:/oauth/callback"],
-  "scope": "atproto blob:*/* space:at.gadg.space?authority=self&collection=at.gadg.gadget&action=read&action=create&action=update&action=delete&manage=create&manage=update&manage=delete space:at.gadg.space?authority=*&collection=at.gadg.gadget&action=read space:at.gadg.inbox?authority=self&collection=at.gadg.notice&action=read&action=delete&manage=create&manage=update space:at.gadg.inbox?authority=*&collection=at.gadg.notice&action=create&action=delete",
+  "grant_types": [
+    "authorization_code",
+    "refresh_token"
+  ],
+  "response_types": [
+    "code"
+  ],
+  "redirect_uris": [
+    "at.gadg:/oauth/callback"
+  ],
+  "scope": "atproto blob:*/* space:at.gadg.space?authority=self&collection=at.gadg.gadget&action=read&action=create&action=update&action=delete&manage=create&manage=update&manage=delete space:at.gadg.space?authority=*&collection=at.gadg.gadget&action=read space:at.gadg.inbox?authority=self&collection=at.gadg.notice&action=read&action=delete&manage=create&manage=update space:at.gadg.inbox?authority=*&collection=at.gadg.notice&action=create&action=delete space:at.gadg.data?authority=self&collection=*&action=read&action=create&action=update&action=delete&manage=create&manage=update&manage=delete space:at.gadg.data?authority=*&collection=*&action=read&action=create&action=update&action=delete repo:app.bsky.feed.like?action=create&action=delete repo:app.bsky.feed.post?action=create&action=delete repo:app.bsky.feed.repost?action=create&action=delete repo:app.bsky.graph.follow?action=create&action=delete repo:community.lexicon.calendar.event?action=create&action=delete repo:community.lexicon.calendar.rsvp?action=create&action=delete repo:*",
   "token_endpoint_auth_method": "none",
   "dpop_bound_access_tokens": true
 }

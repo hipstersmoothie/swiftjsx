@@ -98,7 +98,7 @@ import SwiftJSXHost
         #expect(await session.did == account.did)
         #expect(await session.state.clientID == "https://gadg.at/oauth/client-metadata.json")
         let granted = await session.state.scope.split(separator: " ").map(String.init)
-        #expect(granted.count == 6 && granted.contains("blob:*/*"))
+        #expect(granted.count == 8 && granted.contains("blob:*/*"))
 
         let gadgets = Gadgets(account: session, resolver: network.resolver)
         try await gadgets.ensureInbox()
