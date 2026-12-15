@@ -1,0 +1,419 @@
+import Foundation
+import SwiftJSXHost
+
+/// gadg.at on atproto: gadgets (mini-apps) published into spaces in the author's PDS,
+/// shared with chosen people, and read straight from the author's PDS. No server.
+///
+/// - An **audience** is a space of type `at.gadg.space` with the author as authority
+///   ("Friends", "Family"). Its members can read every gadget in it.
+/// - A **gadget** is an `at.gadg.gadget` record in the author's repo in an audience. Its
+///   source is a JSON blob; the installing phone compiles it.
+/// - Each user has an **inbox**, `at:space/<did>/at.gadg.inbox/self`: anyone may write
+///   `at.gadg.notice` records into it (in their own repo), only the owner reads them.
+///   It carries access requests and "shared with you" notices.
+public enum Gadgat {
+    public static let audienceType = "at.gadg.space"
+    public static let inboxType = "at.gadg.inbox"
+    public static let gadgetCollection = "at.gadg.gadget"
+    public static let noticeCollection = "at.gadg.notice"
+    public static let host = "gadg.at"
+
+    /// The user's inbox.
+    public static func inbox(of did: String) -> SpaceRef { SpaceRef(authority: did, type: inboxType, skey: "self") }
+
+    /// Limits on what an installer accepts from someone else's record.
+    public static let maxSourceBytes = 5_000_000
+    public static let maxPreviewBytes = 2_000_000
+    public static let maxFiles = 200
+}
+
+// MARK: Links
+
+/// `https://gadg.at/<did>/<audience>/<rkey>`: a universal link into the host. It grants
+/// nothing by itself: a member installs, anyone else can ask for access.
+public struct GadgetLink: Hashable, Codable, Sendable, CustomStringConvertible {
+    public let did: String
+    public let audience: String
+    public let rkey: String
+
+    public init(did: String, audience: String, rkey: String) {
+        self.did = did
+        self.audience = audience
+        self.rkey = rkey
+    }
+
+    public init(_ uri: SpaceRecordURI) {
+        self.init(did: uri.space.authority, audience: uri.space.skey, rkey: uri.rkey)
+    }
+
+    public init?(url: URL) {
+        guard url.scheme == "https", url.host == Gadgat.host else { return nil }
+        let parts = url.path.split(separator: "/").map(String.init)
+        guard parts.count == 3, parts[0].hasPrefix("did:"), !parts[1].isEmpty, !parts[2].isEmpty else { return nil }
+        self.init(did: parts[0], audience: parts[1], rkey: parts[2])
+    }
+
+    public var url: URL { URL(string: "https://\(Gadgat.host)/\(did)/\(audience)/\(rkey)")! }
+    public var space: SpaceRef { SpaceRef(authority: did, type: Gadgat.audienceType, skey: audience) }
+    public var uri: SpaceRecordURI { SpaceRecordURI(space: space, repo: did, collection: Gadgat.gadgetCollection, rkey: rkey) }
+    public var description: String { url.absoluteString }
+}
+
+/// One version of a gadget: its record URI and CID (what an install pins, what a remix
+/// points back to).
+public struct GadgetVersion: Hashable, Codable, Sendable {
+    public let uri: String
+    public let cid: String
+
+    public init(uri: String, cid: String) {
+        self.uri = uri
+        self.cid = cid
+    }
+
+    public var link: GadgetLink? { SpaceRecordURI(uri).map(GadgetLink.init) }
+}
+
+// MARK: Records
+
+/// A gadget as read from a space: the record, decoded but not yet trusted.
+public struct RemoteGadget: Sendable {
+    public let link: GadgetLink
+    public let cid: String
+    public let manifest: MiniAppManifest
+    public let createdAt: String?
+    public let forkedFrom: GadgetVersion?
+    let sourceCID: String
+    let previewCID: String?
+
+    public var version: GadgetVersion { GadgetVersion(uri: link.uri.description, cid: cid) }
+
+    /// The id it gets on this phone: derived from where it lives, never the author's own
+    /// id, which names its storage (a gadget claiming "dev.swiftjsx.recipes" mustn't get
+    /// the local Recipes app's data).
+    public var installID: String { Self.installID(link) }
+
+    public static func installID(_ link: GadgetLink) -> String {
+        let did = link.did.replacingOccurrences(of: "did:plc:", with: "").replacingOccurrences(of: "did:web:", with: "web-")
+        let clean = { (s: String) in String(s.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) && $0.isASCII || "-_".unicodeScalars.contains($0) ? Character($0) : "-" }) }
+        return "gadg.\(clean(did)).\(clean(link.audience)).\(clean(link.rkey))"
+    }
+
+    init(link: GadgetLink, record: SpaceRecord) throws {
+        guard let object = try JSONSerialization.jsonObject(with: record.value) as? [String: Any] else { throw GadgetError.badRecord("not an object") }
+        func string(_ key: String, max: Int) throws -> String? {
+            guard let value = object[key] else { return nil }
+            guard let text = value as? String, text.count <= max else { throw GadgetError.badRecord(key) }
+            return text
+        }
+        func strings(_ key: String, max: Int) throws -> [String] {
+            guard let value = object[key] else { return [] }
+            guard let list = value as? [String], list.count <= 50, list.allSatisfy({ $0.count <= max }) else { throw GadgetError.badRecord(key) }
+            return list
+        }
+        guard let name = try string("name", max: 100), let main = try string("main", max: 200),
+              let source = (object["source"] as? [String: Any]).flatMap(Self.blobCID) else { throw GadgetError.badRecord("name, main or source") }
+        let icon = object["icon"] as? [String: Any]
+        var json: [String: Any] = [
+            "id": Self.installID(link), "name": name, "main": main,
+            "version": try string("version", max: 40) ?? "1.0.0",
+            "sdkVersion": object["sdkVersion"] as? Int ?? MiniAppManifest.currentSDKVersion,
+            "icon": ["symbol": (icon?["symbol"] as? String).map { String($0.prefix(100)) } ?? "app",
+                     "color": (icon?["color"] as? String).map { String($0.prefix(40)) } ?? "blue"],
+            "permissions": try strings("permissions", max: 64),
+            "network": try strings("network", max: 253),
+        ]
+        if let description = try string("description", max: 1000) { json["description"] = description }
+        if let openURL = try string("openURL", max: 200) { json["openURL"] = openURL }
+        let fork = (object["forkedFrom"] as? [String: Any]).flatMap { ref -> GadgetVersion? in
+            guard let uri = ref["uri"] as? String, let cid = ref["cid"] as? String, SpaceRecordURI(uri) != nil else { return nil }
+            return GadgetVersion(uri: uri, cid: cid)
+        }
+        if let fork { json["forkedFrom"] = fork.uri }
+        self.link = link
+        self.cid = record.cid
+        self.manifest = try JSONDecoder().decode(MiniAppManifest.self, from: JSONSerialization.data(withJSONObject: json))
+        self.createdAt = object["createdAt"] as? String
+        self.forkedFrom = fork
+        self.sourceCID = source
+        self.previewCID = (object["preview"] as? [String: Any]).flatMap(Self.blobCID)
+    }
+
+    static func blobCID(_ blob: [String: Any]) -> String? {
+        (blob["ref"] as? [String: Any])?["$link"] as? String
+    }
+}
+
+/// A notice in someone's inbox. Its author is the repo it's in, which their PDS vouches for.
+public struct GadgetNotice: Hashable, Sendable, Identifiable {
+    public enum Kind: String, Sendable {
+        case shared = "at.gadg.notice#shared"
+        case accessRequest = "at.gadg.notice#accessRequest"
+    }
+    public let author: String
+    public let rkey: String
+    public let kind: Kind
+    /// The audience it's about.
+    public let space: SpaceRef
+    public let gadget: GadgetLink?
+    public let message: String?
+    public let createdAt: String?
+
+    public var id: String { "\(author)/\(rkey)" }
+}
+
+public enum GadgetError: Error, CustomStringConvertible, Sendable {
+    case badRecord(String)
+    case badSource(String)
+    case notFound(GadgetLink)
+    case notAMember(SpaceRef)
+    case versionGone(GadgetVersion)
+
+    public var description: String {
+        switch self {
+        case .badRecord(let what): "The gadget's record is malformed (\(what))."
+        case .badSource(let what): "The gadget's source is malformed (\(what))."
+        case .notFound(let link): "No gadget at \(link)."
+        case .notAMember(let space): "You haven't been given access to \(space.skey)."
+        case .versionGone(let version): "That version (\(version.cid)) is no longer published."
+        }
+    }
+}
+
+// MARK: The client
+
+public struct Gadgets: Sendable {
+    public let spaces: Spaces
+
+    public init(spaces: Spaces) {
+        self.spaces = spaces
+    }
+
+    public init(account: Account, resolver: IdentityResolver) {
+        self.init(spaces: Spaces(account: account, resolver: resolver))
+    }
+
+    var me: String { get async { await spaces.account.did } }
+
+    // MARK: Setup
+
+    /// Creates the user's inbox if it isn't there yet. Call after login.
+    @discardableResult
+    public func ensureInbox() async throws -> SpaceRef {
+        try await spaces.create(type: Gadgat.inboxType, skey: "self", policy: Spaces.memberPolicy(publicWrite: true))
+    }
+
+    // MARK: Audiences
+
+    /// The user's audiences.
+    public func audiences() async throws -> [SpaceRef] {
+        let me = await me
+        return try await spaces.list(type: Gadgat.audienceType).filter { $0.authority == me }
+    }
+
+    /// Creates (or returns) an audience named by `name` ("Friends" → skey "friends").
+    @discardableResult
+    public func createAudience(_ name: String) async throws -> SpaceRef {
+        try await spaces.create(type: Gadgat.audienceType, skey: Self.slug(name), policy: Spaces.memberPolicy())
+    }
+
+    public func members(_ audience: SpaceRef) async throws -> [String] { try await spaces.members(audience) }
+
+    static func slug(_ name: String) -> String {
+        let folded = name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased()
+        var out = ""
+        for scalar in folded.unicodeScalars {
+            if CharacterSet.alphanumerics.contains(scalar) && scalar.isASCII { out.unicodeScalars.append(scalar) }
+            else if !out.hasSuffix("-") && !out.isEmpty { out += "-" }
+        }
+        while out.hasSuffix("-") { out.removeLast() }
+        return out.isEmpty ? "gadgets" : String(out.prefix(60))
+    }
+
+    // MARK: Publishing
+
+    /// Publishes `app` into `audience`. With `replacing`, a new version of that gadget (same
+    /// link); otherwise a new one. `forkedFrom` is the version it was remixed from.
+    public func publish(_ app: MiniApp, to audience: SpaceRef, replacing rkey: String? = nil,
+                        preview: Data? = nil, forkedFrom: GadgetVersion? = nil) async throws -> (link: GadgetLink, version: GadgetVersion) {
+        let source = try JSONSerialization.data(withJSONObject: ["files": app.sources], options: [.sortedKeys])
+        guard source.count <= Gadgat.maxSourceBytes else { throw GadgetError.badSource("over \(Gadgat.maxSourceBytes / 1_000_000) MB") }
+        let m = app.manifest
+        var record: [String: Any] = [
+            "$type": Gadgat.gadgetCollection,
+            "id": m.id, "name": m.name, "version": m.version, "sdkVersion": m.sdkVersion, "main": m.main,
+            "permissions": m.permissions.map(\.rawValue), "network": m.network,
+            "source": try await spaces.uploadBlob(source, mimeType: "application/json"),
+            "createdAt": ISO8601DateFormatter().string(from: Date()),
+        ]
+        var icon: [String: Any] = [:]
+        if let symbol = m.icon.symbol { icon["symbol"] = symbol }
+        if let color = m.icon.color { icon["color"] = color }
+        if !icon.isEmpty { record["icon"] = icon }
+        if let description = m.description { record["description"] = description }
+        if let openURL = m.openURL { record["openURL"] = openURL }
+        if let preview, preview.count <= Gadgat.maxPreviewBytes {
+            record["preview"] = try await spaces.uploadBlob(preview, mimeType: preview.starts(with: [0x89, 0x50]) ? "image/png" : "image/jpeg")
+        }
+        if let forkedFrom { record["forkedFrom"] = ["uri": forkedFrom.uri, "cid": forkedFrom.cid] }
+        let written = try await spaces.putRecord(audience, collection: Gadgat.gadgetCollection, rkey: rkey, record: record)
+        guard let uri = SpaceRecordURI(written.uri) else { throw URLError(.cannotParseResponse) }
+        return (GadgetLink(uri), GadgetVersion(uri: written.uri, cid: written.cid))
+    }
+
+    /// Takes a gadget down (installed copies keep working; they just see no updates).
+    public func unpublish(_ link: GadgetLink) async throws {
+        try await spaces.deleteRecord(link.space, collection: Gadgat.gadgetCollection, rkey: link.rkey)
+    }
+
+    // MARK: Sharing
+
+    /// Adds people to an audience and leaves a "shared with you" notice in each one's inbox
+    /// (about `gadget`, if given). Returns the DIDs whose inbox couldn't take it (they
+    /// haven't logged in to gadg.at yet); they're members anyway, and a link still works.
+    @discardableResult
+    public func share(_ audience: SpaceRef, with dids: [String], gadget: GadgetLink? = nil, message: String? = nil) async throws -> [String] {
+        guard !dids.isEmpty else { return [] }
+        try await spaces.putMembers(audience, dids)
+        var undelivered: [String] = []
+        for did in dids {
+            do { try await notify(did, .shared, space: audience, gadget: gadget, message: message) }
+            catch { undelivered.append(did) }
+        }
+        return undelivered
+    }
+
+    public func unshare(_ audience: SpaceRef, from dids: [String]) async throws {
+        try await spaces.removeMembers(audience, dids)
+    }
+
+    /// Asks the author of `link` for access (a notice in their inbox).
+    public func requestAccess(_ link: GadgetLink, message: String? = nil) async throws {
+        try await notify(link.did, .accessRequest, space: link.space, gadget: link, message: message)
+    }
+
+    /// Grants an access request: adds its author to the audience and tells them.
+    public func approve(_ request: GadgetNotice) async throws {
+        guard request.kind == .accessRequest, request.space.authority == (await me) else { return }
+        try await share(request.space, with: [request.author], gadget: request.gadget)
+    }
+
+    func notify(_ did: String, _ kind: GadgetNotice.Kind, space: SpaceRef, gadget: GadgetLink?, message: String?) async throws {
+        var record: [String: Any] = [
+            "$type": Gadgat.noticeCollection, "kind": kind.rawValue, "space": space.description,
+            "createdAt": ISO8601DateFormatter().string(from: Date()),
+        ]
+        if let gadget { record["gadget"] = gadget.uri.description }
+        if let message, !message.isEmpty { record["message"] = String(message.prefix(300)) }
+        try await spaces.putRecord(Gadgat.inbox(of: did), collection: Gadgat.noticeCollection, record: record)
+    }
+
+    // MARK: The inbox
+
+    /// Everything in the user's inbox, newest first.
+    public func notices() async throws -> [GadgetNotice] {
+        let inbox = Gadgat.inbox(of: await me)
+        let credential = try await spaces.credential(for: inbox)
+        var out: [GadgetNotice] = []
+        for writer in try await spaces.writers(credential) where !writer.removed {
+            let records: [SpaceRecord]
+            do { records = try await spaces.records(inbox, repo: writer.repo, collection: Gadgat.noticeCollection, credential: credential) }
+            catch { continue }  // one sender's PDS being down mustn't hide the rest
+            for record in records {
+                guard let object = try? JSONSerialization.jsonObject(with: record.value) as? [String: Any],
+                      let kind = (object["kind"] as? String).flatMap(GadgetNotice.Kind.init(rawValue:)),
+                      let space = (object["space"] as? String).flatMap(SpaceRef.init), space.type == Gadgat.audienceType else { continue }
+                let gadget = (object["gadget"] as? String).flatMap(SpaceRecordURI.init).map(GadgetLink.init)
+                // A notice can only be about a gadget in the audience it names.
+                if let gadget, gadget.space != space { continue }
+                // Access requests are for the user's own audiences.
+                if kind == .accessRequest, space.authority != inbox.authority { continue }
+                out.append(GadgetNotice(author: writer.repo, rkey: record.rkey, kind: kind, space: space, gadget: gadget,
+                                        message: (object["message"] as? String).map { String($0.prefix(300)) },
+                                        createdAt: object["createdAt"] as? String))
+            }
+        }
+        return out.sorted { ($0.createdAt ?? "") > ($1.createdAt ?? "") }
+    }
+
+    /// Drops someone's notices from the inbox (spam). Not permanent: they're back as a writer
+    /// if they write again, so the host also keeps its own blocklist and filters `notices()`.
+    public func removeFromInbox(_ did: String) async throws {
+        let inbox = Gadgat.inbox(of: await me)
+        let request = try XRPC.procedure("com.atproto.space.removeWriter", json: ["space": inbox.description, "repo": did],
+                                         at: await spaces.account.pds)
+        _ = try XRPC.check(try await spaces.account.send(request), "removeWriter")
+    }
+
+    // MARK: Reading
+
+    /// The gadgets in an audience the user can read: their own, or one they're a member of.
+    public func gadgets(in audience: SpaceRef) async throws -> [RemoteGadget] {
+        let credential = audience.authority == (await me) ? nil : try await credential(audience)
+        let records = try await spaces.records(audience, repo: audience.authority, collection: Gadgat.gadgetCollection, credential: credential)
+        return records.compactMap { record in
+            try? RemoteGadget(link: GadgetLink(did: audience.authority, audience: audience.skey, rkey: record.rkey), record: record)
+        }
+    }
+
+    /// "Shared with you": the gadgets in every audience someone told the user about that
+    /// they can actually read (a notice alone proves nothing; membership does).
+    public func sharedWithMe(_ notices: [GadgetNotice]) async -> [RemoteGadget] {
+        let me = await me
+        var seen = Set<SpaceRef>()
+        var out: [RemoteGadget] = []
+        for notice in notices where notice.kind == .shared && notice.space.authority != me && seen.insert(notice.space).inserted {
+            if let found = try? await gadgets(in: notice.space) { out += found }
+        }
+        return out
+    }
+
+    /// One gadget, current version. Throws `.notAMember` if the user can't read it yet.
+    public func fetch(_ link: GadgetLink) async throws -> RemoteGadget {
+        guard let found = try await gadgets(in: link.space).first(where: { $0.link.rkey == link.rkey }) else { throw GadgetError.notFound(link) }
+        return found
+    }
+
+    /// The installable app: its source (checked against the record's CID) and preview.
+    public func download(_ gadget: RemoteGadget) async throws -> (app: MiniApp, preview: Data?) {
+        let credential = gadget.link.did == (await me) ? nil : try await credential(gadget.link.space)
+        let data = try await spaces.blob(gadget.link.space, repo: gadget.link.did, cid: gadget.sourceCID, credential: credential)
+        let app = MiniApp(manifest: gadget.manifest, sources: try Self.sources(data, main: gadget.manifest.main))
+        var preview: Data?
+        if let cid = gadget.previewCID {
+            preview = try? await spaces.blob(gadget.link.space, repo: gadget.link.did, cid: cid, credential: credential)
+            if (preview?.count ?? 0) > Gadgat.maxPreviewBytes { preview = nil }
+        }
+        return (app, preview)
+    }
+
+    /// Whether `installed` has a newer version: the current one, if its CID differs.
+    public func update(for installed: GadgetVersion) async throws -> RemoteGadget? {
+        guard let link = installed.link else { return nil }
+        let current = try await fetch(link)
+        return current.cid == installed.cid ? nil : current
+    }
+
+    func credential(_ space: SpaceRef) async throws -> SpaceCredential {
+        do { return try await spaces.credential(for: space) }
+        catch let error as XRPCError where error.status == 400 || error.status == 401 || error.status == 403 || error.status == 404 {
+            throw GadgetError.notAMember(space)
+        }
+    }
+
+    /// The source blob's files, with paths and sizes checked (no "..", only .ts/.tsx).
+    static func sources(_ data: Data, main: String) throws -> [String: String] {
+        guard data.count <= Gadgat.maxSourceBytes else { throw GadgetError.badSource("too big") }
+        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let files = object["files"] as? [String: String] else { throw GadgetError.badSource("no files") }
+        guard files.count <= Gadgat.maxFiles else { throw GadgetError.badSource("too many files") }
+        for path in files.keys {
+            let parts = path.split(separator: "/", omittingEmptySubsequences: false)
+            guard !path.hasPrefix("/"), !parts.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." }),
+                  path.hasSuffix(".ts") || path.hasSuffix(".tsx"), path != MiniApp.entryFile else {
+                throw GadgetError.badSource("path \(String(reflecting: path))")
+            }
+        }
+        guard files[main] != nil else { throw GadgetError.badSource("no \(main)") }
+        return files
+    }
+}
