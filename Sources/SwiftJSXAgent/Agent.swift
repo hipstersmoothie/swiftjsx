@@ -96,10 +96,12 @@ public final class Agent {
     }
 
     /// The provider for a preset and its key.
-    public static func provider(for model: ModelPreset, key: String?, session: URLSession = .shared) -> ModelProvider {
+    nonisolated public static func provider(for model: ModelPreset, key: String?, session: URLSession = .shared) -> ModelProvider {
         switch model.provider.kind {
         case .anthropic: AnthropicProvider(config: model.provider, key: key, session: session)
         case .openAICompatible: OpenAICompatibleProvider(config: model.provider, key: key, session: session)
+        case .gemini: GeminiProvider(config: model.provider, key: key, session: session)
+        case .onDevice: OnDeviceProvider()
         }
     }
 

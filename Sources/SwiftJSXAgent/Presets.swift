@@ -22,6 +22,10 @@ public enum ProviderKind: String, Codable, Sendable, Hashable {
     /// OpenAI-style chat completions: OpenAI, OpenRouter, Groq, Together,
     /// DeepSeek, Mistral, Ollama, LM Studio…
     case openAICompatible
+    /// Google's Gemini API (generateContent).
+    case gemini
+    /// Apple's on-device model (Foundation Models): free, offline, small.
+    case onDevice
 }
 
 /// Where requests go, and the key for it (one per provider, in the Keychain).
@@ -49,12 +53,17 @@ public struct ProviderConfig: Codable, Sendable, Hashable, Identifiable {
                                                   baseURL: URL(string: "https://openrouter.ai/api/v1")!)
     public static let openAI = ProviderConfig(id: "openai", name: "OpenAI", kind: .openAICompatible,
                                               baseURL: URL(string: "https://api.openai.com/v1")!)
+    public static let gemini = ProviderConfig(id: "gemini", name: "Google Gemini", kind: .gemini,
+                                              baseURL: URL(string: "https://generativelanguage.googleapis.com/v1beta")!)
+    /// Apple Intelligence's model on this phone: no key, no network.
+    public static let onDevice = ProviderConfig(id: "on-device", name: "On this iPhone", kind: .onDevice,
+                                                baseURL: URL(string: "on-device:")!, needsKey: false)
     /// Any OpenAI-compatible server (Ollama: http://<mac>:11434/v1).
     public static func custom(baseURL: URL, needsKey: Bool = false) -> ProviderConfig {
         ProviderConfig(id: "custom", name: "Custom", kind: .openAICompatible, baseURL: baseURL, needsKey: needsKey)
     }
 
-    public static let builtIn: [ProviderConfig] = [.openRouter, .anthropic, .openAI]
+    public static let builtIn: [ProviderConfig] = [.openRouter, .anthropic, .openAI, .gemini]
 }
 
 /// What the harness knows about a model, and adapts to.
@@ -141,6 +150,20 @@ public struct ModelPreset: Codable, Sendable, Hashable, Identifiable {
         maxOutputTokens: 64_000, vision: true, nativeTools: true, caching: true, effort: "medium",
         prices: ModelPrices(input: 0.10, output: 0.50, cacheRead: 0.01, cacheWrite: 0.125))
 
+    // Gemini (prices from Google's pricing page, 2026-12-15; Flash's double on 2027-01-01).
+    public static let geminiHydrogen = ModelPreset(
+        id: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen", provider: .gemini, contextTokens: 1_000_000,
+        maxOutputTokens: 64_000, vision: true, nativeTools: true,
+        prices: ModelPrices(input: 1.50, output: 7.50, cacheRead: 0.075))
+    public static let geminiNeon = ModelPreset(
+        id: "gemini-4-neon", name: "Gemini 4 Neon", provider: .gemini, contextTokens: 1_000_000,
+        maxOutputTokens: 64_000, vision: true, nativeTools: true,
+        prices: ModelPrices(input: 3, output: 15, cacheRead: 0.15))
+    public static let geminiFlash = ModelPreset(
+        id: "gemini-3.8-flash", name: "Gemini 3.8 Flash", provider: .gemini, contextTokens: 1_000_000,
+        maxOutputTokens: 64_000, vision: true, nativeTools: true, effort: "low",
+        prices: ModelPrices(input: 1.50, output: 7.50, cacheRead: 0.15))
+
     /// The presets that ship; OpenRouter's catalog adds the rest (`OpenRouterCatalog`).
-    public static let known: [ModelPreset] = [claudeOpus, claudeSonnet, claudeHaiku]
+    public static let known: [ModelPreset] = [claudeOpus, claudeSonnet, claudeHaiku, geminiHydrogen, geminiNeon, geminiFlash]
 }

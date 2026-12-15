@@ -46,10 +46,13 @@ public struct AgentSettings: Codable, Sendable, Hashable {
     public var model: ModelPreset?
     /// The base URL of a custom OpenAI-compatible server (Ollama, LM Studio).
     public var customBaseURL: String?
+    /// The model for small jobs (nil: automatic, the on-device model when there is one).
+    public var helperSetting: HelperSetting?
 
-    public init(model: ModelPreset? = nil, customBaseURL: String? = nil) {
+    public init(model: ModelPreset? = nil, customBaseURL: String? = nil, helperSetting: HelperSetting? = nil) {
         self.model = model
         self.customBaseURL = customBaseURL
+        self.helperSetting = helperSetting
     }
 
     static let defaultsKey = "agentSettings"

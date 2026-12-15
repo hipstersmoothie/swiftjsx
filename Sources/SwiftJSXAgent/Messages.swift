@@ -239,6 +239,8 @@ public enum ProviderError: Error, CustomStringConvertible, Equatable {
     case http(status: Int, message: String)
     case badResponse(String)
     case missingKey(String)
+    /// The model can't run here (the on-device model without Apple Intelligence).
+    case unavailable(String)
 
     public var description: String {
         switch self {
@@ -251,6 +253,7 @@ public enum ProviderError: Error, CustomStringConvertible, Equatable {
             }
         case .badResponse(let message): "The model's API sent something unexpected: \(message)"
         case .missingKey(let provider): "No API key for \(provider). Add one in Settings."
+        case .unavailable(let reason): reason
         }
     }
 
