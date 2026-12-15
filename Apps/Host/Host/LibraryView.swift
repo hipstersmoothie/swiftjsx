@@ -1,4 +1,5 @@
 import SwiftJSX
+import SwiftJSXAtproto
 import SwiftJSXHost
 import SwiftUI
 
@@ -9,22 +10,44 @@ struct LibraryView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
+                    if !library.account.shared.isEmpty {
+                        sharedSection
+                    }
                     if !library.mine.isEmpty {
-                        section("My Apps", library.mine)
+                        section("My Gadgets", library.mine)
+                    }
+                    if !library.installed.isEmpty {
+                        section("From Friends", library.installed)
                     }
                     section("Examples", library.examples)
                 }
                 .padding()
             }
-            .navigationTitle("Apps")
+            .refreshable { await library.account.refresh() }
+            .navigationTitle("Gadgets")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("New App", systemImage: "plus") { library.create() }
+                    Button("New Gadget", systemImage: "plus") { library.create() }
                 }
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItemGroup(placement: .topBarLeading) {
                     Button("Agent Settings", systemImage: "gearshape") { library.showSettings = true }
+                    Button("Account", systemImage: library.account.isSignedIn ? "person.crop.circle.fill" : "person.crop.circle") {
+                        library.showAccount = true
+                    }
+                    .overlay(alignment: .topTrailing) {
+                        if !library.account.requests.isEmpty { Circle().fill(.red).frame(width: 8, height: 8) }
+                    }
                 }
             }
+        }
+        .sheet(isPresented: $library.showAccount) {
+            AccountView(account: library.account)
+        }
+        .sheet(item: $library.publishing) { app in
+            PublishView(app: app, account: library.account)
+        }
+        .sheet(item: $library.gadgetSheet) { subject in
+            GadgetSheet(subject: subject, account: library.account) { library.installed($0) }
         }
         // Each app runs in its own runtime; dismissing the sheet ends it.
         .sheet(item: $library.running) { running in
@@ -55,15 +78,53 @@ struct LibraryView: View {
                         AppTile(app: app, isLaunching: library.launching == app.id)
                     }
                     .buttonStyle(.plain)
+                    .overlay(alignment: .topTrailing) {
+                        if library.account.updates[app.id] != nil {
+                            Image(systemName: "arrow.down.circle.fill").foregroundStyle(.white, .blue).font(.title3).offset(x: 4, y: -4)
+                        }
+                    }
                     .contextMenu {
                         let isMine = library.mine.contains { $0.id == app.id }
+                        let isInstalled = library.installed.contains { $0.id == app.id }
                         Button(isMine ? "Edit" : "Remix", systemImage: "wand.and.stars") { library.edit(app) }
                         if isMine {
+                            Button("Publish…", systemImage: "person.2") {
+                                if library.account.isSignedIn { library.publishing = app } else { library.showAccount = true }
+                            }
+                        }
+                        if let update = library.account.updates[app.id] {
+                            Button("Update to v\(update.manifest.version)…", systemImage: "arrow.down.circle") { library.gadgetSheet = .gadget(update) }
+                        }
+                        if isMine || isInstalled {
                             Button("Delete", systemImage: "trash", role: .destructive) { library.delete(app) }
                         }
                     } preview: {
                         AppPreview(app: app)
                     }
+                }
+            }
+        }
+    }
+}
+
+extension LibraryView {
+    /// Gadgets people shared that aren't installed: tap for the permissions sheet.
+    private var sharedSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Shared with You").font(.title3.bold())
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 76, maximum: 96), spacing: 16, alignment: .top)], spacing: 20) {
+                ForEach(library.account.shared, id: \.link) { gadget in
+                    Button {
+                        library.gadgetSheet = .gadget(gadget)
+                    } label: {
+                        VStack(spacing: 6) {
+                            AppIcon(icon: gadget.manifest.icon).frame(width: 64, height: 64).opacity(0.85)
+                            Text(gadget.manifest.name).font(.caption).lineLimit(1)
+                            Text(library.account.name(gadget.link.did)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("shared-\(gadget.link.rkey)")
                 }
             }
         }

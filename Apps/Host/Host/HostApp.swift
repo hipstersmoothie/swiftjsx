@@ -1,5 +1,6 @@
 import SwiftJSX
 import SwiftJSXAgent
+import SwiftJSXAtproto
 import SwiftJSXCompiler
 import SwiftJSXHost
 import SwiftUI
@@ -14,6 +15,11 @@ struct HostApp: App {
         WindowGroup {
             LibraryView(library: library)
                 .task { await Automation.runIfRequested(library) }
+                // https://gadg.at/<did>/<group>/<rkey>, a universal link.
+                .onOpenURL { library.openLink($0) }
+                .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+                    if let url = activity.webpageURL { library.openLink(url) }
+                }
         }
     }
 }
@@ -26,6 +32,14 @@ final class Library {
     private(set) var examples: [MiniApp] = []
     /// The user's apps (made or remixed here).
     private(set) var mine: [MiniApp] = []
+    /// Gadgets installed from other people's spaces.
+    private(set) var installed: [MiniApp] = []
+    /// The user's atproto account (gadg.at).
+    let account: GadgatAccount
+    var showAccount = false
+    /// A gadget being published, or one being looked at before install.
+    var publishing: MiniApp?
+    var gadgetSheet: GadgetSheet.Subject?
     /// The app open now, in its own runtime. Replacing it (or dismissing its
     /// sheet, which sets it to nil) ends the old one.
     var running: RunningMiniApp? {
@@ -44,6 +58,8 @@ final class Library {
     private(set) var agentReady: (model: ModelPreset, key: String?)?
 
     init() {
+        account = GadgatAccount(storage: storage)
+        account.restore()
         reload()
         refreshAgentReadiness()
     }
@@ -69,7 +85,10 @@ final class Library {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
         examples = names.compactMap { try? MiniApp.load(from: folder.appendingPathComponent($0)) }
             .sorted { $0.manifest.name.localizedStandardCompare($1.manifest.name) == .orderedAscending }
-        mine = storage.installedApps()
+        let apps = storage.installedApps()
+        let fromOthers = Set(apps.filter { GadgetMeta.load(storage, $0.id).installedFrom != nil }.map(\.id))
+        mine = apps.filter { !fromOthers.contains($0.id) }
+        installed = apps.filter { fromOthers.contains($0.id) }
     }
 
     /// Builds the app (from the cache when it hasn't changed) and opens it.
@@ -112,10 +131,25 @@ final class Library {
             editor = Editor(app: app, library: self, script: [])
         } else {
             var copy = app
-            copy.manifest.id = "local.\(app.manifest.id.split(separator: ".").last ?? "app")-\(UUID().uuidString.prefix(6).lowercased())"
-            copy.manifest.forkedFrom = app.id
+            let base = installed.contains { $0.id == app.id } ? "remix" : String(app.manifest.id.split(separator: ".").last ?? "app")
+            copy.manifest.id = "local.\(base)-\(UUID().uuidString.prefix(6).lowercased())"
+            // A remix of an installed gadget points at the version it came from (published
+            // as the record's forkedFrom); of an example, at its id.
+            copy.manifest.forkedFrom = GadgetMeta.load(storage, app.id).installedFrom?.uri ?? app.id
             editor = Editor(app: copy, library: self, script: [])
         }
+    }
+
+    /// Opens a gadg.at link: the install sheet, or "ask for access".
+    func openLink(_ url: URL) {
+        guard let link = GadgetLink(url: url) else { return }
+        gadgetSheet = .link(link)
+        if !account.isSignedIn { showAccount = true }
+    }
+
+    func installed(_ app: MiniApp) {
+        reload()
+        Task { await open(app) }
     }
 
     func delete(_ app: MiniApp) {

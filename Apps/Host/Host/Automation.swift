@@ -1,6 +1,7 @@
 import Darwin
 import SwiftJSX
 import SwiftJSXAgent
+import SwiftJSXAtproto
 import SwiftJSXHost
 import SwiftUI
 
@@ -23,6 +24,16 @@ import SwiftUI
 ///   on the phone with the configured agent: pass/fail, calls, time, cost
 ///   and memory per app, with the agent, compiler and checker open.
 /// - `--settings`: opens the agent settings at the end.
+///
+/// gadg.at, against `spikes/atproto/dev-network.mjs` (Debug builds, simulator):
+/// - `--atproto-dev <url>` uses that dev network, and `--atproto-login <handle> <password>`
+///   signs in through its stand-in browser.
+/// - `--publish <example> <group> [<handle>…]` publishes a copy of an example to a group
+///   and adds the people.
+/// - `--request-access <link>` asks for access to a gadget link.
+/// - `--approve-requests` lets in everyone who asked.
+/// - `--install-shared` installs everything shared with the user and opens the first.
+/// - `--account` opens the account screen at the end.
 @MainActor
 enum Automation {
     static func runIfRequested(_ library: Library) async {
@@ -31,7 +42,8 @@ enum Automation {
             guard let i = args.firstIndex(of: flag) else { return [] }
             return Array(args[(i + 1)...].prefix { !$0.hasPrefix("--") })
         }
-        guard args.contains(where: { ["--open", "--create-demo", "--cycle", "--agent-demo", "--agent", "--agent-eval", "--settings"].contains($0) }) else { return }
+        guard args.contains(where: { ["--open", "--create-demo", "--cycle", "--agent-demo", "--agent", "--agent-eval", "--settings",
+                                      "--atproto-dev"].contains($0) }) else { return }
         try? FileManager.default.removeItem(at: logURL)
         // A locked phone suspends the app mid-run.
         UIApplication.shared.isIdleTimerDisabled = true
@@ -45,8 +57,10 @@ enum Automation {
         if args.contains("--agent") { await agentRun(values(after: "--agent").joined(separator: " "), library) }
         if args.contains("--agent-eval") { await agentEval(Set(values(after: "--agent-eval")), library) }
         if args.contains("--cycle") { await cycle(Int(values(after: "--cycle").first ?? "") ?? 20, library) }
+        if let url = values(after: "--atproto-dev").first.flatMap(URL.init(string:)) { await gadgat(url, values: values, args: args, library) }
         // Last, so it's what's on screen afterwards (for a screenshot).
         if args.contains("--settings") { library.showSettings = true }
+        if args.contains("--account") { library.showAccount = true }
         log("done")
     }
 
@@ -226,6 +240,76 @@ enum Automation {
         log("cycle: \(count) open/close in \(ms(elapsed)), footprint \(baseline) → \(footprint())")
         try? await Task.sleep(for: .seconds(10))
         log("  10 s later: \(footprint())")
+    }
+
+    // MARK: gadg.at
+
+    private static func gadgat(_ dev: URL, values: (String) -> [String], args: [String], _ library: Library) async {
+        let account = library.account
+        do {
+            try await account.useDevNetwork(dev)
+            let login = values("--atproto-login")
+            guard login.count == 2 else { log("gadgat: --atproto-login <handle> <password>"); return }
+            var start = ContinuousClock.now
+            try await account.devLogin(login[0], password: login[1])
+            log("gadgat: signed in as @\(account.handle ?? "?") (\(account.did ?? "?")) in \(ms(start.duration(to: .now)))")
+            log("gadgat: groups \(account.audiences.map(\.skey)), requests \(account.requests.count), shared with me \(account.shared.map(\.manifest.name)), updates \(account.updates.count)")
+
+            let publish = values("--publish")
+            if publish.count >= 2, let example = library.examples.first(where: { $0.id == "dev.swiftjsx.\(publish[0])" }) {
+                var copy = example
+                copy.manifest.id = "local.\(publish[0])-demo"
+                try library.storage.install(copy)
+                library.reload()
+                start = .now
+                let (link, undelivered) = try await account.publish(copy, audienceName: publish[1], people: Array(publish.dropFirst(2)), message: "made this for you", preview: nil)
+                log("gadgat: published \(copy.manifest.name) to \(publish[1]) in \(ms(start.duration(to: .now))): \(link.url.absoluteString)\(undelivered.isEmpty ? "" : ", not notified: \(undelivered)")")
+            }
+            if let text = values("--request-access").first, let url = URL(string: text) {
+                library.openLink(url)
+                if case .needsAccess(let link)? = try? await account.lookup(GadgetLink(url: url)!) {
+                    try await account.requestAccess(link, message: "may I?")
+                    log("gadgat: not a member of \(link.audience); asked \(account.name(link.did)) for access")
+                } else {
+                    log("gadgat: \(text) is readable already")
+                }
+                try? await Task.sleep(for: .seconds(2))
+                saveScreenshot("gadgat-link.png")
+                library.gadgetSheet = nil
+            }
+            if args.contains("--approve-requests") {
+                for request in account.requests {
+                    await account.approve(request)
+                    log("gadgat: let \(account.name(request.author)) into \(request.space.skey)")
+                }
+            }
+            if args.contains("--install-shared") {
+                saveScreenshot("gadgat-shared.png")
+                if let first = account.shared.first {
+                    library.gadgetSheet = .gadget(first)
+                    try? await Task.sleep(for: .seconds(2))
+                    saveScreenshot("gadgat-install-sheet.png")
+                    library.gadgetSheet = nil
+                    try? await Task.sleep(for: .seconds(1))
+                }
+                for gadget in account.shared {
+                    start = .now
+                    let app = try await account.install(gadget)
+                    log("gadgat: installed \(app.manifest.name) (\(app.id), \(app.sources.count) files, pinned \(gadget.cid.prefix(12))…) in \(ms(start.duration(to: .now)))")
+                }
+                library.reload()
+                if let first = library.installed.first, let running = await library.open(first) {
+                    _ = await until { running.runtime.lastCommit != nil || running.runtime.error != nil }
+                    log("gadgat: opened \(first.manifest.name), error: \(running.runtime.error ?? "none")")
+                    try? await Task.sleep(for: .seconds(2))
+                    saveScreenshot("gadgat-installed-open.png")
+                    library.closeRunning()
+                }
+            }
+            if let error = account.error { log("gadgat: account error: \(error)") }
+        } catch {
+            log("gadgat: failed: \(error)")
+        }
     }
 
     // MARK: -

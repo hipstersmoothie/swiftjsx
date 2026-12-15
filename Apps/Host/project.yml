@@ -40,21 +40,33 @@ targets:
       - package: SwiftJSX
         product: SwiftJSXAgent
       - package: SwiftJSX
+        product: SwiftJSXAtproto
+      - package: SwiftJSX
         product: SwiftJSX
     settings:
       base:
         PRODUCT_NAME: Host
         PRODUCT_BUNDLE_IDENTIFIER: dev.swiftjsx.host
+        # Universal links (https://gadg.at/<did>/<group>/<rkey>) need Host.entitlements,
+        # whose Associated Domains capability needs an explicit App ID with it turned on
+        # (the team's wildcard profile can't carry it). Off by default so device builds
+        # sign; build with GADGAT_ENTITLEMENTS=Host.entitlements once the App ID has it.
+        GADGAT_ENTITLEMENTS: ""
+        CODE_SIGN_ENTITLEMENTS: $(GADGAT_ENTITLEMENTS)
         MARKETING_VERSION: "0.1"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: SwiftJSX
+        INFOPLIST_KEY_CFBundleDisplayName: gadg.at
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Mini-apps that ask for your location use it while you have them open.
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+      configs:
+        # Debug builds may reach a local dev PDS over http (--atproto-dev).
+        Debug:
+          INFOPLIST_FILE: Debug-Info.plist
 
 schemes:
   Host:
