@@ -242,7 +242,7 @@
                       });
                       return value;
                     },
-                    useEffect: function useEffect12(create) {
+                    useEffect: function useEffect13(create) {
                       nextHook();
                       hookLog.push({
                         displayName: null,
@@ -315,7 +315,7 @@
                       return [initialArg, function() {
                       }];
                     },
-                    useRef: function useRef10(initialValue) {
+                    useRef: function useRef11(initialValue) {
                       var hook = nextHook();
                       initialValue = null !== hook ? hook.memoizedState : {
                         current: initialValue
@@ -330,7 +330,7 @@
                       });
                       return initialValue;
                     },
-                    useState: function useState14(initialState) {
+                    useState: function useState15(initialState) {
                       var hook = nextHook();
                       initialState = null !== hook ? hook.memoizedState : "function" === typeof initialState ? initialState() : initialState;
                       hookLog.push({
@@ -382,7 +382,7 @@
                       return [stateHook, function() {
                       }];
                     },
-                    useSyncExternalStore: function useSyncExternalStore6(subscribe3, getSnapshot) {
+                    useSyncExternalStore: function useSyncExternalStore7(subscribe3, getSnapshot) {
                       subscribe3 = nextHook();
                       nextHook();
                       getSnapshot = null !== subscribe3 ? subscribe3.memoizedState : getSnapshot();
@@ -35174,7 +35174,10 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     usePersistentState: () => usePersistentState,
     usePublicRecords: () => usePublicRecords,
     useRecorder: () => useRecorder,
+    useRoom: () => useRoom,
+    useRoomMessages: () => useRoomMessages,
     useSearchableItems: () => useSearchableItems,
+    useSharedState: () => useSharedState,
     useSharedValue: () => useSharedValue,
     useSpeechRecognition: () => useSpeechRecognition,
     useSyncStatus: () => useSyncStatus,
@@ -41154,6 +41157,363 @@ ${error.stack}` : String(error));
   }
   addRootElement("swiftjsx-celebrations", /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(CelebrationHost, {}));
   var Lottie = host7("Lottie");
+
+  // js/multiplayer.ts
+  var import_compiler_runtime20 = __toESM(require_compiler_runtime(), 1);
+  var import_react20 = __toESM(require_react(), 1);
+  var nextRoom = 1;
+  var HELLO_EVERY = 15e3;
+  var GONE_AFTER = 45e3;
+  var RoomHandle = class {
+    constructor(invite, name) {
+      this.name = name;
+      this.id = nextRoom++;
+      this.status = "connecting";
+      this.error = null;
+      this.me = null;
+      this.invite = null;
+      this.maxSize = 3800;
+      this.peers = /* @__PURE__ */ new Map();
+      this.state = /* @__PURE__ */ new Map();
+      this.clock = 0;
+      this.listeners = /* @__PURE__ */ new Set();
+      this.stateListeners = /* @__PURE__ */ new Map();
+      this.messageListeners = /* @__PURE__ */ new Set();
+      this.stops = [];
+      this.left = false;
+      this.subscribe = (listener) => {
+        this.listeners.add(listener);
+        return () => this.listeners.delete(listener);
+      };
+      this.lastHello = 0;
+      this.refresh();
+      this.stops.push(listen("room", (event) => {
+        if (event.id === this.id) this.event(event.kind, event.peer, event.data);
+      }));
+      const timer2 = setInterval(() => this.tick(), 5e3);
+      this.stops.push(() => clearInterval(timer2));
+      nativeCall("roomJoin", {
+        id: this.id,
+        invite: invite ?? void 0
+      }).then((info) => {
+        if (this.left) return void nativeCall("roomLeave", {
+          id: this.id
+        });
+        this.me = info.me;
+        this.invite = info.invite;
+        this.maxSize = info.maxSize;
+        this.status = this.peers.size ? "connected" : "waiting";
+        this.hello();
+        this.refresh();
+      }, (error) => {
+        this.status = "error";
+        this.error = error.message;
+        this.refresh();
+      });
+    }
+    subscribeKey(key, listener) {
+      let set = this.stateListeners.get(key);
+      if (!set) this.stateListeners.set(key, set = /* @__PURE__ */ new Set());
+      set.add(listener);
+      return () => set.delete(listener);
+    }
+    refresh() {
+      this.snapshot = {
+        status: this.status,
+        error: this.error,
+        me: this.me,
+        peers: [...this.peers.values()].map(({
+          id,
+          name
+        }) => ({
+          id,
+          name
+        })),
+        invite: this.invite,
+        send: (data) => this.post({
+          t: "m",
+          d: data
+        }, false),
+        sendFast: (data) => this.post({
+          t: "m",
+          d: data
+        }, true),
+        onMessage: (fn) => {
+          this.messageListeners.add(fn);
+          return () => this.messageListeners.delete(fn);
+        },
+        leave: () => this.leave()
+      };
+      this.snapshot.__handle = this;
+      this.listeners.forEach((l) => l());
+    }
+    async post(message, fast) {
+      if (this.left || !this.me) return false;
+      try {
+        await nativeCall("roomSend", {
+          id: this.id,
+          data: JSON.stringify(message),
+          fast
+        });
+        return true;
+      } catch (error) {
+        this.error = error.message;
+        this.refresh();
+        return false;
+      }
+    }
+    hello() {
+      this.lastHello = Date.now();
+      void this.post({
+        t: "hi",
+        n: this.name
+      }, false);
+    }
+    /** Sends everything we know, in messages that fit. */
+    sync() {
+      let batch = [];
+      let size = 0;
+      const flush = () => {
+        if (batch.length) void this.post({
+          t: "ss",
+          e: batch
+        }, false);
+        batch = [];
+        size = 0;
+      };
+      for (const [key, entry2] of this.state) {
+        const item = [key, entry2.v, entry2.c, entry2.w];
+        const length = JSON.stringify(item).length + 1;
+        if (size + length > this.maxSize - 40) flush();
+        batch.push(item);
+        size += length;
+      }
+      flush();
+    }
+    event(kind, peer, data) {
+      switch (kind) {
+        case "peerUp":
+          this.hello();
+          this.sync();
+          return;
+        case "peerDown":
+          if (this.peers.delete(peer)) this.changed();
+          return;
+        case "message": {
+          let message;
+          try {
+            message = JSON.parse(data ?? "null");
+          } catch {
+            return;
+          }
+          const known = this.peers.get(peer);
+          const isNew = !known;
+          const entry2 = known ?? {
+            id: peer,
+            name: "",
+            seen: 0
+          };
+          entry2.seen = Date.now();
+          if (message?.t === "hi" && typeof message.n === "string") entry2.name = message.n;
+          this.peers.set(peer, entry2);
+          if (isNew || message?.t === "hi") this.changed();
+          if (isNew && message?.t !== "hi") {
+            this.hello();
+            void this.post({
+              t: "who"
+            }, false);
+          }
+          if (message?.t === "who" && Date.now() - this.lastHello > 1e3) this.hello();
+          if (message?.t === "m") {
+            const from = {
+              id: entry2.id,
+              name: entry2.name
+            };
+            this.messageListeners.forEach((fn) => fn(message.d, from));
+          } else if (message?.t === "s") {
+            this.apply(message.k, {
+              v: message.v,
+              c: message.c,
+              w: peer
+            });
+          } else if (message?.t === "ss" && Array.isArray(message.e)) {
+            for (const [k, v, c, w] of message.e) this.apply(k, {
+              v,
+              c,
+              w
+            });
+          } else if (message?.t === "bye") {
+            this.peers.delete(peer);
+            this.changed();
+          }
+        }
+      }
+    }
+    changed() {
+      const status2 = this.status === "error" || !this.me ? this.status : this.peers.size ? "connected" : "waiting";
+      this.status = status2;
+      this.refresh();
+    }
+    tick() {
+      const now = Date.now();
+      let gone = false;
+      for (const [id, peer] of this.peers) {
+        if (now - peer.seen > GONE_AFTER) {
+          this.peers.delete(id);
+          gone = true;
+        }
+      }
+      if (gone) this.changed();
+      if (this.me && now - this.lastHello >= HELLO_EVERY) this.hello();
+    }
+    apply(key, entry2) {
+      if (typeof key !== "string" || typeof entry2.c !== "number" || typeof entry2.w !== "string") return;
+      this.clock = Math.max(this.clock, entry2.c);
+      const current3 = this.state.get(key);
+      if (current3 && (current3.c > entry2.c || current3.c === entry2.c && current3.w >= entry2.w)) return;
+      this.state.set(key, entry2);
+      this.stateListeners.get(key)?.forEach((l) => l());
+    }
+    set(key, value) {
+      this.clock += 1;
+      const entry2 = {
+        v: value,
+        c: this.clock,
+        w: this.me ?? ""
+      };
+      this.state.set(key, entry2);
+      this.stateListeners.get(key)?.forEach((l) => l());
+      void this.post({
+        t: "s",
+        k: key,
+        v: value,
+        c: entry2.c
+      }, false);
+    }
+    leave() {
+      if (this.left) return;
+      void this.post({
+        t: "bye"
+      }, false);
+      this.left = true;
+      this.stops.forEach((stop) => stop());
+      if (this.me) void nativeCall("roomLeave", {
+        id: this.id
+      });
+    }
+  };
+  var incoming;
+  var incomingListeners = /* @__PURE__ */ new Set();
+  var asked = false;
+  function useIncomingInvite() {
+    const $ = (0, import_compiler_runtime20.c)(2);
+    if ($[0] !== "81918126b2cd3238f9a083249b48f482476d6c73e8fc71416df9bd2c27433d38") {
+      for (let $i = 0; $i < 2; $i += 1) {
+        $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
+      }
+      $[0] = "81918126b2cd3238f9a083249b48f482476d6c73e8fc71416df9bd2c27433d38";
+    }
+    let t0;
+    if ($[1] === /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel")) {
+      t0 = [];
+      $[1] = t0;
+    } else {
+      t0 = $[1];
+    }
+    (0, import_react20.useEffect)(_temp72, t0);
+    return (0, import_react20.useSyncExternalStore)(_temp82, _temp92);
+  }
+  function _temp92() {
+    return incoming;
+  }
+  function _temp82(l_2) {
+    incomingListeners.add(l_2);
+    return () => incomingListeners.delete(l_2);
+  }
+  function _temp72() {
+    if (asked) {
+      return;
+    }
+    asked = true;
+    listen("roomInvite", _temp211);
+    nativeCall("roomInvite", {}).then(_temp42, _temp62);
+  }
+  function _temp62() {
+    incoming = null;
+    incomingListeners.forEach(_temp52);
+  }
+  function _temp52(l_1) {
+    return l_1();
+  }
+  function _temp42(link_0) {
+    if (incoming === void 0 || typeof link_0 === "string") {
+      incoming = link_0 ?? null;
+    }
+    incomingListeners.forEach(_temp36);
+  }
+  function _temp36(l_0) {
+    return l_0();
+  }
+  function _temp211(link) {
+    incoming = link;
+    incomingListeners.forEach(_temp19);
+  }
+  function _temp19(l) {
+    return l();
+  }
+  var idle = {
+    status: "connecting",
+    error: null,
+    me: null,
+    peers: [],
+    invite: null,
+    send: async () => false,
+    sendFast: async () => false,
+    onMessage: () => () => {
+    },
+    leave: () => {
+    }
+  };
+  var never = () => () => {
+  };
+  function useRoom(options = {}) {
+    const opened = useIncomingInvite();
+    const explicit = options.invite !== void 0;
+    const invite = explicit ? options.invite : opened;
+    const ready = explicit || opened !== void 0;
+    const enabled = options.enabled !== false;
+    const name = options.name ?? "";
+    const [handle, setHandle] = (0, import_react20.useState)(null);
+    (0, import_react20.useEffect)(() => {
+      if (!ready || !enabled) return;
+      const made = new RoomHandle(invite ?? null, name);
+      setHandle(made);
+      return () => {
+        made.leave();
+        setHandle(null);
+      };
+    }, [ready, enabled, invite]);
+    return (0, import_react20.useSyncExternalStore)(handle?.subscribe ?? never, () => handle?.snapshot ?? idle);
+  }
+  function useSharedState(room, key, initial) {
+    const handle = room.__handle;
+    const value = (0, import_react20.useSyncExternalStore)(handle ? (l) => handle.subscribeKey(key, l) : never, () => handle?.state.get(key)?.v);
+    const current3 = value === void 0 ? initial : value;
+    const latest = (0, import_react20.useRef)(current3);
+    latest.current = current3;
+    const set = (next) => {
+      const resolved = typeof next === "function" ? next(latest.current) : next;
+      latest.current = resolved;
+      handle?.set(key, resolved);
+    };
+    return [current3, set];
+  }
+  function useRoomMessages(room, fn) {
+    const latest = (0, import_react20.useRef)(fn);
+    latest.current = fn;
+    const handle = room.__handle;
+    (0, import_react20.useEffect)(() => handle?.snapshot.onMessage((data, from) => latest.current(data, from)), [handle]);
+  }
 
   // cli/libraries.mjs
   var LIBRARIES = [

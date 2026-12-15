@@ -45,6 +45,9 @@ targets:
         product: SwiftJSXAtproto
       - package: SwiftJSX
         product: SwiftJSX
+      # Multiplayer over iroh; links it once scripts/build-gadgetnet.sh has run.
+      - package: SwiftJSX
+        product: SwiftJSXMultiplayer
       - target: Widgets
       - target: Share
     settings:

@@ -2,6 +2,19 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- at.gadg:// links: multiplayer invites from gadg.at/join pages (at.gadg://join/<id>#<ticket>)
+	     and widgets (at.gadg://open/<id>). -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>at.gadg</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>at.gadg</string>
+			</array>
+		</dict>
+	</array>
 	<!-- Widgets are drawn again in the background (WidgetPublisher.refreshTask). -->
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>

@@ -7,6 +7,10 @@
           {
             "/": "/did:*/*/*",
             "comment": "A gadget share link: /<author DID>/<space key>/<record key>"
+          },
+          {
+            "/": "/join/*",
+            "comment": "A multiplayer room invite: /join/<gadget id>#<ticket>"
           }
         ]
       }

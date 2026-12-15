@@ -4,6 +4,7 @@ import SwiftJSXAgent
 import SwiftJSXAtproto
 import SwiftJSXCompiler
 import SwiftJSXHost
+import SwiftJSXMultiplayer
 import SwiftUI
 
 /// The host: a library of mini-apps, each run in its own guest runtime, and
@@ -14,6 +15,8 @@ struct HostApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        // Rooms between phones (useRoom), over iroh.
+        SwiftJSXMultiplayer.install()
         // Live Activities (and other OS surfaces) that gadgets start.
         GadgetDataStore.system = GadgetSystem.shared
         // Widget buttons run here: the system may launch the app in the
@@ -334,6 +337,22 @@ final class Library {
         if url.scheme == "at.gadg", url.pathComponents.count == 3, url.pathComponents[1] == "open" {
             let id = url.pathComponents[2]
             if let app = allApps.first(where: { $0.id == id }), running?.app.id != id { Task { await open(app) } }
+            return
+        }
+        // A multiplayer invite: https://gadg.at/join/<id>#<ticket> or at.gadg://join/<id>#<ticket>.
+        let joinPath = (url.scheme == "at.gadg" ? [url.host ?? ""] : []) + url.pathComponents.filter { $0 != "/" }
+        if joinPath.count == 2, joinPath[0] == "join", url.fragment != nil {
+            let id = joinPath[1]
+            guard let app = allApps.first(where: { $0.id == id }) else {
+                alert = "That invite is for a gadget you don't have (\(id)). Install it first, then tap the invite again."
+                return
+            }
+            let link = "https://gadg.at/join/\(id)#\(url.fragment ?? "")"
+            if let running, running.app.id == id {
+                running.runtime.deliverInvite(link)
+            } else {
+                Task { await open(app)?.runtime.deliverInvite(link) }
+            }
             return
         }
         guard let link = GadgetLink(url: url) else { return }

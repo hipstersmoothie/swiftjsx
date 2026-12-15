@@ -15,5 +15,9 @@
 	@share path_regexp ^/did:
 	rewrite @share /share.html
 
+	# Multiplayer invites (/join/<gadget id>#<ticket>): the ticket stays in the fragment.
+	@join path_regexp ^/join/[A-Za-z0-9._-]+$
+	rewrite @join /join.html
+
 	file_server
 }

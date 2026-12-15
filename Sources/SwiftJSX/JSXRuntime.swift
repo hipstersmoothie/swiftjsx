@@ -172,6 +172,8 @@ public final class JSXRuntime {
         haptics = nil
         audio?.close()
         audio = nil
+        multiplayer?.close()
+        multiplayer = nil
         models?.close()
         models = nil
         files.close()
@@ -278,6 +280,18 @@ public final class JSXRuntime {
         if let speaker { return speaker }
         let made = Speaker(runtime: self)
         speaker = made
+        return made
+    }
+
+    @ObservationIgnored var multiplayer: MultiplayerDriver?
+    /// A room invite the gadget was opened with, until `useRoom` takes it.
+    @ObservationIgnored var pendingInvite: String?
+
+    var multiplayerDriver: MultiplayerDriver {
+        if let multiplayer { return multiplayer }
+        let made = MultiplayerDriver(appID: guest?.appID ?? "app")
+        made.emit = { [weak self] name, payload in self?.emit(name, payload) }
+        multiplayer = made
         return made
     }
 
@@ -543,6 +557,8 @@ public final class JSXRuntime {
             engine.resolve(callback: callback, value: NSNull())
         case _ where AudioCommands.all.keys.contains(name):
             handleAudioCommand(name, args) { [engine] value in engine?.resolve(callback: callback, value: value) }
+        case _ where Self.multiplayerCommands.contains(name):
+            handleMultiplayerCommand(name, args) { [engine] value in engine?.resolve(callback: callback, value: value) }
         case "motionStart":
             guard let id = (args["id"] as? NSNumber)?.intValue else { return engine.resolve(callback: callback, value: false) }
             if motion == nil {
@@ -625,6 +641,8 @@ public final class JSXRuntime {
         case _ where AudioCommands.all.keys.contains(name):
             guard let needed = AudioCommands.all[name] ?? nil, !granted(needed) else { return nil }
             return GuestDenial.capability(needed, appID: guest.appID, feature: needed == .speech ? "Speech recognition" : "The microphone")
+        case "roomJoin":
+            return granted(.multiplayer) ? nil : GuestDenial.capability(.multiplayer, appID: guest.appID, feature: "Multiplayer rooms")
         case "clipboardRead":
             return granted(.clipboard) ? nil
                 : GuestDenial.capability(.clipboard, appID: guest.appID, feature: "Reading the clipboard")

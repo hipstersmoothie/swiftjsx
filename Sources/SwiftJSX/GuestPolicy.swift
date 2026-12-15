@@ -92,6 +92,9 @@ public enum GuestCapability: String, Sendable, Hashable, Codable, CaseIterable {
     case microphone
     /// Speech recognition (it listens through the microphone too).
     case speech
+    /// Rooms with other phones, peer to peer over iroh (`useRoom`). Traffic
+    /// may pass through n0's public relays when phones can't connect directly.
+    case multiplayer
 }
 
 /// Where a guest's network requests may go.

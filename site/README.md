@@ -10,6 +10,7 @@ Served from `public/` by Caddy (`Caddyfile`, `Dockerfile`) on Railway.
 | `https://gadg.at/oauth/client-metadata.json` | `public/oauth/client-metadata.json` | The app's atproto OAuth client id. Every PDS fetches it when someone logs in. |
 | `https://gadg.at/.well-known/apple-app-site-association` | `public/.well-known/apple-app-site-association` | Universal links: share links open the app. |
 | `https://gadg.at/did:…/<group>/<record key>` | `public/share.html` (a rewrite, not a redirect) | A share link opened without the app: "open this on an iPhone with gadg.at". It never shows anything about the gadget. |
+| `https://gadg.at/join/<gadget id>#<ticket>` | `public/join.html` (a rewrite) | A multiplayer invite. With universal links on, the app opens it; otherwise the page's button hands it to `at.gadg://join/<gadget id>#<ticket>`. The ticket stays in the fragment, which browsers never send. |
 | `https://gadg.at/` | `public/index.html` | A placeholder home page. |
 
 ## Hosting
@@ -17,7 +18,7 @@ Served from `public/` by Caddy (`Caddyfile`, `Dockerfile`) on Railway.
 - **Railway:** project "gadg.at" (`c30c39d0-4552-4f83-9dde-619e9ac7d3d2`) in Andrew's
   personal workspace, service `site`, environment `production`, port 8080. The image is
   `Dockerfile`: Caddy serving `public/` with `Caddyfile`, which sets `application/json` on
-  both JSON files, CORS on the client metadata, and the `/did:` rewrite. No redirects.
+  both JSON files, CORS on the client metadata, and the `/did:` and `/join/` rewrites. No redirects.
 - **DNS** (at marque.at): `@` CNAME `6v90vvrv.up.railway.app` (flattened), plus Railway's
   `_railway-verify` TXT.
 - Apple's CDN caches the association file
@@ -42,6 +43,8 @@ curl -sI https://gadg.at/.well-known/apple-app-site-association | grep -iE "^HTT
 curl -sI https://gadg.at/oauth/client-metadata.json | grep -iE "^HTTP|content-type|access-control" # 200, application/json, *
 curl -s https://gadg.at/oauth/client-metadata.json | jq .client_id                               # "https://gadg.at/oauth/client-metadata.json"
 curl -s https://gadg.at/did:plc:abc123/friends/3kxyz | grep -c "shared a gadget"                 # 1
+curl -s https://gadg.at/join/some.gadget | grep -c "invited to join"                              # 1
+curl -s https://gadg.at/.well-known/apple-app-site-association | jq -r '.applinks.details[0].components[]["/"]'  # /did:*/*/* and /join/*
 ```
 
 Anywhere else, the server needs the same three things: `application/json` for both JSON
@@ -57,7 +60,7 @@ redirects on `https://gadg.at` itself (Apple doesn't follow them).
   Changing the scopes later makes everyone approve again. The scope in
   `public/oauth/client-metadata.json` must match `OAuthClient.gadgatScope` in `Sources/SwiftJSXAtproto/OAuth.swift`.
 - **App ID** in the association file: `PP9G8NL7E7.at.gadg.app` (team ID and the host app's
-  bundle ID). Only `/did:*/*/*` paths open the app.
+  bundle ID). Only `/did:*/*/*` (share links) and `/join/*` (multiplayer invites) paths open the app.
 
 ## Optional
 

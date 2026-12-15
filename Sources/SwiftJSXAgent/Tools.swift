@@ -65,7 +65,7 @@ public final class Toolbox {
                         "description": ["type": "string"],
                         "icon_symbol": ["type": "string", "description": "An SF Symbol name, like \"checklist\" or \"cup.and.saucer.fill\""],
                         "icon_color": ["type": "string", "description": "red, orange, yellow, green, mint, teal, cyan, blue, indigo, purple, pink, brown, gray or #rrggbb"],
-                        "permissions": ["type": "array", "items": ["type": "string", "enum": ["notifications", "location", "clipboard", "camera", "photos", "contacts", "calendar", "health", "microphone", "speech"]],
+                        "permissions": ["type": "array", "items": ["type": "string", "enum": ["notifications", "location", "clipboard", "camera", "photos", "contacts", "calendar", "health", "microphone", "speech", "multiplayer"]],
                                         "description": "The whole list of device features it needs"],
                         "network": ["type": "array", "items": ["type": "string"],
                                     "description": "The whole list of hosts it fetches from (images too), like \"api.example.com\" or \"*.example.com\". Others are blocked."],
