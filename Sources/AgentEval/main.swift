@@ -10,7 +10,7 @@ import SwiftJSXHost
 ///     swift run AgentEval --model claude-opus-5-5 [--only todo,dice] [--budget 5] [--key-file path]
 ///     swift run AgentEval --openrouter qwen/qwen3-coder [--key-file path]
 ///
-/// Keys: --key-file, or ANTHROPIC_API_KEY / OPENROUTER_API_KEY. Results go to
+/// Keys: --key-file, or ANTHROPIC_API_KEY / GEMINI_API_KEY / OPENROUTER_API_KEY. Results go to
 /// evals/agent/results/<model>-<time>.json, with each app's files.
 @MainActor
 struct AgentEval {
@@ -60,7 +60,7 @@ struct AgentEval {
         } else {
             fail("Pass --model <preset> or --openrouter <id>")
         }
-        let envKey = model.provider.id == "anthropic" ? "ANTHROPIC_API_KEY" : "OPENROUTER_API_KEY"
+        let envKey = ["anthropic": "ANTHROPIC_API_KEY", "gemini": "GEMINI_API_KEY"][model.provider.id] ?? "OPENROUTER_API_KEY"
         let key = try keyFile.map { try String(contentsOfFile: $0, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines) }
             ?? ProcessInfo.processInfo.environment[envKey]
         guard let key, !key.isEmpty else { fail("No key: --key-file or \(envKey)") }

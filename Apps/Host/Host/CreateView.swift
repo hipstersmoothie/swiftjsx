@@ -28,11 +28,24 @@ final class Editor: Identifiable {
     nonisolated let id = UUID()
     var nextStep: ScriptStep? { stepsDone < script.count ? script[stepsDone] : nil }
 
+    /// The helper model (Settings: on-device by default), for small jobs.
+    @ObservationIgnored let helper: Helper?
+    /// The helper's name for a new app, shown while the builder works on it.
+    private(set) var proposedName: String?
+    /// What the person might ask for next (the helper's ideas).
+    private(set) var ideas: [String] = []
+    /// The title: the app's name, or the helper's while it's still "New App".
+    var title: String {
+        let name = session.app.manifest.name
+        return name == MiniApp.blank().manifest.name ? (proposedName ?? name) : name
+    }
+
     init(app: MiniApp, library: Library, script: [ScriptStep]) {
         // Unsaved work from a launch that ended without Save or Close comes back.
         let draft = library.storage.loadDraft(for: app.id)
         session = EditSession(app: draft?.app ?? app, storage: library.storage)
         agent = library.makeAgent(for: session)
+        helper = agent == nil ? nil : library.agentSettings.helper()
         if let agent, let chat = draft?.chat ?? library.storage.loadChat(for: app.id) {
             agent.restore(chat)
         }
@@ -49,13 +62,53 @@ final class Editor: Identifiable {
     /// Sends the person's message to the agent.
     func send(_ text: String) {
         guard let agent, !agent.isRunning else { return }
+        ideas = []
+        // A new app gets a name, icon and description from the helper while the builder
+        // works; it's applied when the request ends, unless the builder named it first.
+        let blankName = MiniApp.blank().manifest.name
+        let naming: Task<(AppIdentity, Usage)?, Never>? = helper.flatMap { helper in
+            guard session.app.manifest.name == blankName, agent.turns.isEmpty else { return nil }
+            return Task { [weak self] in
+                guard let named = try? await helper.nameApp(for: text, isSymbol: { UIImage(systemName: $0) != nil }) else { return nil }
+                self?.proposedName = named.0.name
+                return named
+            }
+        }
         Task {
             let before = agent.cost
             let tokensBefore = agent.usage.total
             await agent.send(text)
             UsageLog.add(appID: session.app.id, cost: agent.cost - before, tokens: agent.usage.total - tokensBefore)
+            if let (identity, usage) = await naming?.value {
+                UsageLog.add(appID: session.app.id, cost: usage.cost(helper?.model.prices) ?? 0, tokens: usage.total)
+                if !session.isClosed, session.app.manifest.name == blankName {
+                    await session.apply([.manifest { manifest in
+                        manifest.name = identity.name
+                        manifest.icon = .init(symbol: identity.symbol, color: identity.color)
+                        if !identity.description.isEmpty { manifest.description = identity.description }
+                    }])
+                }
+            }
+            proposedName = nil
+            suggestNext(after: text)
             guard !session.isClosed, let library else { return }
             try? library.storage.saveDraft(.init(app: session.app, chat: agent.saved))
+        }
+    }
+
+    /// Asks the helper what to ask for next (shown under the composer).
+    private func suggestNext(after request: String) {
+        guard let helper, let agent, !session.isClosed else { return }
+        let lastReply = agent.transcript.reversed().lazy.compactMap { entry -> String? in
+            if case .reply(let text) = entry.kind { text } else { nil }
+        }.first
+        let manifest = session.app.manifest
+        Task { [weak self] in
+            guard let (ideas, usage) = try? await helper.suggestions(app: manifest.name, description: manifest.description,
+                                                                    lastRequest: request, lastReply: lastReply) else { return }
+            UsageLog.add(appID: manifest.id, cost: usage.cost(helper.model.prices) ?? 0, tokens: usage.total)
+            guard let self, !agent.isRunning else { return }
+            self.ideas = ideas
         }
     }
 
@@ -136,7 +189,7 @@ struct CreateView: View {
                     .frame(height: 260)
                 composer
             }
-            .navigationTitle(session.app.manifest.name)
+            .navigationTitle(editor.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -330,6 +383,18 @@ struct CreateView: View {
                         }
                     }
                 }
+            }
+            if agent.question == nil, !agent.isRunning, draft.isEmpty, !editor.ideas.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack {
+                        ForEach(editor.ideas, id: \.self) { idea in
+                            Button(idea, systemImage: "sparkles") { draft = idea }
+                                .buttonStyle(.bordered)
+                                .font(.callout)
+                        }
+                    }
+                }
+                .accessibilityLabel("Ideas")
             }
             HStack(spacing: 10) {
                 TextField(agent.question != nil ? "Your answer" : "Describe what you want", text: $draft, axis: .vertical)

@@ -306,6 +306,11 @@ enum Automation {
             _ = await until(timeout: .seconds(60)) { !agent.isRunning }
             log("agent demo step \(index + 1): \(ms(start.duration(to: .now))), \(agent.turns.last?.steps ?? 0) model calls, outcome \(agent.turns.last.map { "\($0.outcome)" } ?? "?"), problems \(editor.session.problems.count)")
             try? await Task.sleep(for: .seconds(1.5))
+            if let helper = editor.helper {
+                let asked = ContinuousClock.now
+                _ = await until(timeout: .seconds(20)) { !editor.ideas.isEmpty }
+                log("helper (\(helper.model.name)) ideas after \(ms(asked.duration(to: .now))): \(editor.ideas)")
+            }
             saveScreenshot("agent-demo-\(index + 1).png")
         }
         editor.close()
@@ -315,8 +320,8 @@ enum Automation {
         let parts = spec.split(separator: ":", maxSplits: 1).map(String.init)
         guard parts.count == 2 else { log("agent setup: use provider:model"); return }
         let model: ModelPreset?
-        if parts[0] == "anthropic" {
-            model = ModelPreset.known.first { $0.id == parts[1] }
+        if parts[0] == "anthropic" || parts[0] == "gemini" {
+            model = ModelPreset.known.first { $0.provider.id == parts[0] && $0.id == parts[1] }
         } else {
             model = (try? await OpenRouterCatalog.load())?.first { $0.id == parts[1] }
         }

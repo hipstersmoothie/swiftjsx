@@ -93,6 +93,7 @@ struct SettingsView: View {
                 }
 
                 models
+                helperSection
                 usage
             }
             .navigationTitle("Agent")
@@ -128,10 +129,40 @@ struct SettingsView: View {
         }
     }
 
+    /// The helper model: small jobs (naming new apps, ideas for what to ask next).
+    @ViewBuilder private var helperSection: some View {
+        Section {
+            Picker("Helper", selection: Binding(
+                get: { library.agentSettings.helperSetting ?? .automatic },
+                set: { library.agentSettings.helperSetting = $0 == .automatic ? nil : $0 })) {
+                Text("On This iPhone").tag(HelperSetting.automatic)
+                Text(ModelPreset.claudeHaiku.name).tag(HelperSetting.model(.claudeHaiku))
+                Text(ModelPreset.geminiFlash.name).tag(HelperSetting.model(.geminiFlash))
+                Text("Off").tag(HelperSetting.off)
+            }
+        } header: {
+            Text("Helper")
+        } footer: {
+            switch library.agentSettings.helperSetting ?? .automatic {
+            case .automatic:
+                Text(OnDeviceProvider.isAvailable
+                     ? "Names new apps and suggests what to ask next, with Apple Intelligence on this iPhone: free, and nothing leaves the phone."
+                     : "Names new apps and suggests what to ask next. \(OnDeviceProvider.unavailableReason) Pick a model here instead, or leave it: the builder works without a helper.")
+            case .off:
+                Text("No names or ideas from a helper: the builder names apps itself.")
+            case .model(let model):
+                Text(APIKeys.has(model.provider.id)
+                     ? "Names new apps and suggests what to ask next, with \(model.name) (a fraction of a cent each)."
+                     : "\(model.name) needs a \(model.provider.name) key: add one above with that provider picked.")
+            }
+        }
+    }
+
     private var providerNote: String {
         switch provider.id {
         case "openrouter": "One key for hundreds of models, from many companies."
         case "anthropic": "Claude models, directly from Anthropic."
+        case "gemini": "Gemini models, directly from Google."
         case "openai": "OpenAI's models. Type the model's id below."
         default: "Any server that speaks OpenAI's chat completions API: Ollama, LM Studio, or another service."
         }
@@ -139,9 +170,9 @@ struct SettingsView: View {
 
     @ViewBuilder private var models: some View {
         switch provider.id {
-        case "anthropic":
+        case "anthropic", "gemini":
             Section("Model") {
-                ForEach(ModelPreset.known.filter { $0.provider.id == "anthropic" }) { row($0) }
+                ForEach(ModelPreset.known.filter { $0.provider.id == provider.id }) { row($0) }
             }
         case "openrouter":
             Section {
@@ -263,6 +294,12 @@ struct KeyGuide {
                 "Sign in to the Claude Console.",
                 "Add credit under Billing: an app costs about 8 cents with Claude Opus.",
                 "Create a key, copy it, and come back here to paste it.",
+            ])
+        case "gemini":
+            KeyGuide(site: "Google AI Studio", url: URL(string: "https://aistudio.google.com/apikey")!, steps: [
+                "Sign in to Google AI Studio with a Google account.",
+                "Set up billing for the key's project: the free tier's limits are too low for building apps.",
+                "Create an API key, copy it, and come back here to paste it.",
             ])
         case "openai":
             KeyGuide(site: "OpenAI", url: URL(string: "https://platform.openai.com/api-keys")!, steps: [

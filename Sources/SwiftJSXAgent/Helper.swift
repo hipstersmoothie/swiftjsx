@@ -39,7 +39,7 @@ public struct Helper: Sendable {
     /// A name, icon and description for a new app from what the person asked for.
     /// `isSymbol` says whether an SF Symbol exists (the host checks); unknown ones become
     /// "sparkles".
-    public func nameApp(for request: String, isSymbol: (String) -> Bool = { _ in true }) async throws -> (AppIdentity, Usage) {
+    public func nameApp(for request: String, isSymbol: @Sendable (String) -> Bool = { _ in true }) async throws -> (AppIdentity, Usage) {
         let system = """
         You name tiny phone apps that someone is about to make. Reply with JSON only, no other text:
         {"name": "1 to 3 words, Title Case", "symbol": "an SF Symbols name that fits, like drop.fill", \
