@@ -349,10 +349,7 @@ and the host's account, publish, share and install screens. Tested against two l
 - **Discovery:** only through spaces you're in, plus links. No public catalog or AppView.
   There's no push for spaces: the host re-reads the inbox and installed gadgets on launch
   and on pull-to-refresh.
-- **App data:** local and per-app by default. Shared data (a group shopping list, a
-  leaderboard) goes through one host API (`useShared(...)` or so). Public data: records in
-  the user's repo. Private or group data: records in a space, the same machinery as
-  shared apps (a group shopping list is a space whose members are the group).
+- **App data:** in spaces by default, local-first (§8).
 
 ### 7. Reaching into the OS
 
@@ -370,6 +367,65 @@ Every one of these is something the manifest asks for and the user grants per ap
 | Share extension | "Send to…" any app that declares the types it accepts. |
 | Background | `BGTaskScheduler` refresh calling a guest's `background` handler, within iOS's limits. |
 | Camera, photos, contacts, calendar, health | New curated engine APIs as apps need them, each behind a permission. |
+
+### 8. Data on atproto (M6)
+
+Andrew's direction (2026-12-15): gadgets store their data in atproto spaces by default,
+can use existing lexicons, sign-in is easy, and sharing runs on spaces. The design:
+
+- **Local-first.** A gadget reads and writes a local store in the host (in its own
+  storage directory) synchronously, so it works signed out and offline. Signed in, the
+  host syncs that store to the user's PDS: pending writes are pushed, and other writers'
+  records are pulled and merged, on open, after writes (debounced), on foreground and on
+  pull-to-refresh. Signing in later uploads what's there. Gadgets never see tokens: the
+  host makes every atproto call and decides which records a gadget may touch.
+- **One data space per gadget:** `at:space/<me>/at.gadg.data/<gadget key>`, not one
+  personal space for everything. `space.listRecords` can't filter within a collection,
+  so with one space, syncing a gadget would mean listing every gadget's records. A
+  space per gadget also makes deleting a gadget's data one call, and makes sharing a
+  gadget's data the same code path (its data is a space either way, personal or group).
+  It costs nothing in credentials: the owner reads their own repo in their own space
+  with their session, and one scope (`space:at.gadg.data?authority=self&collection=*`)
+  covers all of them.
+- **Generic records for a gadget's own data:** collection `at.gadg.record`, rkey = the
+  item's id (a TID made on the phone), `{ type, value, updatedAt, deleted? }`. The gadget
+  declares its types in manifest.json (`data: { todo: <lexicon object def> }`), in
+  lexicon syntax so one validator and one TypeScript generator cover both our records and
+  real lexicons. The host validates every write; the declarations generate a `.d.ts` in
+  the workspace, so the on-phone checker catches wrong shapes. The agent writes them.
+- **Existing lexicons.** A gadget declares the collections it uses (`lexicons` in
+  manifest.json, each read or write, writes private unless marked public). Private writes
+  of a real lexicon (a `community.lexicon.calendar.event`) go into the gadget's data
+  space; reading public records (anyone's repo, e.g. "my latest Bluesky posts") needs no
+  login. The host resolves each schema (`com.atproto.lexicon.resolveLexicon`, or the
+  `_lexicon` DNS TXT record and the authority's `com.atproto.lexicon.schema` record),
+  caches it, validates against it and generates its `.d.ts`. Common ones (`app.bsky.*`,
+  `community.lexicon.*`) are bundled. The agent gets tools to find lexicons (by keyword,
+  through a discovery service such as Lexicon Garden or UFOs' collection stats, if solid)
+  and resolve them by NSID.
+- **Public writes** (posting to Bluesky) are the only writes outside spaces. The install
+  sheet says so in plain words ("Can post to Bluesky as you"), and the user grants it per
+  gadget.
+- **Auth and scopes.** A PDS accepts only scope strings listed verbatim in the client
+  metadata (`@atproto/oauth-provider`: `declaredScopes.includes(scope)`), so nothing is
+  decided at runtime beyond that list. The metadata lists the base scopes (gadgets, inbox,
+  data spaces) plus a menu of public-write scopes (`repo:app.bsky.feed.post?action=create`
+  and the like, and `repo:*` as a fallback). Sign-in asks for the base only. Granting a
+  gadget a public write steps up: a new OAuth request for the base plus every granted
+  public scope, so the PDS's consent page shows the new one, and the session is replaced.
+  The host still limits each gadget to its own grant. Sign-in is offered from first
+  launch but never required; people without an account get a link to make one.
+- **Sharing a gadget with its data:** the data moves to a group data space
+  (`at:space/<author>/at.gadg.data/<group>.<rkey>`) whose members are the group, with
+  write access. Each member writes into their own repo in that space, and the gadget sees
+  the merge. **Editing, v1: last writer wins, per item.** An item is its rkey across all
+  writers; anyone edits it by writing their version under the same rkey; the newest
+  `updatedAt` wins (ties by DID); deletes are tombstones, since you can't delete someone
+  else's record. Own-records-only would be simpler, but then nobody could tick off an
+  item on a shared shopping list that someone else added. Clock skew can reorder
+  near-simultaneous edits; fine for v1.
+- **`usePersistentState` stays** for local-only state (UI preferences, drafts), but it's
+  no longer what the agent reaches for first.
 
 ## Decisions
 
@@ -466,7 +522,7 @@ Each ends with something to show on a phone, with no Mac involved from M3 on.
 | **M3** | **Agent on the phone** | Pick a provider and paste a key, describe an app, and it appears and changes live in the preview; the agent sees errors (and screenshots, on vision models) and fixes them; snapshots and undo; token/cost display. Works through the OpenAI-compatible and Anthropic adapters, and the eval set shows how a frontier model and a cheap model compare. |
 | **M4** | **atproto** | Log in; publish into a space in your PDS (record and blobs), shared with chosen people; share link with access requests; "Shared with you"; install with a permissions sheet; updates; remix. |
 | **M5** | **OS surfaces** | Widgets first, then App Intents, Control Center, Live Activities, Spotlight, share extension. |
-| **M6** | **Shared data** | Apps with data shared among friends, in atproto spaces. |
+| **M6** | **Data on atproto** | Gadgets keep their data in spaces by default (local-first, synced when signed in), declare their own record types and use existing lexicons with types in the workspace, sign in once with scopes stepped up per gadget, and share data with a group (§8). Done before the rest of M5. |
 | **M7** | **Hardening** | Moderation, reporting, abuse limits, App Store readiness. |
 
 ## Next session
