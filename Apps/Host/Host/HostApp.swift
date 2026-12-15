@@ -45,8 +45,15 @@ final class Library {
     /// The app open now, in its own runtime. Replacing it (or dismissing its
     /// sheet, which sets it to nil) ends the old one.
     var running: RunningMiniApp? {
-        didSet { if oldValue !== running { oldValue?.close() } }
+        didSet {
+            guard oldValue !== running, let old = oldValue else { return }
+            old.close()
+            // Its data may have changed: draw its widgets again.
+            if !old.app.manifest.widgets.isEmpty { widgets.refresh(apps: allApps, only: [old.app.id]) }
+        }
     }
+    /// Renders gadgets' widgets for the widget extension.
+    let widgets = WidgetPublisher(storage: HostStorage.standard)
     /// The app being made or edited.
     var editor: Editor?
     private(set) var launching: String?
@@ -65,7 +72,11 @@ final class Library {
         if !ProcessInfo.processInfo.arguments.contains("--atproto-browser") { account.restore() }
         reload()
         refreshAgentReadiness()
+        widgets.refresh(apps: allApps)
     }
+
+    /// Every app in the library.
+    var allApps: [MiniApp] { mine + installed + examples }
 
     func refreshAgentReadiness() {
         agentReady = agentSettings.ready()
@@ -143,8 +154,14 @@ final class Library {
         }
     }
 
-    /// Opens a gadg.at link: the install sheet, or "ask for access".
+    /// Opens a gadg.at link: the install sheet, or "ask for access". Or a
+    /// widget's tap, `at.gadg:/open/<app id>`: that gadget.
     func openLink(_ url: URL) {
+        if url.scheme == "at.gadg", url.pathComponents.count == 3, url.pathComponents[1] == "open" {
+            let id = url.pathComponents[2]
+            if let app = allApps.first(where: { $0.id == id }), running?.app.id != id { Task { await open(app) } }
+            return
+        }
         guard let link = GadgetLink(url: url) else { return }
         gadgetSheet = .link(link)
         if !account.isSignedIn { showAccount = true }
@@ -152,6 +169,7 @@ final class Library {
 
     func installed(_ app: MiniApp) {
         reload()
+        widgets.refresh(apps: allApps, only: [app.id])
         Task { await open(app) }
     }
 
@@ -163,5 +181,6 @@ final class Library {
             alert = "Couldn't delete \(app.manifest.name): \(error)"
         }
         reload()
+        widgets.refresh(apps: allApps, only: [])
     }
 }

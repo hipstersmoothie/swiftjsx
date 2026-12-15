@@ -43,16 +43,20 @@ targets:
         product: SwiftJSXAtproto
       - package: SwiftJSX
         product: SwiftJSX
+      - target: Widgets
     settings:
       base:
         PRODUCT_NAME: Host
         PRODUCT_BUNDLE_IDENTIFIER: at.gadg.app
-        # Universal links (https://gadg.at/<did>/<group>/<rkey>) need Host.entitlements,
-        # whose Associated Domains capability needs an explicit App ID with it turned on
-        # (the team's wildcard profile can't carry it). Off by default so device builds
-        # sign; build with GADGAT_ENTITLEMENTS=Host.entitlements once the App ID has it.
+        # Universal links (https://gadg.at/<did>/<group>/<rkey>) and the App Group the
+        # widget extension reads need Host.entitlements, whose capabilities need an
+        # explicit App ID with them turned on (the team's wildcard profile can't carry
+        # them). Off by default so device builds sign; build with
+        # GADGAT_ENTITLEMENTS=Host.entitlements GADGAT_WIDGET_ENTITLEMENTS=Widgets/Widgets.entitlements
+        # once the App IDs have them. The simulator doesn't check, so it always has the group.
         GADGAT_ENTITLEMENTS: ""
         CODE_SIGN_ENTITLEMENTS: $(GADGAT_ENTITLEMENTS)
+        CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]: Host-Simulator.entitlements
         MARKETING_VERSION: "0.1"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -67,6 +71,42 @@ targets:
         # Debug builds may reach a local dev PDS over http (--atproto-dev).
         Debug:
           INFOPLIST_FILE: Debug-Info.plist
+
+  # The widget extension: draws timelines the app renders into the App Group
+  # (no JavaScript in here; see Widgets/GadgetWidget.swift).
+  Widgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widgets
+        excludes: [sample-timeline.json]
+      # The Todos widget's tree, drawn with the memory on it when there's no App Group.
+      - path: Widgets/sample-timeline.json
+        buildPhase: resources
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: gadg.at
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    dependencies:
+      - package: SwiftJSX
+        product: SwiftJSX
+    settings:
+      base:
+        PRODUCT_NAME: Widgets
+        PRODUCT_BUNDLE_IDENTIFIER: at.gadg.app.widgets
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GADGAT_WIDGET_ENTITLEMENTS: ""
+        CODE_SIGN_ENTITLEMENTS: $(GADGAT_WIDGET_ENTITLEMENTS)
+        # GADGAT_SIM_WIDGET_ENTITLEMENTS= tries the no-App-Group path in the simulator.
+        GADGAT_SIM_WIDGET_ENTITLEMENTS: Widgets/Widgets.entitlements
+        CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]: $(GADGAT_SIM_WIDGET_ENTITLEMENTS)
+        SKIP_INSTALL: YES
 
   # Signs in through the in-app browser sheet against a local PDS
   # (spikes/atproto/dev-network.mjs); see README.

@@ -42,9 +42,9 @@ enum Automation {
         // The sign-in UI test: the local PDS, signed in through the browser sheet.
         if let i = args.firstIndex(of: "--atproto-browser"), i + 1 < args.count, let url = URL(string: args[i + 1]) {
             // Start signed out (Library skips its restore): a session from an earlier run (the
-        // Keychain outlives the app) may name a dev network that's gone.
-        await library.account.logout()
-        do { try await library.account.useDevNetwork(url, browser: true) } catch { log("gadgat: dev network: \(error)") }
+            // Keychain outlives the app) may name a dev network that's gone.
+            await library.account.logout()
+            do { try await library.account.useDevNetwork(url, browser: true) } catch { log("gadgat: dev network: \(error)") }
             return
         }
         func values(after flag: String) -> [String] {
@@ -52,13 +52,14 @@ enum Automation {
             return Array(args[(i + 1)...].prefix { !$0.hasPrefix("--") })
         }
         guard args.contains(where: { ["--open", "--create-demo", "--cycle", "--agent-demo", "--agent", "--agent-eval", "--settings",
-                                      "--atproto-dev", "--publish", "--request-access", "--approve-requests", "--install-shared"].contains($0) }) else { return }
+                                      "--atproto-dev", "--publish", "--request-access", "--approve-requests", "--install-shared", "--widgets"].contains($0) }) else { return }
         try? FileManager.default.removeItem(at: logURL)
         // A locked phone suspends the app mid-run.
         UIApplication.shared.isIdleTimerDisabled = true
         defer { UIApplication.shared.isIdleTimerDisabled = false }
         try? await Task.sleep(for: .seconds(1))
         log("device: \(UIDevice.current.model) \(UIDevice.current.systemVersion), footprint \(footprint())")
+        if args.contains("--widgets") { await widgets(library) }
         if args.contains("--open") { await open(values(after: "--open"), library) }
         if args.contains("--create-demo") { await createDemo(library) }
         if args.contains("--agent-demo") { await agentDemo(library) }
@@ -357,6 +358,19 @@ enum Automation {
 
     private static var documents: URL { URL.documentsDirectory }
     private static var logURL: URL { documents.appendingPathComponent("host.log") }
+
+    /// Widget timelines: how long rendering took, and what the widget
+    /// extension measured about itself (add the gadg.at widget first).
+    private static func widgets(_ library: Library) async {
+        guard library.widgets.shelf != nil else { return log("widgets: no App Group in this build (see README)") }
+        await library.widgets.finish()
+        if let run = library.widgets.lastRun {
+            log("widgets: rendered \(run.timelines) timelines for \(run.apps) gadgets in \(String(format: "%.2f", run.seconds)) s, errors: \(run.errors)")
+        }
+        // The reload makes the extension draw again and report.
+        try? await Task.sleep(for: .seconds(10))
+        log("widgets: extension \(library.widgets.extensionReport.map { "\($0)" } ?? "hasn't run (no gadg.at widget on the Home Screen?)")")
+    }
 
     static func log(_ line: String) {
         print("HOST \(line)")

@@ -92,6 +92,7 @@ final class Editor: Identifiable {
                 library.storage.removeDraft(for: session.app.id)
             }
             library?.reload()
+            if let library { library.widgets.refresh(apps: library.allApps, only: [session.app.id]) }
             close()
         } catch {
             library?.alert = "Couldn't save \(session.app.manifest.name): \(error)"

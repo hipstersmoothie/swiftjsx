@@ -1,0 +1,86 @@
+import SwiftJSX
+import SwiftJSXCompiler
+import SwiftJSXHost
+import SwiftUI
+import WidgetKit
+
+/// Renders gadgets' widgets ahead of time into the App Group, where the
+/// widget extension (Apps/Host/Widgets) draws them without running any
+/// JavaScript. Runs after launch (every gadget with widgets) and when a
+/// gadget closes (its data may have changed).
+@MainActor
+final class WidgetPublisher {
+    static let appGroup = "group.at.gadg.app"
+    /// Nil when this build has no App Group (device builds until the App ID has
+    /// the capability; see README).
+    let shelf = WidgetShelf(appGroup: WidgetPublisher.appGroup)
+    private let storage: HostStorage
+    private var queue: Task<Void, Never>?
+    private(set) var lastRun: (apps: Int, timelines: Int, seconds: Double, errors: [String])?
+
+    init(storage: HostStorage) {
+        self.storage = storage
+    }
+
+    /// The screen width the renders assume (widget sizes depend on the phone).
+    private var screenWidth: Double {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        return Double(scene?.screen.bounds.width ?? 402)
+    }
+
+    /// Lists every gadget's widgets for the extension and renders `only` (or all of them).
+    func refresh(apps: [MiniApp], only: Set<String>? = nil) {
+        guard let shelf else { return }
+        let withWidgets = apps.filter { !$0.manifest.widgets.isEmpty }
+        let items = withWidgets.flatMap { app in
+            app.manifest.widgets.map {
+                WidgetShelf.Item(appID: app.id, appName: app.manifest.name, widget: $0.id, title: $0.title,
+                                 families: $0.families, symbol: app.manifest.icon.symbol, color: app.manifest.icon.color)
+            }
+        }
+        try? shelf.setItems(items)
+        shelf.prune(keeping: Set(withWidgets.map(\.id)))
+        let toRender = withWidgets.filter { only?.contains($0.id) ?? true }
+        guard !toRender.isEmpty else { WidgetCenter.shared.reloadAllTimelines(); return }
+        let previous = queue
+        let width = screenWidth
+        queue = Task { [storage] in
+            await previous?.value
+            let start = ContinuousClock.now
+            // One compiler for the batch, closed after (cached builds skip it).
+            let compiler = GuestCompiler(mode: .production, cacheDirectory: storage.buildCache)
+            defer { compiler.close() }
+            var count = 0
+            var errors: [String] = []
+            for app in toRender {
+                for widget in app.manifest.widgets {
+                    for family in widget.families {
+                        do {
+                            let timeline = try await WidgetRenderer.render(app, widget: widget.id, family: family, screenWidth: width,
+                                                                           compiler: compiler, storage: storage)
+                            try shelf.save(timeline)
+                            count += 1
+                        } catch {
+                            errors.append("\(app.id) \(widget.id) \(family): \(error)")
+                        }
+                    }
+                }
+            }
+            let seconds = Double((ContinuousClock.now - start).components.attoseconds) / 1e18 + Double((ContinuousClock.now - start).components.seconds)
+            self.lastRun = (toRender.count, count, seconds, errors)
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+    }
+
+    /// Waits for the renders queued so far.
+    func finish() async {
+        await queue?.value
+    }
+
+    /// What the extension measured about itself (memory), if it has run.
+    var extensionReport: [String: Any]? {
+        guard let shelf else { return nil }
+        return (try? Data(contentsOf: shelf.root.appendingPathComponent("extension.json")))
+            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+    }
+}

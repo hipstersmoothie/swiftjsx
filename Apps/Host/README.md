@@ -64,9 +64,30 @@ Each writes `Documents/host.log` and screenshots (`gadgat-*.png`). Measured in t
 simulator: sign-in plus the first refresh 0.8 s, publish 3.4 s (a new group, blob, record,
 notice), install 40–60 ms after the sheet.
 
-**Universal links** need the App ID to have Associated Domains; then build with
-`GADGAT_ENTITLEMENTS=Host.entitlements` (off by default so device builds sign with the
-team's wildcard profile).
+**Universal links** need the App ID to have Associated Domains (and, since
+`Host.entitlements` also carries the widgets' App Group, `group.at.gadg.app`); then build
+with `GADGAT_ENTITLEMENTS=Host.entitlements` (off by default so device builds sign with
+the team's wildcard profile).
+
+## Widgets
+
+Gadgets' widgets are rendered by the app ahead of time and drawn by the widget extension
+(`Widgets/`, one configurable "Gadget" widget) with no JavaScript; see VISION.md §7. They
+meet in the App Group `group.at.gadg.app` (`widgets/index.json`, a timeline file per
+widget and size, and `extension.json`, the extension's own memory).
+
+- Simulator builds always have the App Group (the simulator doesn't check provisioning).
+- Device builds have it once the App IDs do: build with
+  `GADGAT_ENTITLEMENTS=Host.entitlements GADGAT_WIDGET_ENTITLEMENTS=Widgets/Widgets.entitlements`.
+  Until then the widget draws a bundled sample (the Todos widget) with its memory in red.
+- `--widgets` logs how long the timelines took and what the extension reported.
+- `HostUITests/WidgetUITests` adds the widget to the simulator's Home Screen through
+  SpringBoard (`TEST_RUNNER_GADGAT_WIDGET_TEST=1`; it edits the Home Screen).
+
+Simulator, Release: the three Todos timelines render in 0.69 s (cached build). The
+extension uses 28.7 MB before drawing and 29.1 MB after (peak 30.0). A plain widget
+extension uses 18.2 MB there, and one that links SwiftJSX 26.5 MB. Simulator footprints
+run high (dyld-dirtied pages), so the device number decides.
 
 ## Measuring on a device
 
@@ -92,6 +113,8 @@ xcrun devicectl device copy from --device <udid> --domain-type appDataContainer 
   `swift run AgentEval` grades it. Add `--agent-model openrouter:<id>` (or
   `anthropic:<preset>`) with the key in `SWIFTJSX_AGENT_KEY` to set the agent up first.
 - `--settings`: opens the agent settings at the end (for a screenshot).
+- `--widgets`: waits for the widget timelines, then logs their render time and the
+  widget extension's memory (add the gadg.at widget first).
 
 iPhone 15 Pro Max (no JIT), first run:
 

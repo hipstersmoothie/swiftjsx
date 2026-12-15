@@ -360,7 +360,7 @@ Every one of these is something the manifest asks for and the user grants per ap
 
 | Surface | How |
 |---|---|
-| Widgets | One widget extension with an `AppIntentConfiguration`: pick an app and one of its widgets. The extension runs the guest's `widgets.<name>.timeline()` and renders it headless to a tree; a static subset of `NodeView` draws it. Buttons map to App Intents that call the guest's handler. Widget extensions have a tight memory limit (about 30 MB). Measured (`spikes/widget`, in the app process): a widget-sized render costs about 13 MB (context 2.5, runtime 2, JSXRuntime 2.3, render 6.5 MB, 91 ms), so it likely fits next to the extension's own ~10 MB, with little room. To confirm inside the extension; a widget runtime without the worklet VM and JS thread saves some. Fallback: the host app renders timelines ahead of time into the App Group and the extension only draws trees. |
+| Widgets | **Built (M5), rendered ahead of time.** A gadget declares `widgets` in manifest.json (id, title, families) and exports them from `main` (`export const widgets = { today: { render, timeline? } }`). The host app runs each timeline in the gadget's own sandbox (its storage and hosts) and renders every entry headless to a `ViewTreeNode` (`WidgetRenderer`), then writes the timelines to the App Group (`WidgetShelf`) after launch, when a gadget closes, is saved or installed, and reloads WidgetKit. The extension (`Apps/Host/Widgets`) is one `AppIntentConfiguration` widget ("Gadget": pick a gadget's widget) that only decodes trees and draws them with the engine's own `NodeView` (`StaticTreeView`); it never starts JavaScriptCore, so its memory doesn't depend on JSC's. A tap opens the gadget. Still to come: buttons as App Intents that call the guest, and refreshes while the app isn't running (`BGTaskScheduler`). |
 | Notifications | Already in the engine; namespace identifiers per app and route taps to it. |
 | App Intents / Shortcuts / Siri | Static intents ("Open app", "Run action") with `AppEntity`s for installed apps and the actions each declares. |
 | Control Center | A configurable `ControlWidget`: toggle or button bound to a guest action. |
@@ -424,8 +424,16 @@ Every one of these is something the manifest asks for and the user grants per ap
   cycles (98 → 115 MB, with swings while JSC collects). Per-guest image caches (M2) didn't
   change it much, so it's likely JSC/malloc keeping freed pages; worth a closer look before
   widgets and extensions share the budget.
-- **Widget memory** with a JS engine inside the extension: ~13 MB measured in an app
-  process; still to confirm inside an extension (`spikes/widget`, add the large widget).
+- **Widget extension memory.** Widgets don't run JavaScript (the host renders them ahead
+  of time), but the extension links SwiftJSX to draw trees. In the simulator (Release,
+  `phys_footprint` from inside the extension): a plain-`Text` widget extension 18.2 MB;
+  the same with SwiftJSX linked, drawing a small tree 26.5 MB; ours (App Intents
+  configuration, the Todos widget) 28.7 MB before drawing, 29.1 MB after, peak 30.0 MB.
+  Drawing costs ~0.3 MB; linking SwiftJSX ~8 MB, mostly dyld-dirtied `__DATA` pages,
+  which the simulator inflates (its frameworks aren't prelinked like a device's shared
+  cache). The limit is about 30 MB on a device, so this needs the device number. If
+  it's too close, split the drawing code (NodeView and friends) from JavaScriptCore into
+  its own module for the extension.
 - **A non-public JSC function** stops runaway guests (`JSContextGroupSetExecutionTimeLimit`,
   looked up at runtime). Without it a hung guest can only be abandoned (its thread keeps
   spinning). Part of the App Review question.
@@ -478,11 +486,23 @@ Next:
    client metadata) and the in-app browser sheet (`HostUITests`: the PDS's own pages in
    `ASWebAuthenticationSession`, then the `at.gadg:` callback). New-gadget badges and
    previews taken from a fresh copy (empty storage) are done.
-2. **Universal links:** needs Andrew. Xcode on this Mac has no Apple account signed in, so
-   `-allowProvisioningUpdates` can't add Associated Domains to the `at.gadg.app` App ID.
-   Either sign in to Xcode (team PP9G8NL7E7) or turn the capability on in the developer
-   portal; then build with `GADGAT_ENTITLEMENTS=Host.entitlements`.
-3. **On the phone, with it unlocked:** `--agent-model openrouter:deepseek/deepseek-v4.1-flash
-   --agent-eval` (about $0.10) for pass/fail and peak memory per app; then
-   `--open todos hacker-news recipes --cycle 40` for the retained-memory rerun.
-4. **Then M5:** widgets first.
+2. **Capabilities, needs Andrew.** Xcode on this Mac has no Apple account signed in, so
+   `-allowProvisioningUpdates` can't add capabilities. In the developer portal (or after
+   signing Xcode in to team PP9G8NL7E7): Associated Domains on `at.gadg.app` (universal
+   links), and the App Group `group.at.gadg.app` on `at.gadg.app` and
+   `at.gadg.app.widgets` (widgets with real data on a device). Then build with
+   `GADGAT_ENTITLEMENTS=Host.entitlements GADGAT_WIDGET_ENTITLEMENTS=Widgets/Widgets.entitlements`.
+3. **On the phone, with it unlocked** (one sitting):
+   - `--agent-model openrouter:deepseek/deepseek-v4.1-flash --agent-eval` (about $0.10):
+     pass/fail and peak memory per app.
+   - `--open todos hacker-news recipes --cycle 40`: the retained-memory rerun.
+   - Widget memory: add the "Gadget" widget (gadg.at) to the Home Screen. Without the App
+     Group it draws the bundled Todos tree with its own memory in red; a screenshot is
+     enough. With the App Group, `--widgets` logs it. (The `spikes/widget` number, JSC
+     inside an extension, matters less now that widgets don't run JS.)
+   - The bundle id is `at.gadg.app` now: API keys need entering again in Settings, and the
+     old "SwiftJSX" app (`dev.swiftjsx.host`) and the spike apps can be deleted.
+4. **M5, next:** widget buttons as App Intents calling the guest, background refresh of
+   timelines (`BGTaskScheduler`), the agent knowing how to write widgets (docs tool, a
+   `swiftjsx` type for `widgets`); then App Intents / Shortcuts, Control Center, Live
+   Activities, Spotlight, share extension.
