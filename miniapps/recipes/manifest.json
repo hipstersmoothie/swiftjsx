@@ -15,6 +15,12 @@
   "network": [
     "www.themealdb.com"
   ],
+  "liveActivities": [
+    {
+      "id": "timers",
+      "title": "Kitchen Timers"
+    }
+  ],
   "data": {
     "favorite": {
       "type": "object",

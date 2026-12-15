@@ -165,6 +165,7 @@ struct GadgetWidgets: WidgetBundle {
     var body: some Widget {
         GadgetWidget()
         GadgetControl()
+        GadgetLiveActivity()
     }
 }
 

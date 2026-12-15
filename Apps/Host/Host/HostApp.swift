@@ -13,6 +13,8 @@ struct HostApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        // Live Activities (and other OS surfaces) that gadgets start.
+        GadgetDataStore.system = GadgetSystem.shared
         // Widget buttons run here: the system may launch the app in the
         // background just for one, before any scene (or view) exists.
         // Control Center's controls run gadgets' actions here too.

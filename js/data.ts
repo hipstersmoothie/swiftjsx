@@ -51,7 +51,8 @@ export type Collection<T> = {
 
 declare const __host: { call(name: string, json: string): string } | undefined;
 
-function host(name: string, args: unknown): any {
+/** @internal Calls the gadg.at host synchronously. */
+export function host(name: string, args: unknown): any {
   if (typeof __host === "undefined") {
     throw new Error("Gadget data (useCollection) only works in a gadget run by the gadg.at host.");
   }
@@ -64,7 +65,8 @@ function host(name: string, args: unknown): any {
 let nextCallback = 1;
 const pendingCalls = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void }>();
 let listeningForResults = false;
-function hostAsync(name: string, args: Record<string, unknown>): Promise<any> {
+/** @internal Calls the gadg.at host; it answers later. */
+export function hostAsync(name: string, args: Record<string, unknown>): Promise<any> {
   if (!listeningForResults) {
     listeningForResults = true;
     listen("hostResult", (payload: { callback: number; ok?: unknown; error?: string }) => {

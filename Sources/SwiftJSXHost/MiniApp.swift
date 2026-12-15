@@ -52,6 +52,8 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
     public var widgets: [WidgetDeclaration]
     /// Actions it offers to Shortcuts and Siri (each one also exported from `main`: `export const actions`).
     public var actions: [ActionDeclaration]
+    /// Live Activities it can start (each one also exported from `main`: `export const liveActivities`).
+    public var liveActivities: [LiveActivityDeclaration]
     /// Its own record types (`useCollection("todo")`): name → a lexicon object def
     /// (`{ "type": "object", "required": [...], "properties": {...} }`).
     public var data: [String: JSONValue]
@@ -64,7 +66,8 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
                 sdkVersion: Int = MiniAppManifest.currentSDKVersion, icon: Icon = Icon(symbol: "app", color: "blue"),
                 main: String = "App.tsx", permissions: [GuestCapability] = [], network: [String] = [],
                 openURL: String? = nil, forkedFrom: String? = nil, widgets: [WidgetDeclaration] = [],
-                actions: [ActionDeclaration] = [], data: [String: JSONValue] = [:], lexicons: [String: LexiconAccess] = [:]) {
+                actions: [ActionDeclaration] = [], liveActivities: [LiveActivityDeclaration] = [],
+                data: [String: JSONValue] = [:], lexicons: [String: LexiconAccess] = [:]) {
         self.id = id
         self.name = name
         self.version = version
@@ -78,6 +81,7 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
         self.forkedFrom = forkedFrom
         self.widgets = widgets
         self.actions = actions
+        self.liveActivities = liveActivities
         self.data = data
         self.lexicons = lexicons
     }
@@ -100,6 +104,7 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
         forkedFrom = try c.decodeIfPresent(String.self, forKey: .forkedFrom)
         widgets = try c.decodeIfPresent([WidgetDeclaration].self, forKey: .widgets) ?? []
         actions = try c.decodeIfPresent([ActionDeclaration].self, forKey: .actions) ?? []
+        liveActivities = try c.decodeIfPresent([LiveActivityDeclaration].self, forKey: .liveActivities) ?? []
         data = try c.decodeIfPresent([String: JSONValue].self, forKey: .data) ?? [:]
         let access = try c.decodeIfPresent([String: String].self, forKey: .lexicons) ?? [:]
         lexicons = access.compactMapValues(LexiconAccess.init(rawValue:))
@@ -121,12 +126,13 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
         try c.encodeIfPresent(forkedFrom, forKey: .forkedFrom)
         if !widgets.isEmpty { try c.encode(widgets, forKey: .widgets) }
         if !actions.isEmpty { try c.encode(actions, forKey: .actions) }
+        if !liveActivities.isEmpty { try c.encode(liveActivities, forKey: .liveActivities) }
         if !data.isEmpty { try c.encode(data, forKey: .data) }
         if !lexicons.isEmpty { try c.encode(lexicons.mapValues(\.rawValue), forKey: .lexicons) }
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, version, description, sdkVersion, icon, main, permissions, network, openURL, forkedFrom, widgets, actions, data, lexicons
+        case id, name, version, description, sdkVersion, icon, main, permissions, network, openURL, forkedFrom, widgets, actions, liveActivities, data, lexicons
     }
 
     private var unknownPermissions: [String] = []
@@ -149,6 +155,7 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
         if icon.symbol == nil && icon.image == nil { out.append("icon: needs a \"symbol\" or an \"image\"") }
         out += WidgetDeclaration.problems(widgets)
         out += ActionDeclaration.problems(actions)
+        out += LiveActivityDeclaration.problems(liveActivities)
         for (name, value) in unknownLexiconAccess.sorted(by: { $0.key < $1.key }) {
             out.append("lexicons.\(name): \"\(value)\" must be \"read\", \"write\" or \"publish\"")
         }

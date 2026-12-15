@@ -41,3 +41,7 @@ export {
   useCollection, collection, useSyncStatus, syncNow, listPublicRecords, usePublicRecords, publishRecord, unpublishRecord,
   type GadgetData, type PublicRecords, type PublishRecords, type BlobRef, type Item, type Collection, type SyncStatus, type PublicRecord,
 } from "./data";
+export {
+  defineLiveActivities, startLiveActivity, updateLiveActivity, endLiveActivity, runningLiveActivities,
+  type LiveActivityDefinition, type LiveActivityPlace, type RunningLiveActivity,
+} from "./activities";

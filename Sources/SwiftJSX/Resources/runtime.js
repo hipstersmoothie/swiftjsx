@@ -35061,8 +35061,10 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     configureToasts: () => configureToasts,
     createNavigationRef: () => createNavigationRef,
     defineActions: () => defineActions,
+    defineLiveActivities: () => defineLiveActivities,
     defineNativeClass: () => defineNativeClass,
     defineWidgets: () => defineWidgets,
+    endLiveActivity: () => endLiveActivity,
     format: () => format,
     geolocation: () => geolocation,
     haptic: () => haptic,
@@ -35085,12 +35087,15 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     publishRecord: () => publishRecord,
     render: () => render,
     runOnJS: () => runOnJS,
+    runningLiveActivities: () => runningLiveActivities,
     share: () => share,
     speech: () => speech,
+    startLiveActivity: () => startLiveActivity,
     syncNow: () => syncNow,
     toJS: () => toJS,
     toast: () => toast,
     unpublishRecord: () => unpublishRecord,
+    updateLiveActivity: () => updateLiveActivity,
     useAnimatedReaction: () => useAnimatedReaction,
     useAnimatedStyle: () => useAnimatedStyle,
     useAppState: () => useAppState,
@@ -39968,11 +39973,11 @@ ${error.stack}` : String(error));
   }
   function useCollection(name) {
     const $ = (0, import_compiler_runtime14.c)(7);
-    if ($[0] !== "b459e9e639ce2c0b8419e07c74b58b4ba023d785bc5696b87dc878b0edff99f1") {
+    if ($[0] !== "cd13e196340fb1f5a6024630f73143f2517a7b36ace88187377158f812b57888") {
       for (let $i = 0; $i < 7; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "b459e9e639ce2c0b8419e07c74b58b4ba023d785bc5696b87dc878b0edff99f1";
+      $[0] = "cd13e196340fb1f5a6024630f73143f2517a7b36ace88187377158f812b57888";
     }
     let t0;
     if ($[1] !== name) {
@@ -40024,11 +40029,11 @@ ${error.stack}` : String(error));
   }
   function useSyncStatus() {
     const $ = (0, import_compiler_runtime14.c)(1);
-    if ($[0] !== "b459e9e639ce2c0b8419e07c74b58b4ba023d785bc5696b87dc878b0edff99f1") {
+    if ($[0] !== "cd13e196340fb1f5a6024630f73143f2517a7b36ace88187377158f812b57888") {
       for (let $i = 0; $i < 1; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "b459e9e639ce2c0b8419e07c74b58b4ba023d785bc5696b87dc878b0edff99f1";
+      $[0] = "cd13e196340fb1f5a6024630f73143f2517a7b36ace88187377158f812b57888";
     }
     return (0, import_react14.useSyncExternalStore)(_temp16, currentStatus);
   }
@@ -40049,11 +40054,11 @@ ${error.stack}` : String(error));
   }
   function usePublicRecords(collection2, t0) {
     const $ = (0, import_compiler_runtime14.c)(16);
-    if ($[0] !== "b459e9e639ce2c0b8419e07c74b58b4ba023d785bc5696b87dc878b0edff99f1") {
+    if ($[0] !== "cd13e196340fb1f5a6024630f73143f2517a7b36ace88187377158f812b57888") {
       for (let $i = 0; $i < 16; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "b459e9e639ce2c0b8419e07c74b58b4ba023d785bc5696b87dc878b0edff99f1";
+      $[0] = "cd13e196340fb1f5a6024630f73143f2517a7b36ace88187377158f812b57888";
     }
     let t1;
     if ($[1] !== t0) {
@@ -40158,6 +40163,33 @@ ${error.stack}` : String(error));
     await hostAsync("public.unpublish", {
       uri
     });
+  }
+
+  // js/activities.ts
+  function defineLiveActivities(activities) {
+    return activities;
+  }
+  function startLiveActivity(activity, props) {
+    return hostAsync("activity.start", {
+      activity,
+      props
+    });
+  }
+  function updateLiveActivity(id, props) {
+    return hostAsync("activity.update", {
+      id,
+      props
+    });
+  }
+  function endLiveActivity(id, options) {
+    return hostAsync("activity.end", {
+      id,
+      props: options?.props,
+      dismiss: options?.dismiss ?? "default"
+    });
+  }
+  function runningLiveActivities() {
+    return host3("activity.list", {});
   }
 
   // cli/libraries.mjs

@@ -475,6 +475,9 @@ struct GadgetSheet: View {
             ForEach(manifest.network, id: \.self) { host in
                 Label("Go online to \(host)", systemImage: "network")
             }
+            ForEach(manifest.liveActivities, id: \.id) { activity in
+                Label("Show “\(activity.title)” on the Lock Screen while it's going on", systemImage: "platter.filled.top.iphone")
+            }
             if let space = gadget.dataSpace {
                 Label("Share its data with everyone in “\(gadget.link.audience)”", systemImage: "person.2")
                     .help(space.description)

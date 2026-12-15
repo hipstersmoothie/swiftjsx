@@ -81,7 +81,7 @@ enum Automation {
         }
         guard args.contains(where: { ["--open", "--create-demo", "--cycle", "--agent-demo", "--agent", "--agent-eval", "--settings",
                                       "--atproto-dev", "--publish", "--request-access", "--approve-requests", "--install-shared", "--widgets",
-                                      "--background-refresh", "--run-action", "--spotlight", "--gallery"].contains($0) }) else { return }
+                                      "--background-refresh", "--run-action", "--spotlight", "--gallery", "--live-activity"].contains($0) }) else { return }
         try? FileManager.default.removeItem(at: logURL)
         // A locked phone suspends the app mid-run.
         UIApplication.shared.isIdleTimerDisabled = true
@@ -97,6 +97,25 @@ enum Automation {
                 let result = try await library.runAction(appID: action[0], action: action[1], input: action.count > 2 ? action[2...].joined(separator: " ") : nil)
                 log("run-action: \(result)")
             } catch { log("run-action failed: \(error)") }
+        }
+        // What a gadget's startLiveActivity does: --live-activity <gadget id> <activity> <props JSON>,
+        // where "@in:540" in the JSON becomes the time 540 s from now (ms since 1970).
+        let activity = values(after: "--live-activity")
+        if activity.count >= 2 {
+            var props = activity.count > 2 ? activity[2...].joined(separator: " ") : "{}"
+            let now = Date().timeIntervalSince1970 * 1000
+            while let range = props.range(of: #""@in:(\d+)""#, options: .regularExpression) {
+                let seconds = Double(props[range].dropFirst(5).dropLast()) ?? 0
+                props.replaceSubrange(range, with: String(Int(now + seconds * 1000)))
+            }
+            do {
+                let object = try JSONSerialization.jsonObject(with: Data(props.utf8))
+                let id = try await GadgetSystem.shared.callAsync(appID: activity[0], name: "activity.start",
+                                                                  args: ["activity": activity[1], "props": object])
+                let listed = (try? GadgetSystem.shared.call(appID: activity[0], name: "activity.list", args: [:])) as? [[String: Any]] ?? []
+                if let content = GadgetSystem.shared.lastContent { saveActivityPicture(content) }
+                log("live-activity: started \(id) in \(GadgetSystem.shared.lastRender.map { "\($0)" } ?? "?"), \(listed.count) running")
+            } catch { log("live-activity failed: \(error)") }
         }
         // What Spotlight has of ours for a word: --spotlight <words>
         if let words = values(after: "--spotlight").first {
@@ -479,6 +498,32 @@ enum Automation {
         // The reload makes the extension draw again and report.
         try? await Task.sleep(for: .seconds(10))
         log("widgets: extension \(library.widgets.extensionReport.map { "\($0)" } ?? "hasn't run (no gadg.at widget on the Home Screen?)")")
+    }
+
+    /// The activity as the extension draws it (Lock Screen banner, then the
+    /// Dynamic Island's compact halves), saved as Documents/live-activity.png.
+    @MainActor static func saveActivityPicture(_ content: LiveActivityContent) {
+        let picture = VStack(spacing: 24) {
+            StaticTreeView(content.lockScreen)
+                .padding(16)
+                .frame(width: 370)
+                .background(Color(white: 0.92), in: RoundedRectangle(cornerRadius: 24))
+            HStack {
+                if let leading = content.compactLeading { StaticTreeView(leading) }
+                Spacer(minLength: 120)
+                if let trailing = content.compactTrailing { StaticTreeView(trailing) }
+            }
+            .padding(.horizontal, 14).frame(width: 250, height: 37)
+            .background(.black, in: Capsule())
+            .environment(\.colorScheme, .dark)
+        }
+        .padding(20)
+        .background(.white)
+        let renderer = ImageRenderer(content: picture)
+        renderer.scale = 3
+        if let data = renderer.uiImage?.pngData() {
+            try? data.write(to: logURL.deletingLastPathComponent().appendingPathComponent("live-activity.png"))
+        }
     }
 
     static func log(_ line: String) {

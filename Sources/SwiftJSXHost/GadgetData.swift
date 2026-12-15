@@ -130,6 +130,20 @@ public protocol GadgetDataService: AnyObject, Sendable {
     func unpublish(uri: String, store: GadgetDataStore) async throws
 }
 
+/// The OS surfaces a gadget reaches through the host (Live Activities,
+/// Spotlight…), which the host app provides: the engine and tests don't link ActivityKit.
+public protocol GadgetSystemService: AnyObject, Sendable {
+    /// Answers at once, on the guest's JS thread (keep it quick).
+    func call(appID: String, name: String, args: [String: Any]) throws -> Any
+    /// Answers later (the JS side gets a promise).
+    func callAsync(appID: String, name: String, args: [String: Any]) async throws -> Any
+}
+
+enum GadgetSystemCalls {
+    static let prefixes = ["activity.", "spotlight."]
+    static func handles(_ name: String) -> Bool { prefixes.contains { name.hasPrefix($0) } }
+}
+
 /// A gadget's records (`useCollection`): kept on the phone and readable at once,
 /// synced to a space in the user's PDS by a `GadgetDataService` when there is one.
 ///
@@ -139,6 +153,8 @@ public protocol GadgetDataService: AnyObject, Sendable {
 public final class GadgetDataStore: GuestBridge, @unchecked Sendable {
     /// Set by the host app (the atproto sync); nil: local only.
     nonisolated(unsafe) public static var service: GadgetDataService?
+    /// Set by the host app: Live Activities, Spotlight and the like. nil: those calls fail.
+    nonisolated(unsafe) public static var system: GadgetSystemService?
 
     /// One store per gadget folder, shared by all its runtimes (the app, its widgets, its actions).
     public static func at(_ directory: URL) -> GadgetDataStore {
@@ -191,6 +207,9 @@ public final class GadgetDataStore: GuestBridge, @unchecked Sendable {
     private var connections: [UUID: @Sendable (String, Any) -> Void] = [:]
     private var status: [String: Any] = [:]
     private var saveScheduled = false
+    private var appIDValue = ""
+    /// The gadget's id (from the manifest it was configured with).
+    public var appID: String { lock.withLock { appIDValue } }
 
     init(directory: URL) {
         self.directory = directory
@@ -203,6 +222,7 @@ public final class GadgetDataStore: GuestBridge, @unchecked Sendable {
     /// Sets the record types and lexicons from a manifest (keeping lexicon documents already loaded).
     public func configure(_ manifest: MiniAppManifest) {
         lock.withLock {
+            appIDValue = manifest.id
             let docs = schemaValue.lexicon.docs.values.filter { $0.id != DataSchema.localNSID }
             schemaValue = DataSchema(types: manifest.data, lexicons: manifest.lexicons, docs: Array(docs))
         }
@@ -500,6 +520,21 @@ public final class GadgetDataStore: GuestBridge, @unchecked Sendable {
         case "data.sync":
             Self.service?.storeChanged(self)
             return NSNull()
+        case _ where GadgetSystemCalls.handles(name):
+            guard let system = Self.system else { throw DataError.other("\(name.split(separator: ".").first ?? "") isn't available here") }
+            if let callback = args["callback"] as? NSNumber {
+                let appID = appID, sendable = UncheckedSendableBox(args)
+                Task { [weak self] in
+                    do {
+                        let result = try await system.callAsync(appID: appID, name: name, args: sendable.value)
+                        self?.broadcast("hostResult", ["callback": callback.intValue, "ok": result])
+                    } catch {
+                        self?.broadcast("hostResult", ["callback": callback.intValue, "error": String(describing: error)])
+                    }
+                }
+                return NSNull()
+            }
+            return try system.call(appID: appID, name: name, args: args)
         case "public.list", "public.publish", "public.unpublish":
             guard let callback = args["callback"] as? NSNumber else { throw DataError.other("missing callback") }
             startAsync(name, args, callback: callback.intValue)

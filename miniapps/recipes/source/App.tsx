@@ -17,6 +17,7 @@ import { SearchScreen } from "./SearchScreen";
 import { FavoritesScreen } from "./FavoritesScreen";
 import { ShoppingListScreen } from "./ShoppingListScreen";
 import { TimerBar } from "./TimerBar";
+import { useTimerActivity } from "./activity";
 import { ACCENT } from "./ui";
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
@@ -38,6 +39,7 @@ function Shell() {
   const favoritesCount = useRecipes((s) => s.favorites.length);
   const doneTimers = useTimers((s) => s.timers.filter((t) => t.state === "done").length);
   const timerRunning = useTimerPermission();
+  useTimerActivity();
 
   // The gallery closes the app by unmounting it: stop talking. (Timers keep
   // their pending notifications and are still here next time.)
@@ -92,6 +94,9 @@ function WithTimers({ children }: { children: ReactNode }) {
     </VStack>
   );
 }
+
+// How the timers look on the Lock Screen (manifest.json "liveActivities").
+export { liveActivities } from "./activity";
 
 // The mini-app's root component (the host renders it).
 export default RecipesApp;
