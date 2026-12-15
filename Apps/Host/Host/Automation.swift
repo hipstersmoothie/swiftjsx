@@ -25,7 +25,8 @@ import SwiftUI
 ///   and memory per app, with the agent, compiler and checker open.
 /// - `--settings`: opens the agent settings at the end.
 ///
-/// gadg.at, against `spikes/atproto/dev-network.mjs` (Debug builds, simulator):
+/// gadg.at, with the account signed in (Account screen), or against
+/// `spikes/atproto/dev-network.mjs` (Debug builds, simulator):
 /// - `--atproto-dev <url>` uses that dev network, and `--atproto-login <handle> <password>`
 ///   signs in through its stand-in browser.
 /// - `--publish <example> <group> [<handle>…]` publishes a copy of an example to a group
@@ -43,7 +44,7 @@ enum Automation {
             return Array(args[(i + 1)...].prefix { !$0.hasPrefix("--") })
         }
         guard args.contains(where: { ["--open", "--create-demo", "--cycle", "--agent-demo", "--agent", "--agent-eval", "--settings",
-                                      "--atproto-dev"].contains($0) }) else { return }
+                                      "--atproto-dev", "--publish", "--request-access", "--approve-requests", "--install-shared"].contains($0) }) else { return }
         try? FileManager.default.removeItem(at: logURL)
         // A locked phone suspends the app mid-run.
         UIApplication.shared.isIdleTimerDisabled = true
@@ -57,7 +58,9 @@ enum Automation {
         if args.contains("--agent") { await agentRun(values(after: "--agent").joined(separator: " "), library) }
         if args.contains("--agent-eval") { await agentEval(Set(values(after: "--agent-eval")), library) }
         if args.contains("--cycle") { await cycle(Int(values(after: "--cycle").first ?? "") ?? 20, library) }
-        if let url = values(after: "--atproto-dev").first.flatMap(URL.init(string:)) { await gadgat(url, values: values, args: args, library) }
+        if args.contains(where: { ["--atproto-dev", "--publish", "--request-access", "--approve-requests", "--install-shared"].contains($0) }) {
+            await gadgat(values(after: "--atproto-dev").first.flatMap(URL.init(string:)), values: values, args: args, library)
+        }
         // Last, so it's what's on screen afterwards (for a screenshot).
         if args.contains("--settings") { library.showSettings = true }
         if args.contains("--account") { library.showAccount = true }
@@ -244,14 +247,22 @@ enum Automation {
 
     // MARK: gadg.at
 
-    private static func gadgat(_ dev: URL, values: (String) -> [String], args: [String], _ library: Library) async {
+    private static func gadgat(_ dev: URL?, values: (String) -> [String], args: [String], _ library: Library) async {
         let account = library.account
         do {
-            try await account.useDevNetwork(dev)
-            let login = values("--atproto-login")
-            guard login.count == 2 else { log("gadgat: --atproto-login <handle> <password>"); return }
             var start = ContinuousClock.now
-            try await account.devLogin(login[0], password: login[1])
+            if let dev {
+                try await account.useDevNetwork(dev)
+                let login = values("--atproto-login")
+                guard login.count == 2 else { log("gadgat: --atproto-login <handle> <password>"); return }
+                try await account.devLogin(login[0], password: login[1])
+            } else {
+                // The session from the Keychain (signed in on the Account screen).
+                guard await until(timeout: .seconds(20), { account.isSignedIn && !account.refreshing && account.handle != nil }) else {
+                    log("gadgat: not signed in (sign in on the Account screen first)")
+                    return
+                }
+            }
             log("gadgat: signed in as @\(account.handle ?? "?") (\(account.did ?? "?")) in \(ms(start.duration(to: .now)))")
             log("gadgat: groups \(account.audiences.map(\.skey)), requests \(account.requests.count), shared with me \(account.shared.map(\.manifest.name)), updates \(account.updates.count)")
 
@@ -264,6 +275,15 @@ enum Automation {
                 start = .now
                 let (link, undelivered) = try await account.publish(copy, audienceName: publish[1], people: Array(publish.dropFirst(2)), message: "made this for you", preview: nil)
                 log("gadgat: published \(copy.manifest.name) to \(publish[1]) in \(ms(start.duration(to: .now))): \(link.url.absoluteString)\(undelivered.isEmpty ? "" : ", not notified: \(undelivered)")")
+                // Blob privacy on this PDS: the public endpoint mustn't serve the source.
+                if let gadgets = account.gadgets, let remote = try? await gadgets.fetch(link) {
+                    let pds = try await account.resolver.pds(link.did)
+                    var url = URLComponents(url: pds.appendingPathComponent("xrpc/com.atproto.sync.getBlob"), resolvingAgainstBaseURL: false)!
+                    url.queryItems = [URLQueryItem(name: "did", value: link.did), URLQueryItem(name: "cid", value: remote.sourceCID)]
+                    let (body, response) = try await URLSession.shared.data(from: url.url!)
+                    let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                    log("gadgat: public sync.getBlob for the source on \(pds.host ?? "?"): \(status) \(String(decoding: body.prefix(120), as: UTF8.self))\(status == 200 ? "  PRIVACY FAILURE" : "")")
+                }
             }
             if let text = values("--request-access").first, let url = URL(string: text) {
                 library.openLink(url)

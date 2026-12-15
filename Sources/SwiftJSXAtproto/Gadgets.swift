@@ -82,7 +82,8 @@ public struct RemoteGadget: Sendable {
     public let manifest: MiniAppManifest
     public let createdAt: String?
     public let forkedFrom: GadgetVersion?
-    let sourceCID: String
+    /// The source blob's CID (checked when downloaded).
+    public let sourceCID: String
     let previewCID: String?
 
     public var version: GadgetVersion { GadgetVersion(uri: link.uri.description, cid: cid) }
