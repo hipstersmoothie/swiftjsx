@@ -198,3 +198,21 @@ by `C617.1`). Release builds don't allow plain http to the local network
 (`NSAllowsLocalNetworking` is Debug only), so a custom provider on a Mac (Ollama, LM
 Studio) works from Debug builds only for now; allowing it in Release would also open
 local http to guests that declare such hosts, which is the guest network policy's call.
+
+## TestFlight
+
+`scripts/testflight.sh` archives the app with its extensions and capabilities (App Group,
+Associated Domains, HealthKit) for team PP9G8NL7E7 and uploads it; the build number is the
+time (UTC), so each run is a new build of `MARKETING_VERSION`. Once, before the first run:
+
+1. Sign Xcode in to an account on the team (Xcode > Settings > Accounts), or make an App
+   Store Connect API key with Admin access and pass it as `ASC_KEY_PATH` (the .p8),
+   `ASC_KEY_ID` and `ASC_ISSUER_ID`. Automatic signing then registers the three App IDs,
+   turns their capabilities on and makes the distribution certificate and profiles.
+2. `scripts/testflight.sh --archive` (registers `at.gadg.app` and the extensions).
+3. In App Store Connect: Apps > + > New App, iOS, name gadg.at, bundle ID `at.gadg.app`.
+4. `scripts/testflight.sh`. After processing (5–30 min) the build is in TestFlight; answer
+   the export compliance question there (the app uses HTTPS and iroh's QUIC/TLS, standard
+   encryption) and add internal testers. External testers need Beta App Review.
+
+The icon is drawn by `scripts/app-icon.swift` (the site's sparkle).
