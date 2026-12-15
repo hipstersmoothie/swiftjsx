@@ -408,6 +408,7 @@ final class JSEngine: @unchecked Sendable {
             if let ctx { JSGarbageCollect(ctx.jsGlobalContextRef) }
         }
         if ownsThread { thread?.finish() }
+        MemoryTrim.soon()
     }
 
     /// Stops JS that's running right now (an infinite loop) at its next
@@ -687,5 +688,31 @@ enum Libraries {
               let script = try? String(contentsOf: url, encoding: .utf8) else { return nil }
         scripts[name] = script
         return script
+    }
+}
+
+/// After a runtime closes, hands the pages malloc keeps for reuse back to the
+/// system (VISION, Risks: ~50 MB stayed held after closing gadgets). Once, a
+/// moment later, when its VM has been freed; closing several at once trims once.
+enum MemoryTrim {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var pending = false
+
+    static func soon(after seconds: Double = 2) {
+        let schedule = lock.withLock { () -> Bool in
+            defer { pending = true }
+            return !pending
+        }
+        guard schedule else { return }
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + seconds) {
+            lock.withLock { pending = false }
+            _ = now()
+        }
+    }
+
+    /// Trims now; returns the bytes given back.
+    @discardableResult
+    static func now() -> Int {
+        Int(malloc_zone_pressure_relief(nil, 0))
     }
 }

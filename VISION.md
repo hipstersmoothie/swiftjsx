@@ -149,8 +149,9 @@ and Babel. On the phone:
   - **Earlier spikes** with the same toolchain: `spikes/compiler` (Babel vs Sucrase,
     with and without the React Compiler) and `spikes/typecheck` (with the JIT on and
     off: the JIT would make it 4–8x faster).
-  - **Next lever:** a big app's first build (4 s) is the slow part. Cache compiled files
-    on disk by content hash between sessions.
+  - **Cached on disk** (`GuestCompiler(cacheDirectory:)`): compiled files and whole builds,
+    keyed by their source and the compiler, so reopening an unchanged app skips the
+    compiler entirely and an edited one recompiles only what changed since any session.
 
 ### 3. The mini-app format
 
@@ -518,7 +519,11 @@ encrypted: the PDS operator can read gadget data; the account sheet says so.
   before a collection). The earlier "100 → 136 MB" was two samples at different points
   of that cycle. What remains is JSC/malloc keeping freed pages: malloc has 418 MB
   allocated but only 40 MB in use after a collection. Worth trimming (a malloc pressure
-  relief after closing) before widgets and extensions share the budget.
+  relief after closing) before widgets and extensions share the budget. **Tried**
+  (2026-12-15): closing a runtime now calls `malloc_zone_pressure_relief` two seconds
+  later (`MemoryTrim`). On a Mac it gives back nothing (36 MB "allocated" vs 3 MB in use
+  are already-returned pages), so the 418 MB figure may be address space, not memory;
+  measure `phys_footprint` on the phone before and after to know.
 - **Widget extension memory: settled.** Widgets don't run JavaScript (the host renders
   them ahead of time); the extension links SwiftJSX only to draw trees. On the iPhone 15
   Pro Max (Release) it uses **10.6 MB, peak 12.5 MB**, drawing the Todos widget, against
