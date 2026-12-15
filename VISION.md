@@ -473,8 +473,10 @@ let in, install with the permissions sheet, open, update by CID, remix, take dow
 
 Next:
 
-1. **M4 on real accounts:** two test accounts (sharing needs two), on the phone, through
-   the deployed client metadata. Check that blob privacy holds on Bluesky's PDSes too.
+1. **M4 testing stays on a local PDS** with test accounts (Andrew's call), including gadg.at's
+   deployed OAuth client (`oauthLoginWithTheDeployedClient`: the local PDS fetches the real
+   client metadata). Not covered yet: the in-app browser sheet itself (`ASWebAuthenticationSession`
+   and the `at.gadg:` callback), which wants a UI test against the local PDS.
 2. **Universal links:** turn on Associated Domains for the App ID, then build with
    `GADGAT_ENTITLEMENTS=Host.entitlements`.
 3. **M4 polish:** a badge for new notices; a preview picture without the user's data (a

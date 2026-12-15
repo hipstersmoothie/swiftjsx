@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import Testing
+import SwiftJSXHost
 @testable import SwiftJSXAtproto
 
 @Suite struct AtprotoCryptoTests {
@@ -79,6 +80,35 @@ import Testing
         try await session.refresh()
         #expect(await session.state.accessToken != before)
         _ = try await spaces.list(type: "at.gadg.space")
+    }
+
+    /// gadg.at's real client: the local PDS fetches https://gadg.at/oauth/client-metadata.json
+    /// (needs the internet), checks its scopes, and the session can do what gadg.at does.
+    /// (The PDS sends a custom-scheme redirect through its own page first, and grants the
+    /// scopes in canonical form: `self` becomes the DID, default actions are left out.)
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["GADGAT_INTERNET"] != nil))
+    func oauthLoginWithTheDeployedClient() async throws {
+        let network = try await DevNetwork.load()
+        let (account, other) = (network.accounts[0], network.accounts[1])
+        var client = OAuthClient.gadgat(resolver: network.resolver)
+        client.allowHTTP = true  // the local PDS; the client itself is the real one
+        let pending = try await client.start(account.handle)
+        let redirect = try await network.authorize(pending.authorizationURL, as: account)
+        let session = try await client.finish(pending, callback: redirect)
+        #expect(await session.did == account.did)
+        #expect(await session.state.clientID == "https://gadg.at/oauth/client-metadata.json")
+        let granted = await session.state.scope.split(separator: " ").map(String.init)
+        #expect(granted.count == 6 && granted.contains("blob:*/*"))
+
+        let gadgets = Gadgets(account: session, resolver: network.resolver)
+        try await gadgets.ensureInbox()
+        let audience = try await gadgets.createAudience("Deployed \(UUID().uuidString.prefix(4))")
+        let app = MiniApp(manifest: MiniAppManifest(id: "com.example.deployed", name: "Deployed"), sources: ["App.tsx": "export default function App() { return null }"])
+        let (link, _) = try await gadgets.publish(app, to: audience, preview: Data([0x89, 0x50, 1, 2]))
+        try await gadgets.share(audience, with: [other.did], gadget: link)
+        #expect(try await gadgets.download(try await gadgets.fetch(link)).app.sources == app.sources)
+        try await gadgets.unpublish(link)
+        try await gadgets.unshare(audience, from: [other.did])
     }
 
     @Test func aLoginForOneHandleCantBecomeAnother() async throws {
