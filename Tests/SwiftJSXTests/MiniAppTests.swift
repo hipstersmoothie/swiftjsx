@@ -104,6 +104,7 @@ import SwiftJSXHost
         #expect(seeded["habits"] ?? 0 >= 4, "\(seeded)")
         #expect(seeded["kanban"] ?? 0 >= 2, "\(seeded)")
         #expect(seeded["flashcards"] ?? 0 >= 10, "\(seeded)")
+        #expect(seeded["recipes"] == 0, "\(seeded)")
     }
 
     @Test func aMainWithoutADefaultExportSaysSo() async throws {

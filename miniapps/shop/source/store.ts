@@ -1,3 +1,5 @@
+// Not useCollection: the cart, wishlist and orders belong to the shop's server in
+// a real app (they'd sync through its API); this demo keeps a local cache.
 // The cart, the wishlist and past orders, persisted with zustand + localStorage.
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";

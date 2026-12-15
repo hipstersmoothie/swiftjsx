@@ -1,11 +1,8 @@
-// Favorites, the shopping list, servings per recipe and recent searches,
-// persisted with zustand + localStorage.
-//
-// Selectors return raw state (arrays/records straight from the store) and
-// components derive from them: a zustand v5 selector that builds a new array
-// each time loops forever.
-import { create } from "zustand";
-import { persist, createJSONStorage } from "zustand/middleware";
+// Favorites, the shopping list, servings per recipe and recent searches are
+// records (manifest.json "data") kept with useCollection: saved on the phone and
+// synced to the person's atproto account. `useRecipes(select)` gives the screens
+// that state and the actions that change it.
+import { useCollection, collection, type Item, type GadgetData } from "swiftjsx";
 import type { Recipe, RecipeSummary } from "./api";
 import { summaryOf } from "./api";
 import { ingredientKey as keyOf } from "./quantity";
@@ -38,59 +35,99 @@ type State = {
   forgetSearches(): void;
 };
 
-export const useRecipes = create<State>()(
-  persist(
-    (set) => ({
-      favorites: [],
-      list: [],
-      checked: {},
-      servings: {},
-      recentSearches: [],
+// MARK: Records ↔ the app's shapes
 
-      toggleFavorite: (recipe) =>
-        set(({ favorites }) => ({
-          favorites: favorites.some((f) => f.id === recipe.id)
-            ? favorites.filter((f) => f.id !== recipe.id)
-            : [summaryOf(recipe), ...favorites],
-        })),
-      setServings: (id, servings) => set(({ servings: all }) => ({ servings: { ...all, [id]: servings } })),
-      addToList: (recipe, servings) =>
-        set(({ list }) => ({
-          list: [
-            { ...summaryOf(recipe), servings, ingredients: recipe.ingredients },
-            ...list.filter((r) => r.id !== recipe.id),
-          ],
-        })),
-      removeFromList: (id) => set(({ list }) => ({ list: list.filter((r) => r.id !== id) })),
-      setListServings: (id, servings) =>
-        set(({ list }) => ({ list: list.map((r) => (r.id === id ? { ...r, servings } : r)) })),
-      toggleChecked: (key) =>
-        set(({ checked }) => {
-          const next = { ...checked };
-          if (next[key]) delete next[key];
-          else next[key] = true;
-          return { checked: next };
-        }),
-      clearChecked: () =>
-        set(({ list, checked }) => {
-          // Drop ticked ingredients from every recipe, then recipes with nothing left.
-          const keep = (name: string) => !checked[keyOf(name)];
-          return {
-            list: list.map((r) => ({ ...r, ingredients: r.ingredients.filter((i) => keep(i.name)) })).filter((r) => r.ingredients.length),
-            checked: {},
-          };
-        }),
-      uncheckAll: () => set({ checked: {} }),
-      clearList: () => set({ list: [], checked: {} }),
-      rememberSearch: (term) =>
-        set(({ recentSearches }) => ({
-          recentSearches: [term, ...recentSearches.filter((t) => t.toLowerCase() !== term.toLowerCase())].slice(0, 8),
-        })),
-      forgetSearches: () => set({ recentSearches: [] }),
-    }),
-    { name: "recipes-app", version: 1, storage: createJSONStorage(() => localStorage) },
-  ),
-);
+const now = () => new Date().toISOString();
+const newestFirst = <T extends { value: { addedAt: string } }>(items: T[]) => [...items].sort((a, b) => b.value.addedAt.localeCompare(a.value.addedAt));
+
+function summary(id: string, v: { name: string; thumb: string; category?: string; area?: string }): RecipeSummary {
+  return { id, name: v.name, thumb: v.thumb, ...(v.category ? { category: v.category } : {}), ...(v.area ? { area: v.area } : {}) };
+}
+
+function summaryRecord({ id: _, ...rest }: RecipeSummary) {
+  return { name: rest.name, thumb: rest.thumb, ...(rest.category ? { category: rest.category } : {}), ...(rest.area ? { area: rest.area } : {}) };
+}
+
+type Lists = GadgetData["lists"];
+const lists = (): Lists => collection("lists").get("lists")?.value ?? { checked: [], recentSearches: [] };
+const setLists = (change: Partial<Lists>) => collection("lists").put("lists", { ...lists(), ...change });
+
+function putListRecipe(recipe: ListRecipe, addedAt = now()) {
+  const { id, servings, ingredients } = recipe;
+  collection("listRecipe").put(id, { ...summaryRecord(recipe), servings, ingredients, addedAt });
+}
+
+// MARK: Actions
+
+const actions = {
+  toggleFavorite(recipe: RecipeSummary) {
+    if (collection("favorite").get(recipe.id)) collection("favorite").remove(recipe.id);
+    else collection("favorite").put(recipe.id, { ...summaryRecord(summaryOf(recipe)), addedAt: now() });
+  },
+  setServings(id: string, servings: number) {
+    collection("servings").put(id, { servings });
+  },
+  addToList(recipe: Recipe, servings: number) {
+    putListRecipe({ ...summaryOf(recipe), servings, ingredients: recipe.ingredients });
+  },
+  removeFromList(id: string) {
+    collection("listRecipe").remove(id);
+  },
+  setListServings(id: string, servings: number) {
+    collection("listRecipe").update(id, { servings });
+  },
+  toggleChecked(key: string) {
+    const { checked } = lists();
+    setLists({ checked: checked.includes(key) ? checked.filter((k) => k !== key) : [...checked, key] });
+  },
+  clearChecked() {
+    // Drop ticked ingredients from every recipe, then recipes with nothing left.
+    const checked = new Set(lists().checked);
+    for (const item of collection("listRecipe").items) {
+      const ingredients = item.value.ingredients.filter((i) => !checked.has(keyOf(i.name)));
+      if (ingredients.length === 0) collection("listRecipe").remove(item.id);
+      else if (ingredients.length !== item.value.ingredients.length) collection("listRecipe").update(item.id, { ingredients });
+    }
+    setLists({ checked: [] });
+  },
+  uncheckAll() {
+    setLists({ checked: [] });
+  },
+  clearList() {
+    for (const item of collection("listRecipe").items) collection("listRecipe").remove(item.id);
+    setLists({ checked: [] });
+  },
+  rememberSearch(term: string) {
+    const { recentSearches } = lists();
+    setLists({ recentSearches: [term, ...recentSearches.filter((t) => t.toLowerCase() !== term.toLowerCase())].slice(0, 8) });
+  },
+  forgetSearches() {
+    setLists({ recentSearches: [] });
+  },
+};
+
+function state(
+  favorites: Item<GadgetData["favorite"]>[],
+  list: Item<GadgetData["listRecipe"]>[],
+  servings: Item<GadgetData["servings"]>[],
+  saved?: Item<Lists>,
+): State {
+  return {
+    favorites: newestFirst(favorites).map(({ id, value }) => summary(id, value)),
+    list: newestFirst(list).map(({ id, value }) => ({ ...summary(id, value), servings: value.servings, ingredients: value.ingredients })),
+    checked: Object.fromEntries((saved?.value.checked ?? []).map((k) => [k, true as const])),
+    servings: Object.fromEntries(servings.map(({ id, value }) => [id, value.servings])),
+    recentSearches: saved?.value.recentSearches ?? [],
+    ...actions,
+  };
+}
+
+/** The app's state and actions, live: `useRecipes((s) => s.favorites)`. */
+export function useRecipes<T>(select: (state: State) => T): T {
+  return select(
+    state(useCollection("favorite").items, useCollection("listRecipe").items, useCollection("servings").items, useCollection("lists").get("lists")),
+  );
+}
 
 export const useIsFavorite = (id: string) => useRecipes((s) => s.favorites.some((f) => f.id === id));
 export const useServings = (id: string) => useRecipes((s) => s.servings[id] ?? BASE_SERVINGS);

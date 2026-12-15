@@ -1,3 +1,6 @@
+// Not useCollection: likes, saves and follows belong to the social network's
+// server in a real app (on atproto: app.bsky.feed.like records, published with
+// publishRecord); this demo network is fake, so they stay local.
 // What the user did, persisted with zustand + localStorage: likes and saves
 // (as post snapshots, so the Liked and Saved screens can show them), follows,
 // stories seen, and their own comments. Plus a small in-memory UI store for

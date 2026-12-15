@@ -1,3 +1,5 @@
+// Not useCollection: running cooking timers belong to this phone (they're
+// scheduled as its notifications), so they stay local.
 // Kitchen timers: several at once, each backed by a local notification so it
 // rings even when the app is in the background. The countdown itself is just
 // `endsAt` (a wall-clock time), so it's right again the moment the app comes

@@ -1,3 +1,5 @@
+// Not useCollection: conversations mirror a chat server (the socket echoes each
+// message back), so a real app would keep them there; this cache is local.
 // Conversations, persisted with zustand + localStorage. Typing indicators are
 // transient, so they're left out of what gets saved.
 import { create } from "zustand";
