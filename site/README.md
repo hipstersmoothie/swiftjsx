@@ -22,8 +22,17 @@ Any static host works if it can do these four things:
 3. Rewrite every path that starts with `/did:` to `share.html`, keeping the URL.
 4. Include the dot-folder `.well-known/` (some tools skip dotfiles by default).
 
-On Netlify or Cloudflare Pages, deploy this folder as it is: `_headers` and `_redirects`
-already cover 2 and 3. On GitHub Pages, 2 and 3 aren't possible, so it won't do.
+Deploy this folder as it is; it carries what each host needs:
+
+- **Netlify, Cloudflare Pages:** `_headers` covers 2, `_redirects` covers 3 (a rewrite, so
+  share links keep their URL; it only touches `/did:` paths, never the two files).
+- **GitHub Pages:** `.nojekyll` makes it serve `.well-known/` (4). It can't rewrite, so
+  share links get `404.html`, the same page as `share.html`, with status 404: fine for a
+  person, and universal links don't depend on it. It can't set headers either: the
+  association file goes out as `application/octet-stream`. Apple's docs ask for
+  `application/json`, so prefer the other hosts, or check that links open the app.
+- **Any other static server** (gadg.at runs on Railway today): set the two content types
+  and the `/did:` rewrite in its own config.
 
 To check after deploying:
 
@@ -40,9 +49,8 @@ curl -s https://gadg.at/did:plc:abc/3n4o4/3n4o5 | grep -c "shared a gadget"     
   `blob:*/*` to upload; `at.gadg.space` spaces: everything in the user's own, read in
   others'; `at.gadg.inbox`: read and manage the user's own, leave notices in others'.
   Changing the scopes later makes everyone approve again.
-- **App IDs** in the association file: `PP9G8NL7E7.dev.swiftjsx.host` (today's bundle id) and
-  `PP9G8NL7E7.at.gadg.app` (if the app moves to a gadg.at bundle id). Only `/did:*/*/*`
-  paths open the app.
+- **App ID** in the association file: `PP9G8NL7E7.at.gadg.app` (team ID and the host app's
+  bundle ID). Only `/did:*/*/*` paths open the app.
 
 ## Optional
 

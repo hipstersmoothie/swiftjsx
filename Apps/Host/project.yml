@@ -46,7 +46,7 @@ targets:
     settings:
       base:
         PRODUCT_NAME: Host
-        PRODUCT_BUNDLE_IDENTIFIER: dev.swiftjsx.host
+        PRODUCT_BUNDLE_IDENTIFIER: at.gadg.app
         # Universal links (https://gadg.at/<did>/<group>/<rkey>) need Host.entitlements,
         # whose Associated Domains capability needs an explicit App ID with it turned on
         # (the team's wildcard profile can't carry it). Off by default so device builds

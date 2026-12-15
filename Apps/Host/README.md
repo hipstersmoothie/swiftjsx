@@ -43,10 +43,10 @@ in a Debug build in the simulator (one account at a time; each run signs in as t
 
 ```sh
 ARGS="--atproto-dev http://127.0.0.1:2585"
-xcrun simctl launch booted dev.swiftjsx.host $ARGS --atproto-login alice.test hunter2-alice.test --publish todos Friends bob.test2
-xcrun simctl launch --terminate-running-process booted dev.swiftjsx.host $ARGS --atproto-login carol.test hunter2-carol.test --request-access <link>
-xcrun simctl launch --terminate-running-process booted dev.swiftjsx.host $ARGS --atproto-login alice.test hunter2-alice.test --approve-requests --account
-xcrun simctl launch --terminate-running-process booted dev.swiftjsx.host $ARGS --atproto-login bob.test2 hunter2-bob.test2 --install-shared
+xcrun simctl launch booted at.gadg.app $ARGS --atproto-login alice.test hunter2-alice.test --publish todos Friends bob.test2
+xcrun simctl launch --terminate-running-process booted at.gadg.app $ARGS --atproto-login carol.test hunter2-carol.test --request-access <link>
+xcrun simctl launch --terminate-running-process booted at.gadg.app $ARGS --atproto-login alice.test hunter2-alice.test --approve-requests --account
+xcrun simctl launch --terminate-running-process booted at.gadg.app $ARGS --atproto-login bob.test2 hunter2-bob.test2 --install-shared
 ```
 
 Each writes `Documents/host.log` and screenshots (`gadgat-*.png`). Measured in the
@@ -63,10 +63,10 @@ Launch arguments run the app by themselves and write `Documents/host.log` (and H
 lines on the console) plus screenshots:
 
 ```sh
-xcrun devicectl device process launch --device <udid> --terminate-existing dev.swiftjsx.host \
+xcrun devicectl device process launch --device <udid> --terminate-existing at.gadg.app \
   --open todos hacker-news recipes --create-demo --cycle 40
 xcrun devicectl device copy from --device <udid> --domain-type appDataContainer \
-  --domain-identifier dev.swiftjsx.host --source Documents/host.log --destination host.log
+  --domain-identifier at.gadg.app --source Documents/host.log --destination host.log
 ```
 
 - `--open <name>…`: opens each example twice (the second time from the build cache).
