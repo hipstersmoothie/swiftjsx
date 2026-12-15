@@ -18,10 +18,14 @@
       ]
     }
   },
+  // miniapps/ aren't here, nor the demo gallery that imports them
+  // (examples/App.tsx): each mini-app's data types (gadget-data.d.ts, generated
+  // from its manifest) would clash with the others' in one program. MiniAppTests
+  // type-checks each one alone, with its own, as the phone does.
   "include": [
     "js",
     "examples",
-    "miniapps",
     "Tests/Fixtures"
-  ]
+  ],
+  "exclude": ["examples/App.tsx"]
 }
