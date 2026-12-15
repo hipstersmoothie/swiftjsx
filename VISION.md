@@ -419,21 +419,19 @@ Every one of these is something the manifest asks for and the user grants per ap
   checking time is measured and fine (above), but TypeScript 7 is native-only. If guests need
   newer language features, the options are a WebAssembly build (unmeasured, and JSC on
   iOS interprets WebAssembly) or living with the gap.
-- **Host memory after closing apps** stays ~65 MB above launch on the phone (25 MB at
-  launch, ~90 MB after opening and closing three apps), and doesn't grow over 40 open/close
-  cycles (98 → 115 MB, with swings while JSC collects). Per-guest image caches (M2) didn't
+- **Host memory after closing apps** stays ~50–65 MB above launch on the phone (27 MB at
+  launch, 92 MB right after opening and closing three apps, 79 MB 10 s later), and
+  doesn't keep growing over 40 open/close cycles (100 → 136 MB, 128 MB 10 s later, with
+  swings to 243 MB while JSC collects; rerun 2026-12-14). Per-guest image caches (M2) didn't
   change it much, so it's likely JSC/malloc keeping freed pages; worth a closer look before
   widgets and extensions share the budget.
-- **Widget extension memory.** Widgets don't run JavaScript (the host renders them ahead
-  of time), but the extension links SwiftJSX to draw trees. In the simulator (Release,
-  `phys_footprint` from inside the extension): a plain-`Text` widget extension 18.2 MB;
-  the same with SwiftJSX linked, drawing a small tree 26.5 MB; ours (App Intents
-  configuration, the Todos widget) 28.7 MB before drawing, 29.1 MB after, peak 30.0 MB.
-  Drawing costs ~0.3 MB; linking SwiftJSX ~8 MB, mostly dyld-dirtied `__DATA` pages,
-  which the simulator inflates (its frameworks aren't prelinked like a device's shared
-  cache). The limit is about 30 MB on a device, so this needs the device number. If
-  it's too close, split the drawing code (NodeView and friends) from JavaScriptCore into
-  its own module for the extension.
+- **Widget extension memory: settled.** Widgets don't run JavaScript (the host renders
+  them ahead of time); the extension links SwiftJSX only to draw trees. On the iPhone 15
+  Pro Max (Release) it uses **10.6 MB, peak 12.5 MB**, drawing the Todos widget, against
+  a limit of about 30 MB. The simulator overstates it: 28.7 MB before drawing and 29.1 MB
+  after there, where a plain-`Text` widget extension already uses 18.2 MB (dyld-dirtied
+  pages a device's shared cache avoids). If widgets ever need more room, the drawing code
+  (NodeView and friends) can move to a module without JavaScriptCore.
 - **A non-public JSC function** stops runaway guests (`JSContextGroupSetExecutionTimeLimit`,
   looked up at runtime). Without it a hung guest can only be abandoned (its thread keeps
   spinning). Part of the App Review question.
@@ -492,16 +490,11 @@ Next:
    links), and the App Group `group.at.gadg.app` on `at.gadg.app` and
    `at.gadg.app.widgets` (widgets with real data on a device). Then build with
    `GADGAT_ENTITLEMENTS=Host.entitlements GADGAT_WIDGET_ENTITLEMENTS=Widgets/Widgets.entitlements`.
-3. **On the phone, with it unlocked** (one sitting):
-   - `--agent-model openrouter:deepseek/deepseek-v4.1-flash --agent-eval` (about $0.10):
-     pass/fail and peak memory per app.
-   - `--open todos hacker-news recipes --cycle 40`: the retained-memory rerun.
-   - Widget memory: add the "Gadget" widget (gadg.at) to the Home Screen. Without the App
-     Group it draws the bundled Todos tree with its own memory in red; a screenshot is
-     enough. With the App Group, `--widgets` logs it. (The `spikes/widget` number, JSC
-     inside an extension, matters less now that widgets don't run JS.)
-   - The bundle id is `at.gadg.app` now: API keys need entering again in Settings, and the
-     old "SwiftJSX" app (`dev.swiftjsx.host`) and the spike apps can be deleted.
+3. **On the phone: done** (2026-12-14). Agent eval 10/10 with DeepSeek for $0.064, peak
+   212 MB (`evals/agent/README.md`); the retained-memory rerun (Risks); widget extension
+   10.6 MB (Risks). The JSC-inside-an-extension spike (`spikes/widget`) is moot: widgets
+   don't run JS. The old "SwiftJSX" app (`dev.swiftjsx.host`) and the spike apps can be
+   deleted from the phone.
 4. **M5, next:** widget buttons as App Intents calling the guest, background refresh of
    timelines (`BGTaskScheduler`), the agent knowing how to write widgets (docs tool, a
    `swiftjsx` type for `widgets`); then App Intents / Shortcuts, Control Center, Live

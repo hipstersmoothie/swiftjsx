@@ -84,10 +84,11 @@ widget and size, and `extension.json`, the extension's own memory).
 - `HostUITests/WidgetUITests` adds the widget to the simulator's Home Screen through
   SpringBoard (`TEST_RUNNER_GADGAT_WIDGET_TEST=1`; it edits the Home Screen).
 
-Simulator, Release: the three Todos timelines render in 0.69 s (cached build). The
-extension uses 28.7 MB before drawing and 29.1 MB after (peak 30.0). A plain widget
-extension uses 18.2 MB there, and one that links SwiftJSX 26.5 MB. Simulator footprints
-run high (dyld-dirtied pages), so the device number decides.
+On the iPhone 15 Pro Max (Release) the extension uses **10.6 MB, peak 12.5 MB**, drawing
+the Todos widget; the limit is about 30 MB. In the simulator: the three Todos timelines
+render in 0.69 s (cached build), and the extension uses 28.7 MB before drawing and 29.1 MB
+after; a plain widget extension already uses 18.2 MB there (simulator footprints run
+high).
 
 ## Measuring on a device
 

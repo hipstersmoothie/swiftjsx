@@ -93,3 +93,20 @@ frontier model nothing measurable.
 **On the phone's harness:** `--agent-eval` runs the same prompts in the host app
 (`Apps/Host`), graded by the same code (`EvalPrompt`). In the simulator, DeepSeek passed
 tip-calculator (4 calls) and dice (5 calls) for $0.005.
+
+**On the phone** (iPhone 15 Pro Max, no JIT, Release build, 2026-12-14): DeepSeek V4.1
+Flash passed **10/10** for $0.064 in total. Memory peaked at 212 MB (habit-streaks); the
+app went from 38 MB before the eval to 74 MB after.
+
+| App | Calls | Time | Cost | Peak memory |
+|---|---|---|---|---|
+| tip-calculator | 3 | 12.9 s | $0.0021 | 146 MB |
+| todo | 5 | 10.0 s | $0.0021 | 87 MB |
+| habit-streaks | 8 | 26.6 s | $0.0051 | 212 MB |
+| pomodoro | 6 | 21.3 s | $0.0032 | 103 MB |
+| unit-converter | 7 | 50.2 s | $0.0153 | 85 MB |
+| flashcards | 4 | 13.4 s | $0.0023 | 107 MB |
+| expenses | 16 | 58.2 s | $0.0107 | 113 MB |
+| dice | 9 | 56.9 s | $0.0072 | 108 MB |
+| weather | 5 | 12.9 s | $0.0043 | 114 MB |
+| countdown | 10 | 58.8 s | $0.0116 | 110 MB |
