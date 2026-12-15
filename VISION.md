@@ -498,7 +498,19 @@ Next:
    10.6 MB (Risks). The JSC-inside-an-extension spike (`spikes/widget`) is moot: widgets
    don't run JS. The old "SwiftJSX" app (`dev.swiftjsx.host`) and the spike apps can be
    deleted from the phone.
-4. **M5, next:** ~~widget buttons as App Intents calling the guest~~ (done), ~~background refresh of
-   timelines (`BGTaskScheduler`)~~ (done; to check on the phone), ~~the agent knowing how to write widgets~~ (done: docs
-   topic, `defineWidgets`, `render_widget`, an eval prompt; Opus and DeepSeek pass); then App Intents / Shortcuts, Control Center, Live
-   Activities, Spotlight, share extension. (App Intents / Shortcuts, Control Center buttons, Spotlight for gadgets: done; to try on the phone.)
+4. **M5 so far** (2026-12-15): widget buttons (`<WidgetButton intent>`, run in the app),
+   background refresh of timelines (`BGAppRefreshTask`), the agent writing widgets
+   (docs, `defineWidgets`, `render_widget`, eval prompt `water`), Shortcuts and Siri
+   actions (`actions` in the manifest, `defineActions`, "Run Gadget Action", eval prompt
+   `siri-shopping`), a Control Center control that runs an action, and Spotlight for
+   gadgets. Retained memory after closing apps is allocator retention, not a leak
+   (Risks).
+5. **M5 next:** Live Activities (a guest API to start/update one, drawn from a tree like
+   widgets), Spotlight for content inside gadgets (a guest API to index items), the share
+   extension (a gadget declares what it accepts; the extension hands the item to the app),
+   and toggles in Control Center.
+6. **On the phone, when Andrew's around** (after the App Group is on, for the first three):
+   tap a widget button; let a background refresh happen (or trigger it from Xcode, see
+   `Apps/Host/README.md`); add the Control Center control and tap it; run "Run Gadget
+   Action" from Shortcuts and by asking Siri ("Run What's Due Today in gadg.at"); search
+   for a gadget in Spotlight and open it.
