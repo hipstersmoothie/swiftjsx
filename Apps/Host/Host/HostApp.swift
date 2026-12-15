@@ -282,6 +282,27 @@ final class Library {
         // Shortcuts' phrases name gadgets' actions.
         GadgetShortcuts.updateAppShortcutParameters()
         GadgetSpotlight.index(allApps)
+        prewarmSoon()
+    }
+
+    @ObservationIgnored private var prewarming: Task<Void, Never>?
+
+    /// Builds every app whose build isn't cached yet, in the background a moment after the
+    /// library changes (launch, save, install, update), so first opens are instant. Waits
+    /// while an app is open or opening and while the editor is up. Not under automation,
+    /// whose measurements include first opens.
+    func prewarmSoon() {
+        guard !ProcessInfo.processInfo.arguments.dropFirst().contains(where: { $0.hasPrefix("--") }) else { return }
+        prewarming?.cancel()
+        let apps = mine + installed + examples
+        prewarming = Task { [weak self] in
+            guard (try? await Task.sleep(for: .seconds(3))) != nil, let self else { return }
+            let result = await BuildPrewarm.run(apps, storage: storage,
+                                                busy: { [weak self] in self.map { $0.launching != nil || $0.running != nil || $0.editor != nil } ?? false })
+            if !result.built.isEmpty || !result.failed.isEmpty {
+                Automation.log("prewarm: built \(result.built.count), \(result.cached) cached, \(result.failed.count) failed, in \(result.duration)")
+            }
+        }
     }
 
     /// Builds the app (from the cache when it hasn't changed) and opens it.

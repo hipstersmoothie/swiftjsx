@@ -85,6 +85,24 @@ import SwiftJSXHost
         #expect(await eventually { !again.runtime.texts().isEmpty })
     }
 
+    /// Prewarming builds what isn't cached (and waits while the host is busy), so the
+    /// first launch afterwards comes from the cache.
+    @Test func prewarmingMakesTheFirstLaunchACachedOne() async throws {
+        let apps = try ["calculator", "flashcards"].map { try MiniApp.load(from: Self.folder.appendingPathComponent($0)) }
+        let storage = HostStorage(root: root.appendingPathComponent("prewarm"))
+        var busyChecks = 0
+        let first = await BuildPrewarm.run(apps, storage: storage, busy: { busyChecks += 1; return busyChecks == 1 })
+        #expect(first.built.sorted() == ["dev.swiftjsx.calculator", "dev.swiftjsx.flashcards"])
+        #expect(first.cached == 0 && first.failed.isEmpty)
+        #expect(busyChecks >= 3, "waited once while busy")
+        let second = await BuildPrewarm.run(apps, storage: storage)
+        #expect(second.built.isEmpty && second.cached == 2)
+
+        let running = try await RunningMiniApp.launch(apps[0], compiler: GuestCompiler(mode: .production, cacheDirectory: storage.buildCache), storage: storage)
+        defer { running.close() }
+        #expect(running.build.fromCache)
+    }
+
     /// Every mini-app that keeps data with useCollection runs, and its first launch's
     /// records (if it seeds any) are in its store.
     @Test func miniAppsWithDataRunAndSeed() async throws {

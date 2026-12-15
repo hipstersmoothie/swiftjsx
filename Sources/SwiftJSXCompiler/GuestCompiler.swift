@@ -94,6 +94,13 @@ public final class GuestCompiler: Sendable {
                           linkTime: .milliseconds(raw.timings.link), fromCache: false, total: start.duration(to: .now))
     }
 
+    /// Whether a build of these files is on disk, so `build` would return it without
+    /// compiling (always false without a cache directory).
+    public func isCached(files: [String: String], entry: String) -> Bool {
+        guard let cache else { return false }
+        return cache.exists("builds", cache.bundleKey(files: files, entry: entry))
+    }
+
     /// Ends the compiler's thread and frees its memory (also on deinit).
     public func close() {
         worker.close()
@@ -153,6 +160,10 @@ struct BuildCache: Sendable {
 
     func read(_ kind: String, _ key: String) -> Data? {
         try? Data(contentsOf: url(kind, key))
+    }
+
+    func exists(_ kind: String, _ key: String) -> Bool {
+        FileManager.default.fileExists(atPath: url(kind, key).path)
     }
 
     func write(_ kind: String, _ key: String, _ data: Data) {

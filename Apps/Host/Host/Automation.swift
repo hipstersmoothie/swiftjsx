@@ -158,6 +158,12 @@ enum Automation {
         }
         if args.contains("--gallery") { await gallery(library) }
         if args.contains("--background-refresh") { await library.widgets.finish(); await library.refreshWidgetsInBackground() }
+        if args.contains("--prewarm") {
+            // What the library does in the background after launch, measured: then --open
+            // shows the first opens coming from the cache.
+            let result = await BuildPrewarm.run(library.allApps, storage: library.storage, log: { log($0) })
+            log("prewarm: built \(result.built.count), \(result.cached) cached, \(result.failed) failed, in \(ms(result.duration)); footprint \(footprint())")
+        }
         if args.contains("--open") { await open(values(after: "--open"), library) }
         if args.contains("--create-demo") { await createDemo(library) }
         if args.contains("--agent-demo") { await agentDemo(library) }
