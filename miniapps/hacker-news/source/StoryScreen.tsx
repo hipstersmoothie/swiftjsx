@@ -4,7 +4,7 @@ import {
   Screen, ToolbarItem, VirtualList, VStack, HStack, Text, Button, Image, ProgressView, Spacer, openURL,
 } from "swiftjsx";
 import { fetchItem, domain, htmlToText, comments, points, type Comment, type Story } from "./api";
-import { useSaved, useIsSaved } from "./saved";
+import { useSavedStories, useIsSaved, toggleSaved } from "./saved";
 
 type Row = { kind: "header" } | { kind: "comment"; comment: Comment; depth: number; hidden: number };
 
@@ -16,8 +16,6 @@ export function StoryScreen({ story: initial }: { story: Story }) {
   const story = data?.story ?? initial;
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
   const saved = useIsSaved(story.id);
-  const toggleSaved = useSaved((s) => s.toggle);
-
   const rows: Row[] = [{ kind: "header" }];
   const walk = (comments: Comment[], depth: number) => {
     for (const comment of comments) {

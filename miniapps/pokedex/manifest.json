@@ -13,5 +13,20 @@
   "network": [
     "pokeapi.co",
     "raw.githubusercontent.com"
-  ]
+  ],
+  "data": {
+    "favorite": {
+      "type": "object",
+      "description": "A favorite Pokémon; its id is the Pokédex number.",
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 100
+        }
+      }
+    }
+  }
 }

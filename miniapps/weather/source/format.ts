@@ -1,16 +1,16 @@
 import { format, parseISO } from "date-fns";
 import { format as kitFormat } from "swiftjsx";
-import { useSettings } from "./store";
+import { useUnit } from "./store";
 
 /** Formats °C from the API in the unit the user picked. */
 export function useTemperature() {
-  const unit = useSettings((s) => s.unit);
+  const unit = useUnit();
   return (celsius: number) => `${Math.round(unit === "fahrenheit" ? (celsius * 9) / 5 + 32 : celsius)}°`;
 }
 
 /** Formats km/h from the API; mph alongside °F, like the system Weather app. */
 export function useWindSpeed() {
-  const unit = useSettings((s) => s.unit);
+  const unit = useUnit();
   return (kmh: number) =>
     unit === "fahrenheit"
       ? kitFormat.number(kmh / 1.609, { style: "unit", unit: "mile-per-hour", maximumFractionDigits: 0 })

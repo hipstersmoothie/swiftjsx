@@ -3,14 +3,14 @@ import { Screen, ToolbarItem, ScrollView, VStack, Text, Label, Button, ProgressV
 import { forecastQuery, type City, type Forecast } from "./api";
 import { conditionGradient, conditionLabel, conditionSymbol } from "./conditions";
 import { useTemperature } from "./format";
-import { useIsSaved, useSettings } from "./store";
+import { useIsSaved, addCity } from "./store";
 import { HourlyForecast, DailyForecast, DetailTiles, dim } from "./Forecast";
 
 /** One city's forecast. From search results it's a preview with an Add button. */
 export function CityScreen({ city, onAdded }: { city: City; onAdded?(): void }) {
   const { data, error, refetch } = useQuery(forecastQuery(city));
   const saved = useIsSaved(city.id);
-  const add = useSettings((s) => s.add);
+  const add = addCity;
   const gradient = data ? conditionGradient(data.current.code, data.current.isDay) : conditionGradient(3, true);
 
   return (

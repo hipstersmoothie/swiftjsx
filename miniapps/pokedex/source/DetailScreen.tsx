@@ -5,7 +5,7 @@ import {
   type Color,
 } from "swiftjsx";
 import { artwork, capitalize, displayName, formatNumber, pokemonQuery, speciesQuery, type Entry, type Pokemon, type Species } from "./api";
-import { useFavorites, useIsFavorite } from "./favorites";
+import { useIsFavorite, toggleFavorite } from "./favorites";
 import { MAX_STAT, statLabels, typeColor, withOpacity } from "./theme";
 
 export function DetailScreen({ entry }: { entry: Entry }) {
@@ -14,7 +14,6 @@ export function DetailScreen({ entry }: { entry: Entry }) {
   // Forms (Mega, regional…) share their species' text, so it's keyed by species.
   const species = useQuery({ ...speciesQuery(pokemon.data?.speciesId ?? 0), enabled: pokemon.data != null });
   const favorite = useIsFavorite(entry.id);
-  const toggleFavorite = useFavorites((s) => s.toggle);
   const color = typeColor(pokemon.data?.types[0]);
   const name = displayName(entry.name);
 

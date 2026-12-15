@@ -85,6 +85,23 @@ import SwiftJSXHost
         #expect(await eventually { !again.runtime.texts().isEmpty })
     }
 
+    /// Every mini-app that keeps data with useCollection runs, and its first launch's
+    /// records (if it seeds any) are in its store.
+    @Test func miniAppsWithDataRunAndSeed() async throws {
+        let storage = HostStorage(root: root.appendingPathComponent("data-apps"))
+        var seeded: [String: Int] = [:]
+        for (name, app) in try Self.all() where !app.manifest.data.isEmpty {
+            let running = try await RunningMiniApp.launch(app, compiler: GuestCompiler(mode: .production), storage: storage)
+            #expect(await eventually { !running.runtime.texts().isEmpty }, "\(name)")
+            #expect(running.runtime.error == nil, "\(name): \(running.runtime.error ?? "")")
+            let store = GadgetDataStore.at(storage.dataDirectory(for: app))
+            seeded[name] = app.manifest.data.keys.reduce(0) { $0 + store.items($1).count }
+            running.close()
+        }
+        #expect(seeded["todos"] == 12, "\(seeded)")  // 3 lists, 9 todos
+        #expect(seeded["weather"] == 3, "\(seeded)")
+    }
+
     @Test func aMainWithoutADefaultExportSaysSo() async throws {
         let app = MiniApp(manifest: MiniAppManifest(id: "dev.test.nodefault", name: "No default"),
                           sources: ["App.tsx": "export const value = 1;\n"])

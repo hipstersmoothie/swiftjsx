@@ -1,7 +1,7 @@
 import {
   Navigator, Screen, ToolbarItem, Form, Section, Picker, SwipeActions, HStack, VStack, Text, Label, Button, Spacer, openURL,
 } from "swiftjsx";
-import { useSettings, type Unit } from "./store";
+import { useCities, useUnit, setUnit, removeCity, type Unit } from "./store";
 
 const units: { value: Unit; label: string }[] = [
   { value: "celsius", label: "°C" },
@@ -9,10 +9,9 @@ const units: { value: Unit; label: string }[] = [
 ];
 
 export function SettingsSheet({ onDone }: { onDone(): void }) {
-  const unit = useSettings((s) => s.unit);
-  const setUnit = useSettings((s) => s.setUnit);
-  const cities = useSettings((s) => s.cities);
-  const remove = useSettings((s) => s.remove);
+  const unit = useUnit();
+  const cities = useCities();
+  const remove = removeCity;
 
   return (
     <Navigator>

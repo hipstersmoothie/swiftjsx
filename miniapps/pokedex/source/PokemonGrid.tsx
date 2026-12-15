@@ -4,7 +4,7 @@ import {
   useNavigation, ScrollView, LazyVGrid, VStack, ZStack, Text, Image, Button, Label, ContextMenu,
 } from "swiftjsx";
 import { artwork, displayName, formatNumber, pokemonQuery, type Entry } from "./api";
-import { useFavorites, useIsFavorite } from "./favorites";
+import { useIsFavorite, toggleFavorite } from "./favorites";
 import { typeColor, withOpacity } from "./theme";
 import { DetailScreen } from "./DetailScreen";
 
@@ -39,7 +39,6 @@ function PokemonCard({ entry, onAppear }: { entry: Entry; onAppear?(): void }) {
   const [visible, setVisible] = useState(false);
   const { data: pokemon } = useQuery({ ...pokemonQuery(entry.id), enabled: visible });
   const favorite = useIsFavorite(entry.id);
-  const toggleFavorite = useFavorites((s) => s.toggle);
   const name = displayName(entry.name);
 
   return (

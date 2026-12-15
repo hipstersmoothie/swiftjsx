@@ -6,13 +6,13 @@ import {
   ContentUnavailable,
 } from "swiftjsx";
 import { feeds, fetchFeed, domain, comments, type Feed, type Story } from "./api";
-import { useSaved, useIsSaved } from "./saved";
+import { useSavedStories, useIsSaved, toggleSaved } from "./saved";
 import { StoryScreen } from "./StoryScreen";
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } });
 
 export function HackerNewsApp() {
-  const savedCount = useSaved((s) => s.stories.length);
+  const savedCount = useSavedStories().length;
   return (
     <QueryClientProvider client={queryClient}>
       <TabView>
@@ -68,7 +68,7 @@ function FeedScreen({ feed }: { feed: Feed }) {
 }
 
 function SavedScreen() {
-  const stories = useSaved((s) => s.stories);
+  const stories = useSavedStories();
   return (
     <Screen title="Saved" titleDisplayMode="inline">
       {stories.length ? (
@@ -84,7 +84,6 @@ function StoryRow({ story, rank }: { story: Story; rank?: number }) {
   const nav = useNavigation();
   const site = domain(story.url);
   const saved = useIsSaved(story.id);
-  const toggleSaved = useSaved((s) => s.toggle);
   return (
     <Button buttonStyle="plain" onPress={() => nav.push(<StoryScreen story={story} />)}>
       <HStack alignment="top" spacing={12} padding={{ vertical: 4 }}>

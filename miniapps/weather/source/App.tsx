@@ -10,7 +10,7 @@ import {
 import { forecastQuery, type City } from "./api";
 import { conditionGradient, conditionLabel } from "./conditions";
 import { cityClock, useTemperature } from "./format";
-import { useSettings } from "./store";
+import { useCities, removeCity } from "./store";
 import { CityScreen } from "./CityScreen";
 import { SearchResults } from "./Search";
 import { SettingsSheet } from "./Settings";
@@ -49,7 +49,7 @@ function CitiesScreen() {
 }
 
 function CityList() {
-  const cities = useSettings((s) => s.cities);
+  const cities = useCities();
   const client = useQueryClient();
   const now = useNow();
 
@@ -70,7 +70,7 @@ function CityList() {
 
 function CityCard({ city, now }: { city: City; now: number }) {
   const nav = useNavigation();
-  const remove = useSettings((s) => s.remove);
+  const remove = removeCity;
   const temp = useTemperature();
   const { data, isError } = useQuery(forecastQuery(city));
   const gradient = data ? conditionGradient(data.current.code, data.current.isDay) : conditionGradient(3, true);

@@ -12,5 +12,51 @@
   "permissions": [],
   "network": [
     "hn.algolia.com"
-  ]
+  ],
+  "data": {
+    "story": {
+      "type": "object",
+      "description": "A saved story; its id is the story's.",
+      "required": [
+        "title",
+        "author",
+        "points",
+        "comments",
+        "createdAt",
+        "savedAt"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "author": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "points": {
+          "type": "integer"
+        },
+        "comments": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "datetime"
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 100000
+        },
+        "savedAt": {
+          "type": "string",
+          "format": "datetime"
+        }
+      }
+    }
+  }
 }

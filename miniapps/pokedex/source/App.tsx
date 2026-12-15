@@ -116,7 +116,7 @@ function SearchResults({ term }: { term: string }) {
 }
 
 function FavoritesGrid({ term }: { term: string }) {
-  const favorites = useFavorites((s) => s.entries);
+  const favorites = useFavorites();
   const shown = term ? searchEntries(favorites, term) : favorites;
 
   if (!favorites.length) {

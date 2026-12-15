@@ -13,5 +13,58 @@
   "network": [
     "api.open-meteo.com",
     "geocoding-api.open-meteo.com"
-  ]
+  ],
+  "data": {
+    "city": {
+      "type": "object",
+      "description": "A saved city; its id is its GeoNames id. Coordinates are in hundred-thousandths of a degree (lexicons have no floats).",
+      "required": [
+        "name",
+        "region",
+        "latitudeE5",
+        "longitudeE5",
+        "addedAt"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "region": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "latitudeE5": {
+          "type": "integer",
+          "minimum": -9000000,
+          "maximum": 9000000
+        },
+        "longitudeE5": {
+          "type": "integer",
+          "minimum": -18000000,
+          "maximum": 18000000
+        },
+        "addedAt": {
+          "type": "string",
+          "format": "datetime"
+        }
+      }
+    },
+    "settings": {
+      "type": "object",
+      "description": "One record, id \"settings\".",
+      "required": [
+        "unit"
+      ],
+      "properties": {
+        "unit": {
+          "type": "string",
+          "knownValues": [
+            "celsius",
+            "fahrenheit"
+          ]
+        }
+      }
+    }
+  }
 }

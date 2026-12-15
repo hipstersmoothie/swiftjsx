@@ -1,23 +1,21 @@
-// Favorite Pokémon, persisted with zustand + localStorage.
-import { create } from "zustand";
-import { persist, createJSONStorage } from "zustand/middleware";
+// Favorite Pokémon: records of the "favorite" type (manifest.json "data"), kept
+// with useCollection and synced to the person's atproto account. The record id is
+// the Pokédex number.
+import { useCollection, collection } from "swiftjsx";
 import type { Entry } from "./api";
 
-type Favorites = { entries: Entry[]; toggle(entry: Entry): void };
+/** Favorites in Pokédex order. */
+export function useFavorites(): Entry[] {
+  return useCollection("favorite")
+    .items.map((item) => ({ id: Number(item.id), name: item.value.name }))
+    .sort((a, b) => a.id - b.id);
+}
 
-export const useFavorites = create<Favorites>()(
-  persist(
-    (set) => ({
-      entries: [],
-      toggle: (entry) =>
-        set(({ entries }) => ({
-          entries: entries.some((e) => e.id === entry.id)
-            ? entries.filter((e) => e.id !== entry.id)
-            : [...entries, { id: entry.id, name: entry.name }].sort((a, b) => a.id - b.id),
-        })),
-    }),
-    { name: "pokedex-favorites", storage: createJSONStorage(() => localStorage) },
-  ),
-);
+export const useIsFavorite = (id: number) => useCollection("favorite").get(String(id)) !== undefined;
 
-export const useIsFavorite = (id: number) => useFavorites((state) => state.entries.some((e) => e.id === id));
+export function toggleFavorite(entry: Entry) {
+  const favorites = collection("favorite");
+  const id = String(entry.id);
+  if (favorites.get(id)) favorites.remove(id);
+  else favorites.put(id, { name: entry.name });
+}
