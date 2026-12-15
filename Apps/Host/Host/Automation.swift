@@ -81,7 +81,7 @@ enum Automation {
         }
         guard args.contains(where: { ["--open", "--create-demo", "--cycle", "--agent-demo", "--agent", "--agent-eval", "--settings",
                                       "--atproto-dev", "--publish", "--request-access", "--approve-requests", "--install-shared", "--widgets",
-                                      "--background-refresh", "--run-action", "--spotlight"].contains($0) }) else { return }
+                                      "--background-refresh", "--run-action", "--spotlight", "--gallery"].contains($0) }) else { return }
         try? FileManager.default.removeItem(at: logURL)
         // A locked phone suspends the app mid-run.
         UIApplication.shared.isIdleTimerDisabled = true
@@ -104,6 +104,7 @@ enum Automation {
             let found = await spotlight(words)
             log("spotlight \"\(words)\": \(found.isEmpty ? "nothing" : found.joined(separator: ", "))")
         }
+        if args.contains("--gallery") { await gallery(library) }
         if args.contains("--background-refresh") { await library.widgets.finish(); await library.refreshWidgetsInBackground() }
         if args.contains("--open") { await open(values(after: "--open"), library) }
         if args.contains("--create-demo") { await createDemo(library) }
@@ -144,6 +145,45 @@ enum Automation {
         log("footprint after closing: \(footprint())")
         try? await Task.sleep(for: .seconds(10))
         log("  10 s later: \(footprint())")
+    }
+
+    /// `--gallery`: opens every mini-app in Documents/gallery/<name>/ (manifest.json,
+    /// source/, optional seed.json: localStorage to start from) with empty storage
+    /// and screenshots it to Documents/gallery-shots/<name>.png; with a seed, again
+    /// as <name>-seeded.png. For evals/agent/gallery.
+    private static func gallery(_ library: Library) async {
+        let folder = documents.appendingPathComponent("gallery")
+        let out = documents.appendingPathComponent("gallery-shots")
+        try? FileManager.default.removeItem(at: out)
+        try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        let names = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).sorted()
+        for name in names {
+            let dir = folder.appendingPathComponent(name)
+            guard let app = try? MiniApp.load(from: dir) else { log("gallery: \(name) didn't load"); continue }
+            let data = library.storage.dataDirectory(for: app)
+            try? FileManager.default.removeItem(at: data)
+            await galleryShot(app, name, library, to: out)
+            if let seed = try? Data(contentsOf: dir.appendingPathComponent("seed.json")) {
+                try? FileManager.default.removeItem(at: data)
+                try? FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
+                try? seed.write(to: data.appendingPathComponent("localStorage.json"))
+                await galleryShot(app, name + "-seeded", library, to: out)
+            }
+        }
+        log("gallery: done (\(names.count) apps)")
+    }
+
+    private static func galleryShot(_ app: MiniApp, _ name: String, _ library: Library, to out: URL) async {
+        guard let running = await library.open(app) else { log("gallery: \(name) didn't open"); return }
+        _ = await until { running.runtime.lastCommit != nil || running.runtime.error != nil }
+        // Sheet animation, fonts, images and network (weather).
+        try? await Task.sleep(for: .seconds(4))
+        if let png = running.runtime.screenshot() {
+            try? png.write(to: out.appendingPathComponent("\(name).png"))
+        }
+        log("gallery: \(name) error: \(running.runtime.error ?? "none")")
+        library.closeRunning()
+        try? await Task.sleep(for: .seconds(1.2))
     }
 
     private static func createDemo(_ library: Library) async {
