@@ -74,6 +74,10 @@ final class GadgatAccount {
     private var blocked: Set<String> { didSet { UserDefaults.standard.set(Array(blocked), forKey: "gadgat.blocked") } }
     /// Shared gadgets the user hid (by link), so they leave "Shared with You".
     private var hidden: Set<String> { didSet { UserDefaults.standard.set(Array(hidden), forKey: "gadgat.hidden") } }
+    /// Likes on the user's own gadgets (who liked each), from their inbox.
+    private(set) var likes: [GadgetLink: Set<String>] = [:]
+    /// Gadgets the user liked: link → the like notice's key, to take it back.
+    private var liked: [String: String] { didSet { UserDefaults.standard.set(liked, forKey: "gadgat.liked") } }
     /// gadg.at's takedown list (`site/public/blocklist.json`), cached for a few hours.
     private(set) var blocklist = GadgetBlocklist()
     /// Shared gadget versions the user has looked at (the rest are "new").
@@ -99,6 +103,7 @@ final class GadgatAccount {
         dismissed = Set(UserDefaults.standard.stringArray(forKey: "gadgat.dismissed") ?? [])
         blocked = Set(UserDefaults.standard.stringArray(forKey: "gadgat.blocked") ?? [])
         hidden = Set(UserDefaults.standard.stringArray(forKey: "gadgat.hidden") ?? [])
+        liked = UserDefaults.standard.dictionary(forKey: "gadgat.liked") as? [String: String] ?? [:]
         seen = Set(UserDefaults.standard.stringArray(forKey: "gadgat.seen") ?? [])
         useDataSync(DataSync())
     }
@@ -249,6 +254,16 @@ final class GadgatAccount {
             let installedIDs = Set(installed.keys)
             shared = await gadgets.sharedWithMe(notices, known: installed.values.compactMap { $0.link?.space })
                 .filter { !installedIDs.contains($0.installID) && !hidden.contains($0.link.uri.description) && !blocked.contains($0.link.did) && !blocklist.blocks($0) }
+            likes = Gadgets.likes(notices)
+            // What this account installed on another phone, not here yet.
+            if let records = try? await gadgets.installs() {
+                for record in records where !installedIDs.contains(RemoteGadget.installID(record.link))
+                    && !shared.contains(where: { $0.link == record.link }) && !hidden.contains(record.link.uri.description) {
+                    if let gadget = try? await gadgets.fetch(record.link), !blocklist.blocks(gadget), !blocked.contains(gadget.link.did) {
+                        shared.append(gadget)
+                    }
+                }
+            }
             var updates: [String: RemoteGadget] = [:]
             for (id, version) in installed {
                 if let newer = try? await gadgets.update(for: version), !blocklist.blocks(newer) { updates[id] = newer }
@@ -356,6 +371,42 @@ final class GadgatAccount {
         shared.removeAll { $0.link == gadget.link }
     }
 
+    // MARK: Likes and the library
+
+    /// The link an installed gadget came from.
+    func link(of app: MiniApp) -> GadgetLink? {
+        GadgetMeta.load(storage, app.id).installedFrom?.link
+    }
+
+    func isLiked(_ link: GadgetLink) -> Bool { liked[link.uri.description] != nil }
+
+    /// Likes or unlikes someone's gadget (a notice only its author reads).
+    func toggleLike(_ link: GadgetLink) async {
+        guard let gadgets else { return }
+        let key = link.uri.description
+        do {
+            if let notice = liked[key] {
+                liked[key] = nil
+                try await gadgets.unlike(link, key: notice)
+            } else {
+                liked[key] = try await gadgets.like(link)
+            }
+        } catch {
+            self.error = "Couldn't send that: \(error)"
+        }
+    }
+
+    /// How many people like one of the user's own gadgets (all its published links).
+    func likeCount(_ app: MiniApp) -> Int {
+        GadgetMeta.load(storage, app.id).published.compactMap(\.link).reduce(0) { $0 + (likes[$1]?.count ?? 0) }
+    }
+
+    /// The gadget is being deleted from this phone: drop it from the account's library too.
+    func forgetInstall(_ app: MiniApp) {
+        guard let gadgets, let link = link(of: app) else { return }
+        Task { try? await gadgets.removeInstall(link) }
+    }
+
     // MARK: Links and installs
 
     enum LinkState {
@@ -397,6 +448,8 @@ final class GadgatAccount {
         }
         shared.removeAll { $0.installID == app.id }
         updates[app.id] = nil
+        // Remembered in the account, so the user's other phones offer it too.
+        Task { try? await gadgets.recordInstall(remote) }
         return app
     }
 }

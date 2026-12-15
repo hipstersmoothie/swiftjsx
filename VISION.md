@@ -297,8 +297,13 @@ and the host's account, publish, share and install screens. Tested against two l
     at.gadg lexicons don't have to be published for login to work.
 - **Lexicons** (`lexicons/at/gadg/`): `at.gadg.gadget` (manifest fields, a `source` blob,
   an optional `preview` blob, `forkedFrom` as a {uri, cid} ref), `at.gadg.notice`, and the
-  space types `at.gadg.space` (an audience) and `at.gadg.inbox`. Later: `at.gadg.install`,
-  `at.gadg.like`.
+  space types `at.gadg.space` (an audience) and `at.gadg.inbox`. **Built** (2026-12-15):
+  `at.gadg.install` records in the user's own library space
+  (`at:space/<did>/at.gadg.data/~library`), so their other phones offer what they installed
+  (in "Shared with You"; deleting a gadget drops it); and likes as a `#like` kind of notice
+  in the author's inbox, which only the author reads (a long press shows "3 people like
+  this"), since gadgets aren't public. Both fit the scopes users already grant, so nobody
+  re-consents (tested with the deployed client on the local PDSes).
 - **Gadgets live in a space in the author's PDS, never in public.** Publishing uploads the
   source (`{"files": {path: text}}`) and preview as blobs and writes the record that
   references them into an `at.gadg.space`. **There's no compiled bundle**: the installing

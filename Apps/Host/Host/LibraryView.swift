@@ -95,6 +95,15 @@ struct LibraryView: View {
                                 if library.account.isSignedIn { library.publishing = app } else { library.showAccount = true }
                             }
                         }
+                        if isInstalled, let link = library.account.link(of: app) {
+                            let liked = library.account.isLiked(link)
+                            Button(liked ? "Unlike" : "Like", systemImage: liked ? "heart.slash" : "heart") {
+                                Task { await library.account.toggleLike(link) }
+                            }
+                        }
+                        if isMine, case let count = library.account.likeCount(app), count > 0 {
+                            Label(count == 1 ? "1 person likes this" : "\(count) people like this", systemImage: "heart.fill")
+                        }
                         if let update = library.account.updates[app.id] {
                             Button("Update to v\(update.manifest.version)…", systemImage: "arrow.down.circle") { library.gadgetSheet = .gadget(update) }
                         }

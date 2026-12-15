@@ -1,0 +1,21 @@
+{
+  "lexicon": 1,
+  "id": "at.gadg.install",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "description": "A gadget the user installed, kept in their own library space (at:space/<did>/at.gadg.data/~library) so their other phones can offer it. The key is the gadget's install id.",
+      "record": {
+        "type": "object",
+        "required": ["gadget", "cid", "installedAt"],
+        "properties": {
+          "gadget": { "type": "string", "maxLength": 1000, "description": "The at.gadg.gadget record: an at:space/... record URI." },
+          "cid": { "type": "string", "format": "cid", "description": "The version installed." },
+          "name": { "type": "string", "maxLength": 300, "maxGraphemes": 100 },
+          "installedAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    }
+  }
+}

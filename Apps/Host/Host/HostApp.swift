@@ -373,6 +373,7 @@ final class Library {
     }
 
     func delete(_ app: MiniApp) {
+        account.forgetInstall(app)
         do {
             try storage.uninstall(app)
             storage.removeChat(for: app.id)

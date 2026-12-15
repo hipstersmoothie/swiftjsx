@@ -191,6 +191,8 @@ public struct GadgetNotice: Hashable, Sendable, Identifiable {
     public enum Kind: String, Sendable {
         case shared = "at.gadg.notice#shared"
         case accessRequest = "at.gadg.notice#accessRequest"
+        /// The sender likes a gadget of the inbox owner's (only the owner sees it).
+        case like = "at.gadg.notice#like"
     }
     public let author: String
     public let rkey: String
@@ -378,14 +380,17 @@ public struct Gadgets: Sendable {
         try await share(request.space, with: [request.author], gadget: request.gadget)
     }
 
-    func notify(_ did: String, _ kind: GadgetNotice.Kind, space: SpaceRef, gadget: GadgetLink?, message: String?) async throws {
+    /// Leaves a notice in `did`'s inbox; returns its record key.
+    @discardableResult
+    func notify(_ did: String, _ kind: GadgetNotice.Kind, space: SpaceRef, gadget: GadgetLink?, message: String?) async throws -> String {
         var record: [String: Any] = [
             "$type": Gadgat.noticeCollection, "kind": kind.rawValue, "space": space.description,
             "createdAt": ISO8601DateFormatter().string(from: Date()),
         ]
         if let gadget { record["gadget"] = gadget.uri.description }
         if let message, !message.isEmpty { record["message"] = String(message.prefix(300)) }
-        try await spaces.putRecord(Gadgat.inbox(of: did), collection: Gadgat.noticeCollection, record: record)
+        let written = try await spaces.putRecord(Gadgat.inbox(of: did), collection: Gadgat.noticeCollection, record: record)
+        return String(written.uri.split(separator: "/").last ?? "")
     }
 
     // MARK: The inbox
@@ -406,8 +411,9 @@ public struct Gadgets: Sendable {
                 let gadget = (object["gadget"] as? String).flatMap(SpaceRecordURI.init).map(GadgetLink.init)
                 // A notice can only be about a gadget in the audience it names.
                 if let gadget, gadget.space != space { continue }
-                // Access requests are for the user's own audiences.
-                if kind == .accessRequest, space.authority != inbox.authority { continue }
+                // Access requests and likes are for the user's own audiences (and likes, a gadget in one).
+                if kind == .accessRequest || kind == .like, space.authority != inbox.authority { continue }
+                if kind == .like, gadget == nil { continue }
                 out.append(GadgetNotice(author: writer.repo, rkey: record.rkey, kind: kind, space: space, gadget: gadget,
                                         message: (object["message"] as? String).map { String($0.prefix(300)) },
                                         createdAt: object["createdAt"] as? String))
