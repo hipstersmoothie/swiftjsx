@@ -55,3 +55,8 @@ export { setSearchableItems, useSearchableItems, useOpenedItem, type SearchableI
 export { defineShareTarget, type SharedItem, type ShareHandler } from "./share";
 export { defineToggles, type ToggleDefinition } from "./toggles";
 export { defineBackground, type BackgroundHandler } from "./background";
+export {
+  playSound, preloadSounds, stopAllSounds, playNotes, playNote, music, useMusic,
+  useMicrophone, startRecording, stopRecording, useRecorder, useSpeechRecognition,
+  type SoundEffect, type AmbientSound, type SoundSource, type Instrument, type PlayOptions, type Playing, type Note, type MicrophoneReading,
+} from "./audio";

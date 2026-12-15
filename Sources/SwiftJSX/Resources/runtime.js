@@ -218,7 +218,7 @@
                       }
                       throw Error("An unsupported type was passed to use(): " + String(usable));
                     },
-                    useCallback: function useCallback2(callback) {
+                    useCallback: function useCallback3(callback) {
                       var hook = nextHook();
                       hookLog.push({
                         displayName: null,
@@ -242,7 +242,7 @@
                       });
                       return value;
                     },
-                    useEffect: function useEffect10(create) {
+                    useEffect: function useEffect11(create) {
                       nextHook();
                       hookLog.push({
                         displayName: null,
@@ -315,7 +315,7 @@
                       return [initialArg, function() {
                       }];
                     },
-                    useRef: function useRef9(initialValue) {
+                    useRef: function useRef10(initialValue) {
                       var hook = nextHook();
                       initialValue = null !== hook ? hook.memoizedState : {
                         current: initialValue
@@ -330,7 +330,7 @@
                       });
                       return initialValue;
                     },
-                    useState: function useState12(initialState) {
+                    useState: function useState13(initialState) {
                       var hook = nextHook();
                       initialState = null !== hook ? hook.memoizedState : "function" === typeof initialState ? initialState() : initialState;
                       hookLog.push({
@@ -35096,6 +35096,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     listPublicRecords: () => listPublicRecords,
     loadFont: () => loadFont,
     makeMutable: () => makeMutable,
+    music: () => music,
     native: () => native,
     nativePromise: () => nativePromise,
     notifications: () => notifications,
@@ -35107,7 +35108,11 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     pickPhoto: () => pickPhoto,
     pickPhotos: () => pickPhotos,
     playHaptics: () => playHaptics,
+    playNote: () => playNote,
+    playNotes: () => playNotes,
+    playSound: () => playSound,
     prefetchImage: () => prefetchImage,
+    preloadSounds: () => preloadSounds,
     publishRecord: () => publishRecord,
     render: () => render,
     runOnJS: () => runOnJS,
@@ -35117,6 +35122,9 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     share: () => share,
     speech: () => speech,
     startLiveActivity: () => startLiveActivity,
+    startRecording: () => startRecording,
+    stopAllSounds: () => stopAllSounds,
+    stopRecording: () => stopRecording,
     syncNow: () => syncNow,
     takePhoto: () => takePhoto,
     toJS: () => toJS,
@@ -35135,6 +35143,8 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     useEnvironment: () => useEnvironment,
     useGeolocation: () => useGeolocation,
     useKeepAwake: () => useKeepAwake,
+    useMicrophone: () => useMicrophone,
+    useMusic: () => useMusic,
     useNativeValue: () => useNativeValue,
     useNavigation: () => useNavigation,
     useNotificationListener: () => useNotificationListener,
@@ -35142,8 +35152,10 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     useOpenedItem: () => useOpenedItem,
     usePersistentState: () => usePersistentState,
     usePublicRecords: () => usePublicRecords,
+    useRecorder: () => useRecorder,
     useSearchableItems: () => useSearchableItems,
     useSharedValue: () => useSharedValue,
+    useSpeechRecognition: () => useSpeechRecognition,
     useSyncStatus: () => useSyncStatus,
     useToday: () => useToday,
     withAnimation: () => withAnimation,
@@ -40498,6 +40510,324 @@ ${error.stack}` : String(error));
   // js/background.ts
   function defineBackground(handler) {
     return handler;
+  }
+
+  // js/audio.ts
+  var import_compiler_runtime17 = __toESM(require_compiler_runtime(), 1);
+  var import_react17 = __toESM(require_react(), 1);
+  var nextSound = 1;
+  function playing(command, args) {
+    const id = nextSound++;
+    const finished = nativeCall(command, {
+      ...args,
+      id
+    }).catch((error) => {
+      console.warn(String(error?.message ?? error));
+      return "stopped";
+    });
+    return {
+      stop: () => void nativeCall("soundStop", {
+        id
+      }),
+      setVolume: (volume) => void nativeCall("soundVolume", {
+        id,
+        volume
+      }),
+      finished
+    };
+  }
+  function playSound(source, options = {}) {
+    return playing("soundPlay", {
+      ...options,
+      source
+    });
+  }
+  async function preloadSounds(sources) {
+    const result = await nativeCall("soundPreload", {
+      sources
+    });
+    return result.failed;
+  }
+  function stopAllSounds() {
+    void nativeCall("soundStop", {});
+  }
+  function playNotes(notes, options = {}) {
+    return playing("notesPlay", {
+      ...options,
+      notes
+    });
+  }
+  function playNote(note, options = {}) {
+    return playNotes([{
+      note
+    }], options);
+  }
+  var music = {
+    play(source, options = {}) {
+      return nativeCall("musicPlay", {
+        ...options,
+        source
+      });
+    },
+    stop(options = {}) {
+      return nativeCall("musicStop", options);
+    },
+    setVolume(volume, options = {}) {
+      return nativeCall("musicVolume", {
+        ...options,
+        volume
+      });
+    }
+  };
+  function useMusic(source, options = {}) {
+    const {
+      volume = 1,
+      playing: playing2 = true,
+      fade = 1
+    } = options;
+    const on2 = source != null && playing2;
+    (0, import_react17.useEffect)(() => {
+      if (!on2) return;
+      music.play(source, {
+        volume,
+        fade
+      }).catch((error) => console.warn(String(error?.message ?? error)));
+      return () => void music.stop({
+        fade: Math.min(fade, 0.5)
+      });
+    }, [on2, source]);
+    const first = (0, import_react17.useRef)(true);
+    (0, import_react17.useEffect)(() => {
+      if (first.current) {
+        first.current = false;
+        return;
+      }
+      if (on2) void music.setVolume(volume);
+    }, [volume, on2]);
+  }
+  var silent = {
+    level: 0,
+    pitch: 0,
+    note: "",
+    cents: 0
+  };
+  function useMicrophone(t0) {
+    const $ = (0, import_compiler_runtime17.c)(10);
+    if ($[0] !== "dd9c0f631318a8c164cd9cbe620b721b97635598d328760439c82328c613cb9e") {
+      for (let $i = 0; $i < 10; $i += 1) {
+        $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
+      }
+      $[0] = "dd9c0f631318a8c164cd9cbe620b721b97635598d328760439c82328c613cb9e";
+    }
+    let t1;
+    if ($[1] !== t0) {
+      t1 = t0 === void 0 ? {} : t0;
+      $[1] = t0;
+      $[2] = t1;
+    } else {
+      t1 = $[2];
+    }
+    const options = t1;
+    const {
+      active: t2
+    } = options;
+    const active = t2 === void 0 ? true : t2;
+    const reading = useSharedValue(silent);
+    const [error, setError] = (0, import_react17.useState)(null);
+    let t3;
+    let t4;
+    if ($[3] !== active || $[4] !== reading) {
+      t3 = () => {
+        if (!active) {
+          return;
+        }
+        let cancelled = false;
+        nativeCall("micStart", {
+          id: reading.__shared
+        }).then(() => !cancelled && setError(null), (e) => !cancelled && setError(String(e?.message ?? e)));
+        return () => {
+          cancelled = true;
+          nativeCall("micStop", {
+            id: reading.__shared
+          });
+        };
+      };
+      t4 = [reading, active];
+      $[3] = active;
+      $[4] = reading;
+      $[5] = t3;
+      $[6] = t4;
+    } else {
+      t3 = $[5];
+      t4 = $[6];
+    }
+    (0, import_react17.useEffect)(t3, t4);
+    let t5;
+    if ($[7] !== error || $[8] !== reading) {
+      t5 = Object.assign(reading, {
+        error
+      });
+      $[7] = error;
+      $[8] = reading;
+      $[9] = t5;
+    } else {
+      t5 = $[9];
+    }
+    return t5;
+  }
+  function startRecording() {
+    return nativeCall("recordStart", {}).then(() => void 0);
+  }
+  function stopRecording() {
+    return nativeCall("recordStop", {});
+  }
+  function useRecorder() {
+    const $ = (0, import_compiler_runtime17.c)(11);
+    if ($[0] !== "dd9c0f631318a8c164cd9cbe620b721b97635598d328760439c82328c613cb9e") {
+      for (let $i = 0; $i < 11; $i += 1) {
+        $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
+      }
+      $[0] = "dd9c0f631318a8c164cd9cbe620b721b97635598d328760439c82328c613cb9e";
+    }
+    const [recording, setRecording] = (0, import_react17.useState)(false);
+    const [seconds, setSeconds] = (0, import_react17.useState)(0);
+    const [error, setError] = (0, import_react17.useState)(null);
+    const startedAt = (0, import_react17.useRef)(0);
+    let t0;
+    let t1;
+    if ($[1] !== recording) {
+      t0 = () => {
+        if (!recording) {
+          return;
+        }
+        const timer2 = setInterval(() => setSeconds((Date.now() - startedAt.current) / 1e3), 250);
+        return () => clearInterval(timer2);
+      };
+      t1 = [recording];
+      $[1] = recording;
+      $[2] = t0;
+      $[3] = t1;
+    } else {
+      t0 = $[2];
+      t1 = $[3];
+    }
+    (0, import_react17.useEffect)(t0, t1);
+    let t2;
+    if ($[4] === /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel")) {
+      t2 = [];
+      $[4] = t2;
+    } else {
+      t2 = $[4];
+    }
+    (0, import_react17.useEffect)(_temp35, t2);
+    let t3;
+    if ($[5] === /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel")) {
+      t3 = async () => {
+        setError(null);
+        ;
+        try {
+          await startRecording();
+          recordingNow = true;
+          startedAt.current = Date.now();
+          setSeconds(0);
+          setRecording(true);
+        } catch (t42) {
+          const e = t42;
+          setError(String(e?.message ?? e));
+        }
+      };
+      $[5] = t3;
+    } else {
+      t3 = $[5];
+    }
+    const start = t3;
+    let t4;
+    if ($[6] === /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel")) {
+      t4 = async () => {
+        setRecording(false);
+        recordingNow = false;
+        ;
+        try {
+          return await stopRecording();
+        } catch (t52) {
+          const e_0 = t52;
+          setError(String(e_0?.message ?? e_0));
+          return null;
+        }
+      };
+      $[6] = t4;
+    } else {
+      t4 = $[6];
+    }
+    const stop = t4;
+    let t5;
+    if ($[7] !== error || $[8] !== recording || $[9] !== seconds) {
+      t5 = {
+        recording,
+        seconds,
+        error,
+        start,
+        stop
+      };
+      $[7] = error;
+      $[8] = recording;
+      $[9] = seconds;
+      $[10] = t5;
+    } else {
+      t5 = $[10];
+    }
+    return t5;
+  }
+  function _temp35() {
+    return _temp29;
+  }
+  function _temp29() {
+    return void (recordingNow && nativeCall("recordStop", {}).catch(_temp17));
+  }
+  function _temp17() {
+  }
+  var recordingNow = false;
+  var nextListen = 1;
+  function useSpeechRecognition(options = {}) {
+    const [transcript, setTranscript] = (0, import_react17.useState)("");
+    const [listening, setListening] = (0, import_react17.useState)(false);
+    const [error, setError] = (0, import_react17.useState)(null);
+    const current3 = (0, import_react17.useRef)(0);
+    const onFinal = (0, import_react17.useRef)(options.onFinal);
+    onFinal.current = options.onFinal;
+    (0, import_react17.useEffect)(() => listen("speechResult", (event) => {
+      if (event.id !== current3.current) return;
+      if (event.error) setError(event.error);
+      if (event.text != null) setTranscript(event.text);
+      if (event.final) {
+        setListening(false);
+        if (event.text) onFinal.current?.(event.text);
+      }
+    }), []);
+    (0, import_react17.useEffect)(() => () => void (current3.current && nativeCall("listenStop", {})), []);
+    const start = (0, import_react17.useCallback)(async () => {
+      const id = nextListen++;
+      current3.current = id;
+      setTranscript("");
+      setError(null);
+      try {
+        await nativeCall("listenStart", {
+          id,
+          language: options.language
+        });
+        setListening(true);
+      } catch (e) {
+        setError(String(e?.message ?? e));
+      }
+    }, [options.language]);
+    const stop = (0, import_react17.useCallback)(() => void nativeCall("listenStop", {}), []);
+    return {
+      transcript,
+      listening,
+      error,
+      start,
+      stop
+    };
   }
 
   // cli/libraries.mjs

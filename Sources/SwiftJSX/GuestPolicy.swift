@@ -88,6 +88,10 @@ public enum GuestCapability: String, Sendable, Hashable, Codable, CaseIterable {
     case calendar
     /// Read and save Health data (steps, workouts, sleep, heart rate; water…).
     case health
+    /// The microphone: a live level and pitch, and recording.
+    case microphone
+    /// Speech recognition (it listens through the microphone too).
+    case speech
 }
 
 /// Where a guest's network requests may go.

@@ -170,6 +170,8 @@ public final class JSXRuntime {
         motion = nil
         haptics?.close()
         haptics = nil
+        audio?.close()
+        audio = nil
         locator?.close()
         locator = nil
         KeepAwake.release(self)
@@ -249,6 +251,7 @@ public final class JSXRuntime {
     @ObservationIgnored private lazy var device = DeviceServices()
     @ObservationIgnored private var motion: MotionDriver?
     @ObservationIgnored private var haptics: HapticPlayer?
+    @ObservationIgnored private var audio: AudioDriver?
     /// `<CameraView>`s that are showing, for `capturePhoto` on their refs.
     @ObservationIgnored lazy var cameras = CameraRegistry()
     /// `<Scene3D>`s that are showing, for entity refs (`applyImpulse`, `getTransform`).
@@ -266,6 +269,16 @@ public final class JSXRuntime {
         if let speaker { return speaker }
         let made = Speaker(runtime: self)
         speaker = made
+        return made
+    }
+
+    var audioDriver: AudioDriver {
+        if let audio { return audio }
+        let made = AudioDriver()
+        made.refusal = { [weak self] url in self?.loadRefusal(url) }
+        made.push = { [weak self] id, value in self?.worklets.stream(id, value: value, final: false) }
+        made.emit = { [weak self] name, payload in self?.emit(name, payload) }
+        audio = made
         return made
     }
 
@@ -461,6 +474,8 @@ public final class JSXRuntime {
                     engine.resolve(callback: callback, value: ["__swiftjsxDenied": "Couldn't play the haptic pattern: \(error.localizedDescription)"])
                 }
             }
+        case _ where AudioCommands.all.keys.contains(name):
+            handleAudioCommand(name, args) { [engine] value in engine?.resolve(callback: callback, value: value) }
         case "motionStart":
             guard let id = (args["id"] as? NSNumber)?.intValue else { return engine.resolve(callback: callback, value: false) }
             if motion == nil {
@@ -540,6 +555,9 @@ public final class JSXRuntime {
                 return GuestDenial.network(image, appID: guest.appID)
             }
             return nil
+        case _ where AudioCommands.all.keys.contains(name):
+            guard let needed = AudioCommands.all[name] ?? nil, !granted(needed) else { return nil }
+            return GuestDenial.capability(needed, appID: guest.appID, feature: needed == .speech ? "Speech recognition" : "The microphone")
         case "clipboardRead":
             return granted(.clipboard) ? nil
                 : GuestDenial.capability(.clipboard, appID: guest.appID, feature: "Reading the clipboard")

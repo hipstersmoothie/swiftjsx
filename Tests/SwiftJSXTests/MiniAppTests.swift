@@ -39,12 +39,12 @@ import SwiftJSXHost
     }
 
     @Test func manifestProblemsAreExplained() throws {
-        let json = #"{ "id": "my app!", "name": " ", "sdkVersion": 99, "main": "App.js", "permissions": ["microphone", "clipboard"], "network": ["https://api.example.com/v1", "*.cdn.example"], "openURL": "sometimes" }"#
+        let json = #"{ "id": "my app!", "name": " ", "sdkVersion": 99, "main": "App.js", "permissions": ["bluetooth", "clipboard"], "network": ["https://api.example.com/v1", "*.cdn.example"], "openURL": "sometimes" }"#
         let manifest = try JSONDecoder().decode(MiniAppManifest.self, from: Data(json.utf8))
         let problems = manifest.problems()
         #expect(problems.count == 7, "\(problems)")
         #expect(problems.contains { $0.hasPrefix("id:") })
-        #expect(problems.contains { $0.hasPrefix("permissions: \"microphone\"") })
+        #expect(problems.contains { $0.hasPrefix("permissions: \"bluetooth\"") })
         #expect(problems.contains { $0.hasPrefix("network: \"https://api.example.com/v1\"") })
         #expect(!problems.contains { $0.contains("*.cdn.example") })
         #expect(manifest.permissions == [.clipboard])

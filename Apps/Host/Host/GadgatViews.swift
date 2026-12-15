@@ -584,6 +584,8 @@ struct GadgetSheet: View {
         case .contacts: "Read all your contacts"
         case .calendar: "Read your calendar"
         case .health: "Read and save Health data"
+        case .microphone: "Use the microphone"
+        case .speech: "Listen to what you say and turn it into text"
         }
     }
 }

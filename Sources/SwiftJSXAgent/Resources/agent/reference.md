@@ -105,6 +105,6 @@ Home Screen widgets (with timelines and buttons) are declared in the manifest an
 
 Photos, the camera, contacts, the calendar and Health: docs "device" (the system pickers need no permission).
 
-3D scenes (RealityKit: shapes, models, physics, particles, AR): docs "3d". Tilted cards, device-motion parallax, shader effects (holographic, ripple, glow…), mesh gradients and haptic patterns: docs "effects".
+3D scenes (RealityKit: shapes, models, physics, particles, AR): docs "3d". Tilted cards, device-motion parallax, shader effects (holographic, ripple, glow…), mesh gradients and haptic patterns: docs "effects". Sound effects, notes and instruments, music and ambience, the microphone (level, pitch, recording) and speech to text: docs "audio".
 
 Call the docs tool with a topic or any name above for the details.
