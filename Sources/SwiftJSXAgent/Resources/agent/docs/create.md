@@ -13,7 +13,7 @@ export default function App() {
     <VStack spacing={12} padding={16}>
       <DrawingCanvas ref={canvas} tool={tool} frame={{ maxWidth: "infinity", height: 420 }} background="white" cornerRadius={16} />
       <HStack spacing={10}>
-        {["#ef4444", "#3b82f6", "#22c55e", "#111827"].map((color) => (
+        {(["#ef4444", "#3b82f6", "#22c55e", "#111827"] as const).map((color) => (
           <Button key={color} title="●" foregroundStyle={color} onPress={() => setTool({ ...tool, type: "marker", color })} />
         ))}
         <Button title="Eraser" systemImage="eraser" onPress={() => setTool({ type: "eraser" })} />

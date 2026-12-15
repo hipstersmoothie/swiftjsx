@@ -16,7 +16,7 @@ export default function App() {
   }
   return (
     <VStack spacing={12} padding={20}>
-      <TextField placeholder="What are you cooking?" value={idea} onChangeText={setIdea} />
+      <TextField placeholder="What are you cooking?" value={idea} onChange={setIdea} />
       <Button title="Suggest" disabled={busy || !idea} onPress={async () => {
         setBusy(true);
         try {
