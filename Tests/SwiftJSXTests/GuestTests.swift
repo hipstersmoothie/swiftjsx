@@ -22,7 +22,9 @@ import Testing
         useMockServer()
         let runtime = try guest("Guest", policy("guest.test"))
         defer { runtime.close() }
-        try await expectChecksPass(runtime)
+        // Some checks make several trips through the main actor in a row; in the full
+        // parallel run (network suites included) 10 s wasn't always enough. Alone: 0.25 s.
+        try await expectChecksPass(runtime, timeout: .seconds(30))
     }
 
     @Test func imagesAndVideosFollowTheNetworkPolicy() {

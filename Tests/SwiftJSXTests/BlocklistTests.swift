@@ -26,12 +26,13 @@ import Testing
         let cache = dir.appendingPathComponent("blocklist.json")
         // Nothing cached and nowhere to fetch from: empty, not an error.
         let unreachable = URL(string: "http://127.0.0.1:9/blocklist.json")!
-        #expect(await GadgetBlocklist.load(cache: cache, from: unreachable).isEmpty)
+        let session = URLSession(configuration: .ephemeral)
+        #expect(await GadgetBlocklist.load(cache: cache, from: unreachable, session: session).isEmpty)
         // A fresh cached copy is used without fetching.
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         try Data(#"{"authors":["did:plc:x"]}"#.utf8).write(to: cache)
-        #expect(await GadgetBlocklist.load(cache: cache, from: unreachable).authors == ["did:plc:x"])
+        #expect(await GadgetBlocklist.load(cache: cache, from: unreachable, session: session).authors == ["did:plc:x"])
         // A stale one is still better than nothing when offline.
-        #expect(await GadgetBlocklist.load(cache: cache, from: unreachable, maxAge: 0).authors == ["did:plc:x"])
+        #expect(await GadgetBlocklist.load(cache: cache, from: unreachable, maxAge: 0, session: session).authors == ["did:plc:x"])
     }
 }
