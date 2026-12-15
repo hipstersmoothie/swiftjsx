@@ -22,9 +22,10 @@ toolkit for something else:
 install the app, add an API key for any model provider, describe what you want. The agent, the compiler and the
 running app all live on the phone.
 
-Identity and sharing come from **AT Protocol**: you log in with your Bluesky / atproto
-account, your apps live in your own repo as records, a share link is an AT URI, and
-private or group data can live in atproto's permissioned "spaces" when they're available.
+Identity and sharing come from **AT Protocol**, as **gadg.at**: you log in with your
+Bluesky / atproto account, your gadgets live in your own PDS in permissioned "spaces"
+shared with the people you pick, and a share link (`https://gadg.at/...`) opens the gadget
+for them, or lets them ask you for access.
 
 What that changes about SwiftJSX:
 
@@ -60,9 +61,8 @@ What that changes about SwiftJSX:
  └───────┬──────────────────────────────────────────┬───────────────────────┘
          │ any model provider (user's key)          │ atproto OAuth, records, blobs
          ▼                                          ▼
-   OpenAI-compatible · Anthropic ·       User's PDS: <ns>.app records
-   Gemini · on-device
-                                         (bundle + source + preview blobs)
+   OpenAI-compatible · Anthropic ·       User's PDS: at.gadg.gadget records
+   Gemini · on-device                    in spaces (source + preview blobs)
 ```
 
 ### 1. The engine (this repo's `SwiftJSX`)
@@ -280,43 +280,64 @@ so a cheaper model needs more turns, not more intelligence.
 
 ### 6. AT Protocol, without a server
 
-- **Login:** atproto OAuth (PAR + DPoP) as a public native client, straight from the phone.
-  The only hosting needed is the client metadata JSON at an https URL: a static file.
-- **Lexicons:** under a namespace we own (needs a domain). `<ns>.app` is the published app
-  (manifest fields, plus blobs for the bundle, source and preview, plus `forkedFrom` as a
-  strong ref). Later: `<ns>.install`, `<ns>.like`.
-- **Apps live in a space in the author's PDS, never in public.** We never store anyone's
-  apps, and nothing about an app goes in the public repo. Publishing uploads the bundle,
-  source and preview as blobs and writes the `<ns>.app` record that references them,
-  both into an **atproto space** (permissioned data). The record keeps the blobs alive: a
-  PDS deletes unreferenced blobs after a grace period. Spaces went to public beta on
-  2026-12-01 and are enabled across the network, Bluesky's PDSes included.
-- **Who can see an app:** the space's members, and nobody else.
-  - The author's account is the space authority. Members are DIDs, so "share with…" is a
-    picker over the people you follow (or typed handles), and the host calls `putMembers`.
-  - One space per audience (say "Friends", "Family", or one just for a small group) rather
-    than one per app by default, since a space grants read access all-or-nothing. A new app
-    can start in a private space with only its author.
-  - *Reading* is all from the phone: the reader's PDS issues a short-lived delegation token;
-    the host exchanges it with the space host (`authorizeSpaceSync`) for a credential; then
-    `getRecord` and `space.getBlob` straight from the author's PDS. There's no relay for
-    spaces, so the host keeps its own copy of what it has installed and polls for updates.
-  - *Caveats to design around:* spaces control access but don't encrypt, so the author's
-    PDS operator can read them. Restricting a space to *our* app needs a client attestation
-    key, which wants a server, so we don't restrict by app. **Test early:** that a blob
-    referenced only from a space record is *not* served by the public
-    `com.atproto.sync.getBlob`, including between `uploadBlob` and the space write. If it
-    is, apps aren't private, and we'd encrypt blobs with a key kept in the space record.
-- **Sharing:** `https://<domain>/app/<did>/<space>/<rkey>`, a universal link into the host.
-  The link alone grants nothing: if you're a member, the app installs; if not, the host
-  sends an access request that the author approves in their app (our own invite flow;
-  spaces don't have one). The fallback web page is static and shows no app details, just
-  "open in the app". Installs pin a CID; a new version shows up as "update available"
-  and never changes silently.
-- **Remix:** "Remix" opens a create chat seeded with the app's source; the result records
-  `forkedFrom`.
-- **Discovery:** only through spaces you're in: the host lists the apps in every space
-  you're a member of ("Shared with you"), plus links. No public catalog or AppView.
+The product is **gadg.at**, and its tiny apps are **gadgets** (in the UI; the code still
+says mini-app). Built in M4: `Sources/SwiftJSXAtproto` (OAuth, identity, spaces, gadgets)
+and the host's account, publish, share and install screens. Tested against two local PDSes
+(`spikes/atproto/dev-network.mjs`); not yet against real accounts.
+
+- **Login:** atproto OAuth as a public native client, from the phone: PAR, PKCE (S256),
+  DPoP (ES256) with nonce retries, the issuer checked against the account's PDS, tokens
+  refreshed in place. The session (tokens and the DPoP key) is in the Keychain. The
+  client metadata is a static file, `https://gadg.at/oauth/client-metadata.json`
+  (`site/`, deployed). Redirect: `at.gadg:/oauth/callback`, through
+  `ASWebAuthenticationSession`.
+  - Every `space:` scope names its `collection=`. A space scope without one makes the PDS's
+    sign-in page resolve the space type's lexicon and refuse the login if it can't, so the
+    at.gadg lexicons don't have to be published for login to work.
+- **Lexicons** (`lexicons/at/gadg/`): `at.gadg.gadget` (manifest fields, a `source` blob,
+  an optional `preview` blob, `forkedFrom` as a {uri, cid} ref), `at.gadg.notice`, and the
+  space types `at.gadg.space` (an audience) and `at.gadg.inbox`. Later: `at.gadg.install`,
+  `at.gadg.like`.
+- **Gadgets live in a space in the author's PDS, never in public.** Publishing uploads the
+  source (`{"files": {path: text}}`) and preview as blobs and writes the record that
+  references them into an `at.gadg.space`. **There's no compiled bundle**: the installing
+  phone compiles the source, as it does for its own apps, so a record can't carry code
+  that differs from what it shows.
+  - **Blob privacy, tested first (24/24, `spikes/atproto`):** a blob referenced only from a
+    space record is not served by the public `com.atproto.sync.getBlob`, before or after
+    the space write, to anyone (the owner included), and leaves no trace in `listBlobs` or
+    the repo export. Members on another PDS read it with a signed space credential. Tested
+    on the reference PDS (`@atproto/pds` 0.7.1); worth repeating on Bluesky's.
+- **Who can see a gadget:** the members of its space (an "audience", called a group in the
+  UI: "Friends", "Family"), and nobody else. One space per audience, since a space grants
+  read access all-or-nothing.
+  - *Reading* is all from the phone: a delegation token from the reader's PDS, exchanged
+    with the author's PDS (`authorizeSpaceSync`) for a credential, then `listRecords` and
+    `space.getBlob` with RFC 9421-signed requests. Blobs are checked against their CID.
+  - *Caveats:* spaces control access but don't encrypt, so the author's PDS operator can
+    read them (the host says so where you pick who sees a gadget). We don't restrict
+    spaces to our app (that needs a client attestation key, which wants a server).
+- **The inbox, without a server:** each user has `at:space/<did>/at.gadg.inbox/self`, a
+  space anyone may write to (in their own repo) and only the owner reads. It carries
+  "shared with you" notices and access requests. A notice's author is the repo it's in,
+  vouched for by their PDS. A notice proves nothing about access: "Shared with you" lists
+  only what the user can actually read. Spam: the owner can remove a writer, but they're
+  back if they write again, so the host also keeps its own blocklist.
+- **Sharing:** `https://gadg.at/<did>/<group>/<rkey>`, a universal link into the host.
+  The link alone grants nothing: a member installs; anyone else gets "Ask for Access",
+  which leaves a request in the author's inbox, and "Let In" adds them and notifies them.
+  The fallback web page is static and shows no details.
+- **Install:** a sheet shows who made it and what it may do (capabilities, network hosts),
+  then the host downloads, checks and compiles it. An installed gadget's id (which names
+  its storage) comes from its link (`gadg.<did>.<group>.<rkey>`), never from the author's
+  manifest, so a gadget can't claim another app's data. Source paths and sizes are
+  checked. Installs pin the record's CID; a new CID shows as "update available", through
+  the same sheet, and never applies silently.
+- **Remix:** opens a create chat seeded with the gadget's source; publishing it records
+  `forkedFrom` (the version it came from).
+- **Discovery:** only through spaces you're in, plus links. No public catalog or AppView.
+  There's no push for spaces: the host re-reads the inbox and installed gadgets on launch
+  and on pull-to-refresh.
 - **App data:** local and per-app by default. Shared data (a group shopping list, a
   leaderboard) goes through one host API (`useShared(...)` or so). Public data: records in
   the user's repo. Private or group data: records in a space, the same machinery as
@@ -352,6 +373,8 @@ Every one of these is something the manifest asks for and the user grants per ap
   a JS harness would have added a bridge for every tool call and stream. Reversible: the
   neutral message and tool types are small, if the host's own UI moves to SwiftJSX
   and wants the loop in JS.
+- **gadg.at publishes source, not bundles.** The installing phone compiles it, so what a
+  record shows is what runs, and there's one artifact to check.
 - **Guests never get `native`.** Only the host's own UI does.
 - **Valibot, not zod, as the preinstalled schema library** (for size and load time:
   85 KB against 563 KB, ~1 ms to load in JSC without a JIT against ~10 ms). Reversible:
@@ -365,8 +388,8 @@ Every one of these is something the manifest asks for and the user grants per ap
 
 ## Open questions (for Andrew)
 
-1. **Name and domain.** Needed for the lexicon namespace, universal links and the OAuth
-   client metadata URL.
+1. **Name and domain.** *Answered:* **gadg.at** (lexicons `at.gadg.*`, client metadata
+   and universal links on gadg.at). Tiny apps are "gadgets".
 2. **API keys vs. normal users.** Creating and pasting a provider key is a developer-ish
    step, even with OpenRouter making it one account for every model. Options: keep it
    (power users first), or later offer an in-app subscription through a thin proxy
@@ -397,9 +420,9 @@ Every one of these is something the manifest asks for and the user grants per ap
   spinning). Part of the App Review question.
 - **The API key hurdle** for normal users (open question 2).
 - **App Review** (above): the biggest unknown for the App Store, none for TestFlight.
-- **Spaces are new** (public beta since 2026-12-01): expect API changes, and verify blob
-  privacy and the invite flow early in M4. They aren't encrypted; say so where users pick
-  who can see an app.
+- **Spaces are new** (public beta since 2026-12-01): expect API changes. Blob privacy and
+  the invite flow work on the reference PDS (M4); not yet tried on Bluesky's PDSes. They
+  aren't encrypted, and the host says so where users pick who sees a gadget.
 - **Agent quality**, especially on cheap models: the compact reference, templates, typed
   feedback and the text tool protocol are the levers; measure every preset model with the
   eval set (`swift run AgentEval`), and be honest in settings about which ones work.
@@ -430,26 +453,22 @@ Each ends with something to show on a phone, with no Mac involved from M3 on.
 
 M0 is done except confirming widget memory inside the extension (add the "SwiftJSX
 memory spike" widget from `spikes/widget`; it draws its own numbers). M1, M2 and M3 are
-done, with M3's polish:
+done (eval numbers in `evals/agent/README.md`).
 
-- **The eval:** both models pass 10/10 on the Mac, in the same harness as the phone.
-  Claude Opus 5.5 costs $0.08 an app. DeepSeek V4.1 Flash (OpenRouter) now costs $0.007
-  an app at a median of 9.5 calls, after the stop, screenshot, plan and docs changes in §5.
-  Numbers are in `evals/agent/README.md`.
-- **Chat:** it's kept with each app, and a draft survives a killed app.
-- **Long sessions:** compacted into a summary between requests.
-- **Settings:** a guided key flow (in-app browser, Paste) and eval ratings in the model list.
+M4 (atproto, as gadg.at) is built and tested end to end on two local PDSes: in
+`swift test` (`GADGAT_DEV_NETWORK`, see `spikes/atproto/README.md`) and in the host in the
+simulator (`--atproto-dev`): sign in, publish, share, "Shared with you", ask for access,
+let in, install with the permissions sheet, open, update by CID, remix, take down.
 
 Next:
 
-1. **On the phone, with it unlocked:** `--agent-model openrouter:deepseek/deepseek-v4.1-flash
-   --agent-eval` (about $0.10). It gives pass/fail and peak memory per app with the agent,
-   compiler and checker open; the simulator peaked at 348 MB, but it has a JIT and the
-   phone doesn't. Then `--open todos hacker-news recipes --cycle 40` for the retained-memory
-   rerun.
-2. **Then M4, atproto,** once open question 1 (name/domain) settles the lexicon namespace
-   and OAuth client metadata:
-   - Log in.
-   - Publish into a space in your PDS (record and blobs), shared with chosen people.
-   - Share links with access requests, "Shared with you", install with a permissions sheet.
-   - Updates and remix.
+1. **M4 on real accounts:** two test accounts (sharing needs two), on the phone, through
+   the deployed client metadata. Check that blob privacy holds on Bluesky's PDSes too.
+2. **Universal links:** turn on Associated Domains for the App ID, then build with
+   `GADGAT_ENTITLEMENTS=Host.entitlements`.
+3. **M4 polish:** a preview image when publishing (the agent's last screenshot); pick
+   people from the accounts you follow; a badge for new notices.
+4. **On the phone, with it unlocked:** `--agent-model openrouter:deepseek/deepseek-v4.1-flash
+   --agent-eval` (about $0.10) for pass/fail and peak memory per app; then
+   `--open todos hacker-news recipes --cycle 40` for the retained-memory rerun.
+5. **Then M5:** widgets first.

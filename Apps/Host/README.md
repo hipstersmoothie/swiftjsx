@@ -26,6 +26,37 @@ open Host.xcodeproj                   # set your team to run on a device
 Everything except the SwiftUI lives in `SwiftJSXHost` and `SwiftJSXAgent`, covered by
 `swift test` (`MiniAppTests`, `EditSessionTests`, `AgentTests`, `ProviderTests`).
 
+## gadg.at (atproto)
+
+The account button signs in with an atproto handle (the browser sheet is the user's PDS),
+through the client metadata at `https://gadg.at/oauth/client-metadata.json`. Then:
+
+- **Publish…** (long-press one of your gadgets): pick a group, add people by handle; they
+  get a notice and the gadget shows under **Shared with You**. The share link
+  (`https://gadg.at/<did>/<group>/<rkey>`) lets anyone else ask for access.
+- **Account:** requests to let in, who's in each group, sign out.
+- Installing shows what a gadget may do first; an update (a new record CID) gets the same
+  sheet and a badge, never a silent change. **Remix** copies it into a new gadget of yours.
+
+**Without real accounts**, against two local PDSes (`spikes/atproto`, `node dev-network.mjs 2585`),
+in a Debug build in the simulator (one account at a time; each run signs in as the one given):
+
+```sh
+ARGS="--atproto-dev http://127.0.0.1:2585"
+xcrun simctl launch booted dev.swiftjsx.host $ARGS --atproto-login alice.test hunter2-alice.test --publish todos Friends bob.test2
+xcrun simctl launch --terminate-running-process booted dev.swiftjsx.host $ARGS --atproto-login carol.test hunter2-carol.test --request-access <link>
+xcrun simctl launch --terminate-running-process booted dev.swiftjsx.host $ARGS --atproto-login alice.test hunter2-alice.test --approve-requests --account
+xcrun simctl launch --terminate-running-process booted dev.swiftjsx.host $ARGS --atproto-login bob.test2 hunter2-bob.test2 --install-shared
+```
+
+Each writes `Documents/host.log` and screenshots (`gadgat-*.png`). Measured in the
+simulator: sign-in plus the first refresh 0.8 s, publish 3.4 s (a new group, blob, record,
+notice), install 40–60 ms after the sheet.
+
+**Universal links** need the App ID to have Associated Domains; then build with
+`GADGAT_ENTITLEMENTS=Host.entitlements` (off by default so device builds sign with the
+team's wildcard profile).
+
 ## Measuring on a device
 
 Launch arguments run the app by themselves and write `Documents/host.log` (and HOST
