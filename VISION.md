@@ -227,10 +227,15 @@ so a cheaper model needs more turns, not more intelligence.
   - *Anthropic Messages API* over HTTP (there's no Swift SDK): prompt caching, effort,
     server-side refusal fallbacks and thinking blocks replayed unchanged matter enough for
     cost and quality to be worth a native adapter.
-  - *Google Gemini*, native.
-  - *Apple's on-device Foundation Models* (via a Swift bridge): free and offline, but small.
-    Probably not for building apps; good for side jobs like naming an app, picking an icon
-    or summarizing a change.
+  - *Google Gemini*, native (built, `GeminiProvider`: `streamGenerateContent` over SSE,
+    thought signatures kept and replayed with their parts, tools as plain JSON Schema
+    (`parametersJsonSchema`), screenshots inside tool results (`functionResponse.parts`),
+    `thinkingLevel` from the preset's effort, the implicit cache counted as cache reads).
+    Presets: Gemini 4 Hydrogen, Gemini 4 Neon, Gemini 3.8 Flash. Tested against canned
+    streams only; a live eval waits for Andrew's go (about $0.40–0.80).
+  - *Apple's on-device Foundation Models*: free and offline, but small (8k tokens on
+    iOS/macOS 27). Built as a provider (`OnDeviceProvider`, text only) and used as the
+    helper, not the builder: the reference alone is a few thousand tokens.
   - Adding a provider means writing one adapter: request/response mapping, streaming, tool
     calls, usage and errors.
 - **Capabilities, per model:** context size, native tool calling, vision, prompt caching,
@@ -257,7 +262,14 @@ so a cheaper model needs more turns, not more intelligence.
     every file of a change in one reply; at most 8 docs lookups before the first edit.
     DeepSeek V4.1 Flash went from 8/10 to 10/10 (twice), at fewer calls and $0.007 an app.
 - **Model roles:** a *builder* model (the user's main choice) and an optional cheap
-  *helper* model for small jobs (names, icons, summaries, condensing long histories).
+  *helper* model for small jobs. As built: the helper is Apple's on-device model by
+  default (free; Settings can pick Claude Haiku or Gemini Flash, or turn it off). It names
+  a new app (name, SF Symbol, color, description) from the first request while the builder
+  works, applied when the request ends unless the builder named it first, and offers three
+  ideas for what to ask next under the composer. On a Mac with Apple Intelligence it named
+  "track my water" Water Tracker (drop.fill) in a few seconds. Condensing long histories
+  stays with the builder: its summary reuses the cached conversation, and 8k tokens is far
+  too small for it.
 - **Tools, all local:** list/read/write files in the app's workspace; `compile`;
   `typecheck`; `run` (hot-update the preview); `logs` and `errors`; `screenshot` (an image of
   the preview, vision models only); `view_tree`; `docs`; `ask_user` (a question in the
