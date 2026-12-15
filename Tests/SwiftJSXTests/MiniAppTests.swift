@@ -100,6 +100,7 @@ import SwiftJSXHost
         }
         #expect(seeded["todos"] == 12, "\(seeded)")  // 3 lists, 9 todos
         #expect(seeded["weather"] == 3, "\(seeded)")
+        #expect(seeded["notes"] ?? 0 >= 10, "\(seeded)")
     }
 
     @Test func aMainWithoutADefaultExportSaysSo() async throws {

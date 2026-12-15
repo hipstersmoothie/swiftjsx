@@ -1,9 +1,8 @@
-// Folders and notes in zustand (with immer), persisted to localStorage.
-// `useStorageSize()` reports what we write, so the sidebar can show it.
-import { useSyncExternalStore } from "react";
-import { create } from "zustand";
-import { persist, createJSONStorage, type StateStorage } from "zustand/middleware";
-import { immer } from "zustand/middleware/immer";
+// Folders, notes and the sort order are records of the "folder", "note" and
+// "settings" types in manifest.json's "data", kept with useCollection: saved on
+// the phone and synced to the person's atproto account. `useNotes(select)` turns
+// them into the shapes the screens use; the functions below change them.
+import { useCollection, collection, type Item, type GadgetData } from "swiftjsx";
 import { nanoid } from "nanoid";
 import { seed } from "./seed";
 
@@ -33,53 +32,61 @@ const DAY = 24 * 60 * 60 * 1000;
 
 export type State = { folders: Folder[]; notes: Note[]; sort: Sort };
 
-// MARK: Storage
+// MARK: Records ↔ the app's shapes
 
-let writtenBytes = 0;
-const sizeListeners = new Set<() => void>();
-const measure = (value: string | null) => {
-  // UTF-16 code units; the file is UTF-8, so this is an estimate.
-  writtenBytes = value?.length ?? 0;
-  sizeListeners.forEach((l) => l());
-};
+type NoteRecord = GadgetData["note"];
 
-const measuredStorage: StateStorage = {
-  getItem: (key) => {
-    const value = localStorage.getItem(key);
-    measure(value);
-    return value;
-  },
-  setItem: (key, value) => {
-    localStorage.setItem(key, value);
-    measure(value);
-  },
-  removeItem: (key) => {
-    localStorage.removeItem(key);
-    measure(null);
-  },
-};
+const time = (iso: string | undefined) => (iso ? new Date(iso).getTime() : null);
+const iso = (ms: number) => new Date(ms).toISOString();
 
-/** Size (in UTF-16 code units, ~bytes) of the last state we wrote or read. */
-export function useStorageSize(): number {
-  return useSyncExternalStore(
-    (onChange) => {
-      sizeListeners.add(onChange);
-      return () => sizeListeners.delete(onChange);
-    },
-    () => writtenBytes,
-  );
+function toNote({ id, value: v }: Item<NoteRecord>): Note {
+  return { id, folderId: v.folderId, title: v.title, body: v.body, createdAt: time(v.createdAt)!, updatedAt: time(v.updatedAt)!, pinned: v.pinned, deletedAt: time(v.deletedAt) };
 }
 
-export const useNotes = create<State>()(
-  persist(
-    immer(() => seed()),
-    {
-      name: "notes",
-      version: 1,
-      storage: createJSONStorage(() => measuredStorage),
-    },
-  ),
-);
+function toRecord({ id: _, deletedAt, createdAt, updatedAt, ...rest }: Note): NoteRecord {
+  return { ...rest, createdAt: iso(createdAt), updatedAt: iso(updatedAt), ...(deletedAt === null ? {} : { deletedAt: iso(deletedAt) }) };
+}
+
+function state(folders: Item<GadgetData["folder"]>[], notes: Item<NoteRecord>[], settings?: Item<GadgetData["settings"]>): State {
+  return {
+    folders: folders.map(({ id, value }) => ({ id, ...value })),
+    // Newest first, as the list shows them before sorting.
+    notes: notes.map(toNote).sort((a, b) => b.createdAt - a.createdAt),
+    sort: (settings?.value.sort as Sort | undefined) ?? "edited",
+  };
+}
+
+/** The notes, live: `useNotes((s) => s.notes)`. */
+export function useNotes<T>(select: (state: State) => T): T {
+  const folders = useCollection("folder").items;
+  const notes = useCollection("note").items;
+  const settings = useCollection("settings").get("settings");
+  return select(state(folders, notes, settings));
+}
+
+/** The same, outside a component. */
+useNotes.getState = (): State => state(collection("folder").items, collection("note").items, collection("settings").get("settings"));
+
+/** About how much the notes take (characters of their records). */
+export function useStorageSize(): number {
+  return useNotes((s) => JSON.stringify(s).length);
+}
+
+// First launch: the seed's folders and notes (fixed ids, so a second device merges).
+if (collection("folder").items.length === 0 && !localStorage.getItem("seeded")) {
+  localStorage.setItem("seeded", "1");
+  const first = seed();
+  first.folders.forEach(({ id, ...folder }) => collection("folder").put(id, folder));
+  first.notes.forEach((note) => collection("note").put(note.id, toRecord(note)));
+}
+
+function change(id: string, edit: (note: Note) => void) {
+  const item = collection("note").get(id);
+  if (!item) return;
+  const note = toNote(item);
+  edit(note);
+  collection("note").put(id, toRecord(note));
+}
 
 // MARK: Actions
 
@@ -87,17 +94,14 @@ export const useNotes = create<State>()(
 export function createNote(folderId: string): string {
   const now = Date.now();
   const id = nanoid();
-  useNotes.setState((s) => {
-    s.notes.unshift({ id, folderId, title: "", body: "", createdAt: now, updatedAt: now, pinned: false, deletedAt: null });
-  });
+  collection("note").put(id, toRecord({ id, folderId, title: "", body: "", createdAt: now, updatedAt: now, pinned: false, deletedAt: null }));
   return id;
 }
 
 /** Saves the editor's draft. Only bumps `updatedAt` when something changed. */
 export function saveNote(id: string, changes: { title: string; body: string }) {
-  useNotes.setState((s) => {
-    const note = s.notes.find((n) => n.id === id);
-    if (!note || (note.title === changes.title && note.body === changes.body)) return;
+  change(id, (note) => {
+    if (note.title === changes.title && note.body === changes.body) return;
     note.title = changes.title;
     note.body = changes.body;
     note.updatedAt = Date.now();
@@ -105,37 +109,30 @@ export function saveNote(id: string, changes: { title: string; body: string }) {
 }
 
 export function updateNote(id: string, changes: Partial<Pick<Note, "pinned" | "folderId">>) {
-  useNotes.setState((s) => {
-    const note = s.notes.find((n) => n.id === id);
-    if (note) Object.assign(note, changes);
-  });
+  change(id, (note) => Object.assign(note, changes));
 }
 
 /** Moves notes to Recently Deleted. */
 export function trashNotes(ids: string[]) {
   const now = Date.now();
-  useNotes.setState((s) => {
-    for (const note of s.notes) if (ids.includes(note.id)) {
+  for (const id of ids) {
+    change(id, (note) => {
       note.deletedAt = now;
       note.pinned = false;
-    }
-  });
+    });
+  }
 }
 
 export function restoreNote(id: string) {
-  useNotes.setState((s) => {
-    const note = s.notes.find((n) => n.id === id);
-    if (!note) return;
+  change(id, (note) => {
     note.deletedAt = null;
     // Its folder may have been deleted since.
-    if (!s.folders.some((f) => f.id === note.folderId)) note.folderId = DEFAULT_FOLDER;
+    if (!collection("folder").get(note.folderId)) note.folderId = DEFAULT_FOLDER;
   });
 }
 
 export function destroyNotes(ids: string[]) {
-  useNotes.setState((s) => {
-    s.notes = s.notes.filter((n) => !ids.includes(n.id));
-  });
+  for (const id of ids) collection("note").remove(id);
 }
 
 /** Permanently deletes notes that have been in Recently Deleted for 30 days. */
@@ -150,16 +147,12 @@ export function daysLeft(note: Note, now: number): number {
 }
 
 export function setSort(sort: Sort) {
-  useNotes.setState((s) => {
-    s.sort = sort;
-  });
+  collection("settings").put("settings", { sort });
 }
 
 export function addFolder(name: string, icon: string): string {
   const id = nanoid();
-  useNotes.setState((s) => {
-    s.folders.push({ id, name, icon });
-  });
+  collection("folder").put(id, { name, icon });
   return id;
 }
 
@@ -167,16 +160,16 @@ export function addFolder(name: string, icon: string): string {
 export function deleteFolder(id: string) {
   if (id === DEFAULT_FOLDER) return;
   const now = Date.now();
-  useNotes.setState((s) => {
-    s.folders = s.folders.filter((f) => f.id !== id);
-    for (const note of s.notes) if (note.folderId === id) {
+  collection("folder").remove(id);
+  for (const item of collection("note").items.filter((n) => n.value.folderId === id)) {
+    change(item.id, (note) => {
       note.folderId = DEFAULT_FOLDER;
       if (note.deletedAt === null) {
         note.deletedAt = now;
         note.pinned = false;
       }
-    }
-  });
+    });
+  }
 }
 
 // MARK: Queries

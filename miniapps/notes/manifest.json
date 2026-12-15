@@ -10,5 +10,83 @@
   },
   "main": "App.tsx",
   "permissions": [],
-  "network": []
+  "network": [],
+  "data": {
+    "folder": {
+      "type": "object",
+      "required": [
+        "name",
+        "icon"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "icon": {
+          "type": "string",
+          "maxLength": 60
+        }
+      }
+    },
+    "note": {
+      "type": "object",
+      "required": [
+        "folderId",
+        "title",
+        "body",
+        "createdAt",
+        "updatedAt",
+        "pinned"
+      ],
+      "properties": {
+        "folderId": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 200000,
+          "description": "Lightweight markdown, lines separated by \"\\n\"."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "datetime"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "datetime"
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "deletedAt": {
+          "type": "string",
+          "format": "datetime",
+          "description": "Set while the note is in Recently Deleted."
+        }
+      }
+    },
+    "settings": {
+      "type": "object",
+      "description": "One record, id \"settings\".",
+      "required": [
+        "sort"
+      ],
+      "properties": {
+        "sort": {
+          "type": "string",
+          "knownValues": [
+            "edited",
+            "created",
+            "title"
+          ]
+        }
+      }
+    }
+  }
 }
