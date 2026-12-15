@@ -109,6 +109,26 @@ public final class DataSync: GadgetDataService, @unchecked Sendable {
         store.setStatus(["state": "synced", "shared": space.authority != did || space.skey != Self.personalKey(store)])
     }
 
+    /// The gadget is being deleted: deletes its own data space from the PDS (signed
+    /// in). A group's space it was shared into stays (it's the group's data). Throws
+    /// if the PDS can't be reached; signed out, there's nothing to do.
+    public func deleteRemoteData(_ store: GadgetDataStore) async throws {
+        guard let account = current else { return }
+        let did = await account.did
+        let space = SpaceRef(authority: did, type: Self.spaceType, skey: Self.personalKey(store))
+        let id = ObjectIdentifier(store)
+        lock.withLock {
+            running[id]?.cancel()
+            stores[id] = nil
+            scheduled.remove(id)
+            again.remove(id)
+            created.remove(space.description)
+        }
+        do {
+            try await Spaces(account: account, resolver: resolver).delete(space)
+        } catch let error as XRPCError where ["SpaceNotFound", "NotFound", "RecordNotFound"].contains(error.error) {}
+    }
+
     /// The gadget's id (its folder), which keys its personal space.
     static func personalKey(_ store: GadgetDataStore) -> String {
         store.directory.lastPathComponent

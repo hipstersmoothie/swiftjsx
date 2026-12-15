@@ -69,6 +69,26 @@ import SwiftJSXAtproto
         try await spaces.delete(space)
     }
 
+    /// Deleting a gadget deletes its data space from the PDS too (privacy policy, App Review).
+    @Test func deletingAGadgetDeletesItsSpace() async throws {
+        let network = try await DevNetwork.load()
+        let alice = network.accounts[0]
+        let gadget = "local.del\(UUID().uuidString.prefix(6).lowercased())"
+        let phone = store("phone", gadget: gadget)
+        try phone.put("todo", value: ["title": "Secret", "done": false])
+        let session = try await network.login(alice)
+        let sync = DataSync(resolver: network.resolver)
+        sync.setAccount(session, did: alice.did, handle: alice.handle)
+        try await sync.sync(phone)
+        let space = SpaceRef(authority: alice.did, type: DataSync.spaceType, skey: gadget)
+        let spaces = Spaces(account: session, resolver: network.resolver)
+        #expect(try await spaces.list(type: DataSync.spaceType).contains(space))
+        try await sync.deleteRemoteData(phone)
+        #expect(try await !spaces.list(type: DataSync.spaceType).contains(space))
+        // Again (already gone): not an error.
+        try await sync.deleteRemoteData(phone)
+    }
+
     @Test func aGroupSharesAGadgetsDataAndEveryoneEditsIt() async throws {
         let network = try await DevNetwork.load()
         let (alice, bob, carol) = (network.accounts[0], network.accounts[1], network.accounts[2])

@@ -395,6 +395,16 @@ final class Library {
 
     func delete(_ app: MiniApp) {
         account.forgetInstall(app)
+        // Signed in, its data is also a space on the user's PDS: delete that too.
+        if account.isSignedIn {
+            let store = GadgetDataStore.at(storage.dataDirectory(for: app))
+            let name = app.manifest.name
+            Task { [account] in
+                do { try await account.dataSync.deleteRemoteData(store) } catch {
+                    alert = "Deleted \(name) from this phone, but couldn't delete its data from your account: \(error.localizedDescription)"
+                }
+            }
+        }
         do {
             try storage.uninstall(app)
             storage.removeChat(for: app.id)
