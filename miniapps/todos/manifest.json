@@ -10,5 +10,17 @@
   },
   "main": "App.tsx",
   "permissions": [],
-  "network": []
+  "network": [],
+  "widgets": [
+    {
+      "id": "today",
+      "title": "Today",
+      "description": "What's due today",
+      "families": [
+        "small",
+        "medium",
+        "large"
+      ]
+    }
+  ]
 }

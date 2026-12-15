@@ -179,5 +179,6 @@ function SearchResults({ query, scope, today }: { query: string; scope: SearchSc
   );
 }
 
-// The mini-app's root component (the host renders it).
+// The mini-app's root component (the host renders it), and its widgets.
 export default TodosApp;
+export { widgets } from "./Widgets";

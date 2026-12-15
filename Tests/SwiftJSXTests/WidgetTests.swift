@@ -1,0 +1,160 @@
+import Foundation
+import SwiftUI
+import Testing
+@testable import SwiftJSX
+import SwiftJSXCompiler
+import SwiftJSXHost
+
+/// Widgets rendered ahead of time: the host runs a gadget's widget in its
+/// sandbox, writes the trees, and the extension draws them with no JavaScript.
+@MainActor
+@Suite(.serialized) struct WidgetTests {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("SwiftJSXWidgets-\(UUID().uuidString)")
+
+    @Test func theTodosWidgetShowsWhatsDueToday() async throws {
+        let app = try MiniApp.load(from: MiniAppTests.folder.appendingPathComponent("todos"))
+        #expect(app.manifest.widgets.map(\.id) == ["today"])
+        let storage = HostStorage(root: root)
+        let compiler = GuestCompiler(mode: .production, cacheDirectory: storage.buildCache)
+        let start = ContinuousClock.now
+        let small = try await WidgetRenderer.render(app, widget: "today", family: "small", compiler: compiler, storage: storage)
+        let elapsed = ContinuousClock.now - start
+        #expect(small.entries.count == 1)
+        let text = small.entries[0].tree.allText
+        // The seed: two todos due today and one overdue.
+        #expect(text.contains("Today") && text.contains("3"), "\(text)")
+        #expect(text.contains("1 more"), "\(text)")
+        let large = try await WidgetRenderer.render(app, widget: "today", family: "large", compiler: compiler, storage: storage)
+        #expect(large.entries[0].tree.allText.contains("Buy groceries"))
+        #expect(!large.entries[0].tree.allText.contains("1 more"))
+        print("todos widget: first render \(elapsed) (build + run)")
+    }
+
+    @Test func aWidgetReadsTheGadgetsOwnStorage() async throws {
+        let app = MiniApp(manifest: MiniAppManifest(id: "dev.test.counter", name: "Counter",
+                                                    widgets: [WidgetDeclaration(id: "count", title: "Count")]),
+                          sources: ["App.tsx": """
+                          import { Text } from "swiftjsx";
+                          export default function App() {
+                            localStorage.setItem("count", "41");
+                            return <Text>set</Text>;
+                          }
+                          export const widgets = {
+                            count: ({ family }: { family: string }) => <Text>{`count ${localStorage.getItem("count") ?? "none"} ${family}`}</Text>,
+                          };
+                          """])
+        let storage = HostStorage(root: root)
+        let compiler = GuestCompiler(mode: .production)
+        let before = try await WidgetRenderer.render(app, widget: "count", family: "small", compiler: compiler, storage: storage)
+        #expect(before.entries.first?.tree.allText == ["count none small"])
+
+        let running = try await RunningMiniApp.launch(app, compiler: compiler, storage: storage)
+        #expect(await eventually { running.runtime.texts().contains("set") })
+        running.close()
+
+        let after = try await WidgetRenderer.render(app, widget: "count", family: "medium", compiler: compiler, storage: storage)
+        #expect(after.entries.first?.tree.allText == ["count 41 medium"])
+    }
+
+    @Test func aTimelineGivesOneTreePerEntry() async throws {
+        let app = MiniApp(manifest: MiniAppManifest(id: "dev.test.clock", name: "Clock",
+                                                    widgets: [WidgetDeclaration(id: "hours", title: "Hours", families: ["small", "medium"])]),
+                          sources: ["App.tsx": """
+                          import { Text, VStack } from "swiftjsx";
+                          export default function App() { return <Text>app</Text>; }
+                          export const widgets = {
+                            hours: {
+                              render: ({ label, date }: { label: string; date: Date }) => (
+                                <VStack><Text>{label}</Text><Text>{String(date.getTime() % 1000)}</Text></VStack>
+                              ),
+                              timeline: async ({ now }: { now: Date }) => {
+                                await new Promise((resolve) => setTimeout(resolve, 20));
+                                const base = Math.floor(now.getTime() / 1000) * 1000;
+                                return [2, 0, 1].map((h) => ({ date: base + h * 3600_000, props: { label: `+${h}h` } }));
+                              },
+                            },
+                          };
+                          """])
+        let timeline = try await WidgetRenderer.render(app, widget: "hours", family: "small", compiler: GuestCompiler(mode: .production),
+                                                       storage: HostStorage(root: root))
+        #expect(timeline.entries.map { $0.tree.allText.first } == ["+0h", "+1h", "+2h"], "\(timeline.entries.map { $0.tree.outline() })")
+        let gaps = zip(timeline.entries.dropFirst(), timeline.entries).map { $0.date.timeIntervalSince($1.date) }
+        #expect(gaps == [3600, 3600])
+        #expect(timeline.entries.allSatisfy { $0.tree.props["widgetDate"] == nil })
+    }
+
+    @Test func aMissingWidgetSaysWhatToExport() async throws {
+        let app = MiniApp(manifest: MiniAppManifest(id: "dev.test.nowidget", name: "No widget",
+                                                    widgets: [WidgetDeclaration(id: "today", title: "Today")]),
+                          sources: ["App.tsx": "export default function App() { return null; }\n"])
+        await #expect {
+            try await WidgetRenderer.render(app, widget: "today", family: "small", compiler: GuestCompiler(mode: .production), storage: HostStorage(root: root))
+        } throws: { error in
+            String(describing: error).contains("export const widgets = { today:")
+        }
+        await #expect(throws: WidgetRenderError.self) {
+            try await WidgetRenderer.render(app, widget: "other", family: "small", compiler: GuestCompiler(mode: .production), storage: HostStorage(root: root))
+        }
+    }
+
+    @Test func widgetDeclarationsAreChecked() throws {
+        let json = #"{ "id": "dev.test.w", "name": "W", "widgets": [{ "id": "a b", "title": "", "families": ["huge"] }, { "id": "ok", "title": "OK", "families": ["small"] }, { "id": "ok", "title": "Again", "families": ["large"] }] }"#
+        let manifest = try JSONDecoder().decode(MiniAppManifest.self, from: Data(json.utf8))
+        let problems = manifest.problems()
+        #expect(problems.count == 4, "\(problems)")
+        #expect(problems.contains { $0.contains("\"a b\" must be an identifier") })
+        #expect(problems.contains { $0.contains("family \"huge\"") })
+        #expect(problems.contains { $0.contains("declared twice") })
+        // No widgets: the key stays out of manifest.json.
+        let plain = try JSONEncoder().encode(MiniAppManifest(id: "dev.test.plain", name: "Plain"))
+        #expect(!String(decoding: plain, as: UTF8.self).contains("widgets"))
+    }
+
+    @Test func aTreeDrawsTheSameWithoutARuntime() async throws {
+        let build = try await GuestCompiler(mode: .production).build(files: ["main.tsx": """
+        import { render, VStack, HStack, Text, Image, Spacer } from "swiftjsx";
+        render(
+          <VStack alignment="leading" spacing={8} padding={12} background="orange">
+            <HStack><Image systemName="flame.fill" foregroundStyle="white" /><Text font="headline" bold>Streak {12}</Text><Spacer /></HStack>
+            <Text font="caption" foregroundStyle="secondary" lineLimit={1}>days in a row</Text>
+          </VStack>
+        );
+        """], entry: "main.tsx")
+        let tree = try await JSXRuntime.renderHeadless(app: try #require(build.bundle))
+        // Rebuilt as nodes, it's the same tree.
+        #expect(Node.rebuilt(from: tree).snapshot() == tree)
+        // Through JSON, as the extension reads it.
+        let decoded = try JSONDecoder().decode(ViewTreeNode.self, from: JSONEncoder().encode(tree))
+        #expect(decoded == tree)
+        let renderer = ImageRenderer(content: StaticTreeView(decoded).frame(width: 170, height: 170))
+        let image = try #require(renderer.cgImage)
+        #expect(image.width == 170 && image.height == 170)
+        #expect(Self.hasOrange(image))
+    }
+
+    @Test func theShelfKeepsTimelinesAndTheIndex() throws {
+        let shelf = WidgetShelf(root: root.appendingPathComponent("shelf"))
+        let item = WidgetShelf.Item(appID: "dev.test.a", appName: "A", widget: "today", title: "Today", families: ["small"], symbol: "star", color: "blue")
+        try shelf.setItems([item])
+        #expect(shelf.items() == [item])
+        let tree = ViewTreeNode(id: 1, type: "Text", text: "hi", props: [:], frame: nil, children: [])
+        try shelf.save(WidgetTimeline(appID: "dev.test.a", widget: "today", family: "small", entries: [.init(date: Date(), tree: tree)]))
+        try shelf.save(WidgetTimeline(appID: "dev.test.b", widget: "today", family: "small", entries: [.init(date: Date(), tree: tree)]))
+        #expect(shelf.timeline(appID: "dev.test.a", widget: "today", family: "small")?.entries.first?.tree == tree)
+        shelf.prune(keeping: ["dev.test.a"])
+        #expect(shelf.timeline(appID: "dev.test.b", widget: "today", family: "small") == nil)
+        #expect(shelf.timeline(appID: "dev.test.a", widget: "today", family: "small") != nil)
+    }
+
+    /// Whether any pixel is clearly orange (the background drew).
+    static func hasOrange(_ image: CGImage) -> Bool {
+        let width = image.width, height = image.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let context = CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return stride(from: 0, to: pixels.count, by: 4).contains { i in
+            pixels[i] > 200 && pixels[i + 1] > 100 && pixels[i + 1] < 190 && pixels[i + 2] < 60
+        }
+    }
+}

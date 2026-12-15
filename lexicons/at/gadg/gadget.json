@@ -20,6 +20,7 @@
           "permissions": { "type": "array", "maxLength": 50, "items": { "type": "string", "maxLength": 64 }, "description": "The capabilities it asks for, shown before install." },
           "network": { "type": "array", "maxLength": 50, "items": { "type": "string", "maxLength": 253 }, "description": "The hosts it may fetch from, shown before install." },
           "openURL": { "type": "string", "maxLength": 200 },
+          "widgets": { "type": "array", "maxLength": 8, "items": { "type": "ref", "ref": "#widget" }, "description": "Home Screen widgets it offers (rendered by the installing phone)." },
           "source": { "type": "blob", "accept": ["application/json"], "maxSize": 5000000, "description": "{\"files\": {\"<path>\": \"<text>\"}}: the TypeScript, compiled on the installing phone." },
           "preview": { "type": "blob", "accept": ["image/png", "image/jpeg"], "maxSize": 2000000 },
           "forkedFrom": { "type": "ref", "ref": "#spaceRecordRef" },
@@ -32,6 +33,16 @@
       "properties": {
         "symbol": { "type": "string", "maxLength": 100, "description": "An SF Symbol name." },
         "color": { "type": "string", "maxLength": 40 }
+      }
+    },
+    "widget": {
+      "type": "object",
+      "required": ["id", "title", "families"],
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "description": "Its key in the source's `export const widgets`." },
+        "title": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 200 },
+        "families": { "type": "array", "maxLength": 3, "items": { "type": "string", "knownValues": ["small", "medium", "large"], "maxLength": 16 } }
       }
     },
     "spaceRecordRef": {

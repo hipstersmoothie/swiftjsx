@@ -1,0 +1,104 @@
+import Foundation
+
+// Widget timelines as files: the host app renders them ahead of time (see
+// `WidgetRenderer` in SwiftJSXHost) and the widget extension draws them with
+// `StaticTreeView`. Both sides share these types, so they live in the engine,
+// which the extension links without ever starting JavaScriptCore.
+
+/// What a widget shows over time: one tree per entry, each from its date on.
+public struct WidgetTimeline: Codable, Sendable {
+    public struct Entry: Codable, Sendable {
+        public var date: Date
+        public var tree: ViewTreeNode
+
+        public init(date: Date, tree: ViewTreeNode) {
+            self.date = date
+            self.tree = tree
+        }
+    }
+
+    public var appID: String
+    public var widget: String
+    public var family: String
+    public var renderedAt: Date
+    public var entries: [Entry]
+
+    public init(appID: String, widget: String, family: String, renderedAt: Date = Date(), entries: [Entry]) {
+        self.appID = appID
+        self.widget = widget
+        self.family = family
+        self.renderedAt = renderedAt
+        self.entries = entries
+    }
+}
+
+/// Where the host leaves widget timelines for the extension (the App Group's
+/// container): `widgets/index.json` lists them, each timeline is its own file.
+public struct WidgetShelf: Sendable {
+    public let root: URL
+
+    public init(root: URL) {
+        self.root = root
+    }
+
+    /// The shelf in an App Group's container, if this process has the group.
+    public init?(appGroup: String) {
+        guard let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup) else { return nil }
+        root = container.appendingPathComponent("widgets", isDirectory: true)
+    }
+
+    /// One widget a gadget offers, for the widget's settings ("Todos: Today").
+    public struct Item: Codable, Sendable, Hashable, Identifiable {
+        public var appID: String
+        public var appName: String
+        public var widget: String
+        public var title: String
+        public var families: [String]
+        public var symbol: String?
+        public var color: String?
+        public var id: String { "\(appID)/\(widget)" }
+
+        public init(appID: String, appName: String, widget: String, title: String, families: [String], symbol: String?, color: String?) {
+            self.appID = appID
+            self.appName = appName
+            self.widget = widget
+            self.title = title
+            self.families = families
+            self.symbol = symbol
+            self.color = color
+        }
+    }
+
+    public func url(appID: String, widget: String, family: String) -> URL {
+        root.appendingPathComponent(appID, isDirectory: true).appendingPathComponent("\(widget).\(family).json")
+    }
+
+    public func items() -> [Item] {
+        (try? Data(contentsOf: root.appendingPathComponent("index.json")))
+            .flatMap { try? JSONDecoder().decode([Item].self, from: $0) } ?? []
+    }
+
+    public func setItems(_ items: [Item]) throws {
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try JSONEncoder().encode(items).write(to: root.appendingPathComponent("index.json"), options: .atomic)
+    }
+
+    public func timeline(appID: String, widget: String, family: String) -> WidgetTimeline? {
+        (try? Data(contentsOf: url(appID: appID, widget: widget, family: family)))
+            .flatMap { try? JSONDecoder().decode(WidgetTimeline.self, from: $0) }
+    }
+
+    public func save(_ timeline: WidgetTimeline) throws {
+        let url = url(appID: timeline.appID, widget: timeline.widget, family: timeline.family)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(timeline).write(to: url, options: .atomic)
+    }
+
+    /// Forgets the timelines of gadgets that aren't in `appIDs` any more.
+    public func prune(keeping appIDs: Set<String>) {
+        let folders = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey])) ?? []
+        for folder in folders where folder.hasDirectoryPath && !appIDs.contains(folder.lastPathComponent) {
+            try? FileManager.default.removeItem(at: folder)
+        }
+    }
+}

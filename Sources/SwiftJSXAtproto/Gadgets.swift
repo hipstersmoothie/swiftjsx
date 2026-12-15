@@ -125,6 +125,16 @@ public struct RemoteGadget: Sendable {
         ]
         if let description = try string("description", max: 1000) { json["description"] = description }
         if let openURL = try string("openURL", max: 200) { json["openURL"] = openURL }
+        if let widgets = object["widgets"] {
+            guard let list = widgets as? [[String: Any]], list.count <= 8 else { throw GadgetError.badRecord("widgets") }
+            json["widgets"] = try list.map { widget -> [String: Any] in
+                guard let id = widget["id"] as? String, id.count <= 64, let title = widget["title"] as? String, title.count <= 100,
+                      let families = widget["families"] as? [String], families.count <= 3 else { throw GadgetError.badRecord("widgets") }
+                var out: [String: Any] = ["id": id, "title": title, "families": families.map { String($0.prefix(16)) }]
+                if let description = widget["description"] as? String { out["description"] = String(description.prefix(200)) }
+                return out
+            }
+        }
         let fork = (object["forkedFrom"] as? [String: Any]).flatMap { ref -> GadgetVersion? in
             guard let uri = ref["uri"] as? String, let cid = ref["cid"] as? String, SpaceRecordURI(uri) != nil else { return nil }
             return GadgetVersion(uri: uri, cid: cid)
@@ -252,6 +262,13 @@ public struct Gadgets: Sendable {
         if !icon.isEmpty { record["icon"] = icon }
         if let description = m.description { record["description"] = description }
         if let openURL = m.openURL { record["openURL"] = openURL }
+        if !m.widgets.isEmpty {
+            record["widgets"] = m.widgets.map { widget -> [String: Any] in
+                var out: [String: Any] = ["id": widget.id, "title": widget.title, "families": widget.families]
+                if let description = widget.description { out["description"] = description }
+                return out
+            }
+        }
         if let preview, preview.count <= Gadgat.maxPreviewBytes {
             record["preview"] = try await spaces.uploadBlob(preview, mimeType: preview.starts(with: [0x89, 0x50]) ? "image/png" : "image/jpeg")
         }

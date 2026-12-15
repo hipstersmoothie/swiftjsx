@@ -1,0 +1,36 @@
+// Home Screen widgets (declared in manifest.json). The host renders them ahead
+// of time from the same store the app uses, so they show the real todos.
+import { VStack, HStack, Text, Image, Spacer } from "swiftjsx";
+import { startOfToday } from "date-fns";
+import { useTodos, inScope, sortTodos } from "./store";
+
+type WidgetProps = { family: "small" | "medium" | "large"; date: Date };
+
+function TodayWidget({ family }: WidgetProps) {
+  const todos = useTodos((s) => s.todos);
+  const today = startOfToday().getTime();
+  const due = sortTodos(todos.filter((t) => !t.done && inScope(t, { kind: "today" }, today)));
+  const shown = due.slice(0, family === "large" ? 9 : family === "medium" ? 3 : 2);
+  return (
+    <VStack alignment="leading" spacing={6} frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "topLeading" }}>
+      <HStack>
+        <Image systemName="calendar" foregroundStyle="blue" />
+        <Text font="headline">Today</Text>
+        <Spacer />
+        <Text font="title2" bold foregroundStyle="blue">{due.length}</Text>
+      </HStack>
+      {shown.map((todo) => (
+        <HStack key={todo.id} spacing={6}>
+          <Image systemName={todo.flagged ? "flag.fill" : "circle"} foregroundStyle={todo.flagged ? "orange" : "secondary"} font="caption" />
+          <Text font="subheadline" lineLimit={1}>{todo.title}</Text>
+        </HStack>
+      ))}
+      {due.length === 0 ? <Text font="subheadline" foregroundStyle="secondary">Nothing due today</Text> : null}
+      {due.length > shown.length ? <Text font="caption" foregroundStyle="secondary">{`${due.length - shown.length} more`}</Text> : null}
+    </VStack>
+  );
+}
+
+export const widgets = {
+  today: { render: TodayWidget },
+};

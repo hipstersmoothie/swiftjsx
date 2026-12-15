@@ -112,7 +112,8 @@ extension AtprotoNetworkTests {
         // Alice publishes into a new audience and shares it with Bob.
         let audience = try await alice.createAudience("Friends \(UUID().uuidString.prefix(6))")
         #expect(try await alice.audiences().contains(audience))
-        let app = MiniApp(manifest: MiniAppManifest(id: "com.alice.tip", name: "Tip", permissions: [.notifications], network: ["api.example.com"]),
+        let app = MiniApp(manifest: MiniAppManifest(id: "com.alice.tip", name: "Tip", permissions: [.notifications], network: ["api.example.com"],
+                                                    widgets: [WidgetDeclaration(id: "today", title: "Today", families: ["small", "medium"])]),
                           sources: ["App.tsx": "export default function App() { return null }", "ui/Row.tsx": "export const Row = 1"])
         let preview = Data([0x89, 0x50, 0x4e, 0x47] + (0..<64).map { _ in UInt8.random(in: 0...255) })
         let (link, v1) = try await alice.publish(app, to: audience, preview: preview)
@@ -131,6 +132,7 @@ extension AtprotoNetworkTests {
         let remote = try #require(sharedWithBob.first { $0.link == link })
         #expect(remote.cid == v1.cid && remote.manifest.id == RemoteGadget.installID(link))
         #expect(remote.manifest.permissions == [.notifications] && remote.manifest.network == ["api.example.com"])
+        #expect(remote.manifest.widgets == app.manifest.widgets)
         let (installed, gotPreview) = try await bob.download(remote)
         #expect(installed.sources == app.sources && gotPreview == preview)
         #expect(try await bob.update(for: v1) == nil, "no update yet")
