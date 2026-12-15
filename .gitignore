@@ -17,3 +17,7 @@ dist/
 # The host app (generate with xcodegen; only project.yml is committed)
 Apps/Host/*.xcodeproj/
 Apps/Host/build/
+
+# Built by scripts/build-gadgetnet.sh
+Native/gadgetnet/target/
+Native/GadgetNetFFI.xcframework/

@@ -1,5 +1,14 @@
 // swift-tools-version: 6.0
+import Foundation
 import PackageDescription
+
+// Multiplayer (iroh, in Rust) links only once scripts/build-gadgetnet.sh has
+// built Native/GadgetNetFFI.xcframework; without it, rooms report that
+// multiplayer isn't built in, and everything else works.
+let gadgetNetBuilt = FileManager.default.fileExists(
+    atPath: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .appendingPathComponent("Native/GadgetNetFFI.xcframework/Info.plist").path)
+let gadgetNet: [Target.Dependency] = gadgetNetBuilt ? ["GadgetNet"] : []
 
 let package = Package(
     name: "SwiftJSX",
@@ -14,6 +23,8 @@ let package = Package(
         .library(name: "SwiftJSXAgent", targets: ["SwiftJSXAgent"]),
         // gadg.at on AT Protocol: OAuth from the phone, spaces, publishing and installing gadgets.
         .library(name: "SwiftJSXAtproto", targets: ["SwiftJSXAtproto"]),
+        // Multiplayer rooms over iroh: only the app links it (`SwiftJSXMultiplayer.install()`).
+        .library(name: "SwiftJSXMultiplayer", targets: ["SwiftJSXMultiplayer"]),
     ],
     dependencies: [
         // Lottie animations (`<Lottie>`): the prebuilt xcframework, so it resolves fast.
@@ -34,10 +45,21 @@ let package = Package(
         .target(name: "SwiftJSXHost", dependencies: ["SwiftJSX", "SwiftJSXCompiler"], resources: [.copy("Resources/lexicons")]),
         .target(name: "SwiftJSXAgent", dependencies: ["SwiftJSX", "SwiftJSXCompiler", "SwiftJSXHost"], resources: [.copy("Resources/agent")]),
         .target(name: "SwiftJSXAtproto", dependencies: ["SwiftJSXHost"]),
+        .target(name: "SwiftJSXMultiplayer", dependencies: ["SwiftJSX"] + gadgetNet),
         .executableTarget(name: "Demo", dependencies: ["SwiftJSX"]),
         // The agent's eval set, run on a Mac with a real model: `swift run AgentEval --help`.
         .executableTarget(name: "AgentEval", dependencies: ["SwiftJSX", "SwiftJSXHost", "SwiftJSXAgent", "SwiftJSXAtproto"]),
-        .testTarget(name: "SwiftJSXTests", dependencies: ["SwiftJSX", "SwiftJSXCompiler", "SwiftJSXHost", "SwiftJSXAgent", "SwiftJSXAtproto"]),
+        .testTarget(name: "SwiftJSXTests", dependencies: ["SwiftJSX", "SwiftJSXCompiler", "SwiftJSXHost", "SwiftJSXAgent", "SwiftJSXAtproto", "SwiftJSXMultiplayer"]),
     ],
     cxxLanguageStandard: .cxx20
 )
+
+if gadgetNetBuilt {
+    package.targets += [
+        .binaryTarget(name: "gadgetnetFFI", path: "Native/GadgetNetFFI.xcframework"),
+        // uniffi's generated bindings for Native/gadgetnet.
+        .target(name: "GadgetNet", dependencies: ["gadgetnetFFI"],
+                swiftSettings: [.swiftLanguageMode(.v5)],
+                linkerSettings: [.linkedFramework("SystemConfiguration"), .linkedFramework("Security"), .linkedFramework("Network"), .linkedLibrary("resolv")]),
+    ]
+}
