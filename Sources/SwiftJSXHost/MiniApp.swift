@@ -52,12 +52,19 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
     public var widgets: [WidgetDeclaration]
     /// Actions it offers to Shortcuts and Siri (each one also exported from `main`: `export const actions`).
     public var actions: [ActionDeclaration]
+    /// Its own record types (`useCollection("todo")`): name → a lexicon object def
+    /// (`{ "type": "object", "required": [...], "properties": {...} }`).
+    public var data: [String: JSONValue]
+    /// Existing lexicons it uses, NSID → "read" (public records, anyone's),
+    /// "write" (private records in its data space) or "publish" (public records
+    /// in the user's repo, like posting to Bluesky; the user grants it).
+    public var lexicons: [String: LexiconAccess]
 
     public init(id: String, name: String, version: String = "1.0.0", description: String? = nil,
                 sdkVersion: Int = MiniAppManifest.currentSDKVersion, icon: Icon = Icon(symbol: "app", color: "blue"),
                 main: String = "App.tsx", permissions: [GuestCapability] = [], network: [String] = [],
                 openURL: String? = nil, forkedFrom: String? = nil, widgets: [WidgetDeclaration] = [],
-                actions: [ActionDeclaration] = []) {
+                actions: [ActionDeclaration] = [], data: [String: JSONValue] = [:], lexicons: [String: LexiconAccess] = [:]) {
         self.id = id
         self.name = name
         self.version = version
@@ -71,6 +78,8 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
         self.forkedFrom = forkedFrom
         self.widgets = widgets
         self.actions = actions
+        self.data = data
+        self.lexicons = lexicons
     }
 
     public init(from decoder: Decoder) throws {
@@ -91,6 +100,10 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
         forkedFrom = try c.decodeIfPresent(String.self, forKey: .forkedFrom)
         widgets = try c.decodeIfPresent([WidgetDeclaration].self, forKey: .widgets) ?? []
         actions = try c.decodeIfPresent([ActionDeclaration].self, forKey: .actions) ?? []
+        data = try c.decodeIfPresent([String: JSONValue].self, forKey: .data) ?? [:]
+        let access = try c.decodeIfPresent([String: String].self, forKey: .lexicons) ?? [:]
+        lexicons = access.compactMapValues(LexiconAccess.init(rawValue:))
+        unknownLexiconAccess = access.filter { LexiconAccess(rawValue: $0.value) == nil }
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -108,13 +121,16 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
         try c.encodeIfPresent(forkedFrom, forKey: .forkedFrom)
         if !widgets.isEmpty { try c.encode(widgets, forKey: .widgets) }
         if !actions.isEmpty { try c.encode(actions, forKey: .actions) }
+        if !data.isEmpty { try c.encode(data, forKey: .data) }
+        if !lexicons.isEmpty { try c.encode(lexicons.mapValues(\.rawValue), forKey: .lexicons) }
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, version, description, sdkVersion, icon, main, permissions, network, openURL, forkedFrom, widgets, actions
+        case id, name, version, description, sdkVersion, icon, main, permissions, network, openURL, forkedFrom, widgets, actions, data, lexicons
     }
 
     private var unknownPermissions: [String] = []
+    private var unknownLexiconAccess: [String: String] = [:]
 
     /// What's wrong with it, in words for the agent ("permissions: \"camera\" isn't one of …").
     public func problems() -> [String] {
@@ -133,11 +149,29 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
         if icon.symbol == nil && icon.image == nil { out.append("icon: needs a \"symbol\" or an \"image\"") }
         out += WidgetDeclaration.problems(widgets)
         out += ActionDeclaration.problems(actions)
+        for (name, value) in unknownLexiconAccess.sorted(by: { $0.key < $1.key }) {
+            out.append("lexicons.\(name): \"\(value)\" must be \"read\", \"write\" or \"publish\"")
+        }
+        for nsid in lexicons.keys.sorted() where !Lexicon.isNSID(nsid) {
+            out.append("lexicons: \"\(nsid)\" isn't an NSID (like \"app.bsky.feed.post\")")
+        }
+        out += DataSchema.problems(data)
         return out
     }
 
     /// The policy its runtime enforces, with its storage in `storageDirectory`.
+    /// Its data store (`useCollection`) is the one for `storageDirectory`, set to
+    /// this manifest's record types.
     public func policy(storageDirectory: URL) -> GuestPolicy {
+        let store = GadgetDataStore.at(storageDirectory)
+        store.configure(self)
+        var policy = basePolicy(storageDirectory: storageDirectory)
+        policy.bridge = GuestBridgeRef(store)
+        return policy
+    }
+
+    /// The policy without its data store (to compare two manifests without touching it).
+    public func basePolicy(storageDirectory: URL) -> GuestPolicy {
         GuestPolicy(
             appID: id,
             storageDirectory: storageDirectory,
@@ -147,11 +181,25 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
         )
     }
 
+    /// The generated `gadget-data.d.ts` for the checker (nil: the app declares no data or lexicons).
+    public static let dataTypesFile = "gadget-data.d.ts"
+
+
     static func isHostPattern(_ host: String) -> Bool {
         let name = host.hasPrefix("*.") ? String(host.dropFirst(2)) : host
         return !name.isEmpty && name.unicodeScalars.allSatisfy { CharacterSet.alphanumerics.contains($0) && $0.isASCII || "-.".unicodeScalars.contains($0) }
             && !name.hasPrefix(".") && !name.hasSuffix(".")
     }
+}
+
+/// How a gadget uses an existing lexicon (manifest.json's `lexicons`).
+public enum LexiconAccess: String, Codable, Sendable, Hashable, CaseIterable {
+    /// Read public records of it (anyone's, like "my latest Bluesky posts"), and its records in the gadget's space.
+    case read
+    /// Read, and write private records of it into the gadget's data space.
+    case write
+    /// Read, and write public records into the user's repo (posting to Bluesky). The user grants it.
+    case publish
 }
 
 /// A mini-app package: `manifest.json` plus its TypeScript in `source/`.

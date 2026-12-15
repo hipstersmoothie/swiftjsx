@@ -242,7 +242,7 @@
                       });
                       return value;
                     },
-                    useEffect: function useEffect7(create) {
+                    useEffect: function useEffect8(create) {
                       nextHook();
                       hookLog.push({
                         displayName: null,
@@ -330,7 +330,7 @@
                       });
                       return initialValue;
                     },
-                    useState: function useState11(initialState) {
+                    useState: function useState12(initialState) {
                       var hook = nextHook();
                       initialState = null !== hook ? hook.memoizedState : "function" === typeof initialState ? initialState() : initialState;
                       hookLog.push({
@@ -382,7 +382,7 @@
                       return [stateHook, function() {
                       }];
                     },
-                    useSyncExternalStore: function useSyncExternalStore4(subscribe3, getSnapshot) {
+                    useSyncExternalStore: function useSyncExternalStore5(subscribe3, getSnapshot) {
                       subscribe3 = nextHook();
                       nextHook();
                       getSnapshot = null !== subscribe3 ? subscribe3.memoizedState : getSnapshot();
@@ -410,18 +410,18 @@
                       return hook;
                     },
                     useHostTransitionStatus: function useHostTransitionStatus() {
-                      var status = readContext({
+                      var status2 = readContext({
                         _currentValue: null
                       });
                       hookLog.push({
                         displayName: null,
                         primitive: "HostTransitionStatus",
                         stackError: Error(),
-                        value: status,
+                        value: status2,
                         debugInfo: null,
                         dispatcherHookName: "HostTransitionStatus"
                       });
-                      return status;
+                      return status2;
                     },
                     useFormState: function useFormState(action, initialState) {
                       var hook = nextHook();
@@ -8685,9 +8685,9 @@
                     var debugInfo = node._debugInfo;
                     if (debugInfo) {
                       for (var i = debugInfo.length - 1; i >= 0; i--) {
-                        var entry = debugInfo[i];
-                        if (typeof entry.name === "string") {
-                          info += describeDebugInfoFrame(entry.name, entry.env);
+                        var entry2 = debugInfo[i];
+                        if (typeof entry2.name === "string") {
+                          info += describeDebugInfoFrame(entry2.name, entry2.env);
                         }
                       }
                     }
@@ -8786,14 +8786,14 @@
                   return;
                 }
                 if (src_isArray(data)) {
-                  data.forEach(function(entry) {
-                    if (entry == null) {
+                  data.forEach(function(entry2) {
+                    if (entry2 == null) {
                       return;
                     }
-                    if (src_isArray(entry)) {
-                      crawlData(entry, sources, resolvedStyles);
+                    if (src_isArray(entry2)) {
+                      crawlData(entry2, sources, resolvedStyles);
                     } else {
-                      crawlObjectProperties(entry, sources, resolvedStyles);
+                      crawlObjectProperties(entry2, sources, resolvedStyles);
                     }
                   });
                 } else {
@@ -8801,10 +8801,10 @@
                 }
                 resolvedStyles = Object.fromEntries(Object.entries(resolvedStyles).sort());
               }
-              function crawlObjectProperties(entry, sources, resolvedStyles) {
-                var keys = Object.keys(entry);
+              function crawlObjectProperties(entry2, sources, resolvedStyles) {
+                var keys = Object.keys(entry2);
                 keys.forEach(function(key) {
-                  var value = entry[key];
+                  var value = entry2[key];
                   if (typeof value === "string") {
                     if (key === value) {
                       sources.add(key);
@@ -9835,8 +9835,8 @@
                     operations[i++] = root2.id;
                   }
                   operations[i++] = pendingStringTableLength;
-                  pendingStringTable.forEach(function(entry, stringKey) {
-                    var encodedString = entry.encodedString;
+                  pendingStringTable.forEach(function(entry2, stringKey) {
+                    var encodedString = entry2.encodedString;
                     var length = encodedString.length;
                     operations[i++] = length;
                     for (var j2 = 0; j2 < length; j2++) {
@@ -9984,11 +9984,11 @@
                   var isRoot = fiber.tag === HostRoot;
                   var fiberInstance;
                   if (isRoot) {
-                    var entry = rootToFiberInstanceMap.get(fiber.stateNode);
-                    if (entry === void 0) {
+                    var entry2 = rootToFiberInstanceMap.get(fiber.stateNode);
+                    if (entry2 === void 0) {
                       throw new Error("The root should have been registered at this point");
                     }
-                    fiberInstance = entry;
+                    fiberInstance = entry2;
                   } else {
                     fiberInstance = createFiberInstance(fiber);
                   }
@@ -13414,27 +13414,27 @@
                   if (typeof setErrorHandler !== "function") {
                     throw new Error("Expected overrideError() to not get called for earlier React versions.");
                   }
-                  var status = forceErrorForFibers.get(fiber);
-                  if (status === false) {
+                  var status2 = forceErrorForFibers.get(fiber);
+                  if (status2 === false) {
                     forceErrorForFibers.delete(fiber);
                     if (forceErrorForFibers.size === 0) {
                       setErrorHandler(shouldErrorFiberAlwaysNull);
                     }
                     return false;
                   }
-                  if (status === void 0 && fiber.alternate !== null) {
-                    status = forceErrorForFibers.get(fiber.alternate);
-                    if (status === false) {
+                  if (status2 === void 0 && fiber.alternate !== null) {
+                    status2 = forceErrorForFibers.get(fiber.alternate);
+                    if (status2 === false) {
                       forceErrorForFibers.delete(fiber.alternate);
                       if (forceErrorForFibers.size === 0) {
                         setErrorHandler(shouldErrorFiberAlwaysNull);
                       }
                     }
                   }
-                  if (status === void 0) {
+                  if (status2 === void 0) {
                     return null;
                   }
-                  return status;
+                  return status2;
                 }
                 function overrideError(id, forceError) {
                   if (typeof setErrorHandler !== "function" || typeof scheduleUpdate !== "function") {
@@ -15803,7 +15803,7 @@
                 if (hook == null) {
                   return;
                 }
-                var _ref = options || {}, _ref$host = _ref.host, host3 = _ref$host === void 0 ? "localhost" : _ref$host, nativeStyleEditorValidAttributes = _ref.nativeStyleEditorValidAttributes, _ref$path = _ref.path, path = _ref$path === void 0 ? "" : _ref$path, _ref$useHttps = _ref.useHttps, useHttps = _ref$useHttps === void 0 ? false : _ref$useHttps, _ref$port = _ref.port, port = _ref$port === void 0 ? 8097 : _ref$port, websocket = _ref.websocket, _ref$resolveRNStyle = _ref.resolveRNStyle, resolveRNStyle = _ref$resolveRNStyle === void 0 ? null : _ref$resolveRNStyle, _ref$retryConnectionD = _ref.retryConnectionDelay, retryConnectionDelay = _ref$retryConnectionD === void 0 ? 2e3 : _ref$retryConnectionD, _ref$isAppActive = _ref.isAppActive, isAppActive = _ref$isAppActive === void 0 ? function() {
+                var _ref = options || {}, _ref$host = _ref.host, host4 = _ref$host === void 0 ? "localhost" : _ref$host, nativeStyleEditorValidAttributes = _ref.nativeStyleEditorValidAttributes, _ref$path = _ref.path, path = _ref$path === void 0 ? "" : _ref$path, _ref$useHttps = _ref.useHttps, useHttps = _ref$useHttps === void 0 ? false : _ref$useHttps, _ref$port = _ref.port, port = _ref$port === void 0 ? 8097 : _ref$port, websocket = _ref.websocket, _ref$resolveRNStyle = _ref.resolveRNStyle, resolveRNStyle = _ref$resolveRNStyle === void 0 ? null : _ref$resolveRNStyle, _ref$retryConnectionD = _ref.retryConnectionDelay, retryConnectionDelay = _ref$retryConnectionD === void 0 ? 2e3 : _ref$retryConnectionD, _ref$isAppActive = _ref.isAppActive, isAppActive = _ref$isAppActive === void 0 ? function() {
                   return true;
                 } : _ref$isAppActive, onSettingsUpdated = _ref.onSettingsUpdated, _ref$isReloadAndProfi = _ref.isReloadAndProfileSupported, isReloadAndProfileSupported = _ref$isReloadAndProfi === void 0 ? getIsReloadAndProfileSupported() : _ref$isReloadAndProfi, isProfiling = _ref.isProfiling, onReloadAndProfile2 = _ref.onReloadAndProfile, onReloadAndProfileFlagsReset2 = _ref.onReloadAndProfileFlagsReset;
                 var protocol = useHttps ? "wss" : "ws";
@@ -15829,7 +15829,7 @@
                   }
                 }
                 var messageListeners = [];
-                var uri = protocol + "://" + host3 + ":" + port + prefixedPath;
+                var uri = protocol + "://" + host4 + ":" + port + prefixedPath;
                 var ws = websocket ? websocket : new window.WebSocket(uri);
                 ws.onclose = handleClose;
                 ws.onerror = handleFailed;
@@ -19589,11 +19589,11 @@
               var debugInfo = workInProgress2._debugInfo;
               if (debugInfo)
                 for (var i = debugInfo.length - 1; 0 <= i; i--) {
-                  var entry = debugInfo[i];
-                  if ("string" === typeof entry.name) {
+                  var entry2 = debugInfo[i];
+                  if ("string" === typeof entry2.name) {
                     var JSCompiler_temp_const = info;
                     a: {
-                      var name = entry.name, env = entry.env, location = entry.debugLocation;
+                      var name = entry2.name, env = entry2.env, location = entry2.debugLocation;
                       if (null != location) {
                         var childStack = formatOwnerStack(location), idx = childStack.lastIndexOf("\n"), lastLine = -1 === idx ? childStack : childStack.slice(idx + 1);
                         if (-1 !== lastLine.indexOf(name)) {
@@ -33050,13 +33050,13 @@
     dispatchEvent(event) {
       event.target ?? (event.target = this);
       event.currentTarget = this;
-      for (const entry of [...this[listeners].get(event.type) ?? []]) {
-        if (entry.once) this.removeEventListener(event.type, entry.listener, {
-          capture: entry.capture
+      for (const entry2 of [...this[listeners].get(event.type) ?? []]) {
+        if (entry2.once) this.removeEventListener(event.type, entry2.listener, {
+          capture: entry2.capture
         });
         try {
-          if (typeof entry.listener === "function") entry.listener.call(this, event);
-          else entry.listener.handleEvent(event);
+          if (typeof entry2.listener === "function") entry2.listener.call(this, event);
+          else entry2.listener.handleEvent(event);
         } catch (error) {
           reportError2(error);
         }
@@ -34324,9 +34324,9 @@ Content-Type: ${value.type || "application/octet-stream"}\r
       response.type = "error";
       return response;
     }
-    static redirect(url, status = 302) {
+    static redirect(url, status2 = 302) {
       return new _Response(null, {
-        status,
+        status: status2,
         headers: {
           location: String(url)
         }
@@ -34922,11 +34922,11 @@ Content-Type: ${value.type || "application/octet-stream"}\r
   var import_react_devtools_core = __toESM(require_backend(), 1);
   (0, import_react_devtools_core.initialize)();
   var connected = false;
-  globalThis.__swiftjsx_connectDevTools = (host3, port = 8097) => {
+  globalThis.__swiftjsx_connectDevTools = (host4, port = 8097) => {
     if (connected) return;
     connected = true;
     (0, import_react_devtools_core.connectToDevTools)({
-      host: host3,
+      host: host4,
       port,
       retryConnectionDelay: 3e3
     });
@@ -35057,6 +35057,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     ZStack: () => ZStack,
     canOpenURL: () => canOpenURL,
     cancelAnimation: () => cancelAnimation,
+    collection: () => collection,
     configureToasts: () => configureToasts,
     createNavigationRef: () => createNavigationRef,
     defineActions: () => defineActions,
@@ -35070,6 +35071,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     isNativeAvailable: () => isNativeAvailable,
     keepAlive: () => keepAlive,
     keepAwake: () => keepAwake,
+    listPublicRecords: () => listPublicRecords,
     loadFont: () => loadFont,
     makeMutable: () => makeMutable,
     native: () => native,
@@ -35080,15 +35082,19 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     onMain: () => onMain,
     openURL: () => openURL,
     prefetchImage: () => prefetchImage,
+    publishRecord: () => publishRecord,
     render: () => render,
     runOnJS: () => runOnJS,
     share: () => share,
     speech: () => speech,
+    syncNow: () => syncNow,
     toJS: () => toJS,
     toast: () => toast,
+    unpublishRecord: () => unpublishRecord,
     useAnimatedReaction: () => useAnimatedReaction,
     useAnimatedStyle: () => useAnimatedStyle,
     useAppState: () => useAppState,
+    useCollection: () => useCollection,
     useColorScheme: () => useColorScheme,
     useDebouncedCallback: () => useDebouncedCallback,
     useDebouncedValue: () => useDebouncedValue,
@@ -35101,7 +35107,9 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     useNotificationListener: () => useNotificationListener,
     useNow: () => useNow,
     usePersistentState: () => usePersistentState,
+    usePublicRecords: () => usePublicRecords,
     useSharedValue: () => useSharedValue,
+    useSyncStatus: () => useSyncStatus,
     useToday: () => useToday,
     withAnimation: () => withAnimation,
     withDecay: () => withDecay,
@@ -36297,8 +36305,8 @@ ${e.stack}` : String(e);
   }
   var persisted = /* @__PURE__ */ new Map();
   function persistedEntry(key, initial, validate) {
-    let entry = persisted.get(key);
-    if (!entry) {
+    let entry2 = persisted.get(key);
+    if (!entry2) {
       let value = initial;
       try {
         const raw = g2.localStorage.getItem(key);
@@ -36309,13 +36317,13 @@ ${e.stack}` : String(e);
       } catch {
         value = initial;
       }
-      entry = {
+      entry2 = {
         value,
         listeners: /* @__PURE__ */ new Set()
       };
-      persisted.set(key, entry);
+      persisted.set(key, entry2);
     }
-    return entry;
+    return entry2;
   }
   function usePersistentState(key, initial, t0) {
     const $ = (0, import_compiler_runtime2.c)(16);
@@ -36344,22 +36352,22 @@ ${e.stack}` : String(e);
     } else {
       t2 = $[6];
     }
-    const entry = t2;
+    const entry2 = t2;
     let t3;
-    if ($[7] !== entry.listeners) {
+    if ($[7] !== entry2.listeners) {
       t3 = (listener) => {
-        entry.listeners.add(listener);
-        return () => entry.listeners.delete(listener);
+        entry2.listeners.add(listener);
+        return () => entry2.listeners.delete(listener);
       };
-      $[7] = entry.listeners;
+      $[7] = entry2.listeners;
       $[8] = t3;
     } else {
       t3 = $[8];
     }
     let t4;
-    if ($[9] !== entry.value) {
-      t4 = () => entry.value;
-      $[9] = entry.value;
+    if ($[9] !== entry2.value) {
+      t4 = () => entry2.value;
+      $[9] = entry2.value;
       $[10] = t4;
     } else {
       t4 = $[10];
@@ -36386,12 +36394,12 @@ ${e.stack}` : String(e);
     return t6;
   }
   function writePersisted(key, next) {
-    const entry = persisted.get(key);
-    const resolved = typeof next === "function" ? next(entry.value) : next;
-    if (Object.is(resolved, entry.value)) return;
-    entry.value = resolved;
+    const entry2 = persisted.get(key);
+    const resolved = typeof next === "function" ? next(entry2.value) : next;
+    if (Object.is(resolved, entry2.value)) return;
+    entry2.value = resolved;
     g2.localStorage.setItem(key, JSON.stringify(resolved));
-    entry.listeners.forEach((l) => l());
+    entry2.listeners.forEach((l) => l());
   }
   var cache = /* @__PURE__ */ new Map();
   function cached(kind, options, make) {
@@ -37963,13 +37971,13 @@ ${e.stack}` : String(e);
         }]));
       }
       n.NativeClass(Cls);
-      const entry = {
+      const entry2 = {
         cls: Cls,
         table,
         selectors: Object.keys(table)
       };
-      registry.set(name, entry);
-      return entry;
+      registry.set(name, entry2);
+      return entry2;
     };
     if (!existing) registry.set(name, {
       cls: null,
@@ -38007,20 +38015,20 @@ ${e.stack}` : String(e);
   var KeyValueObserver = defineNativeClass("SwiftJSXKeyValueObserver", {
     methods: {
       observeValueForKeyPathOfObjectChangeContext(keyPath, object) {
-        const entry = observations.find((o) => o.observer.isEqual(this));
-        if (!entry) return;
+        const entry2 = observations.find((o) => o.observer.isEqual(this));
+        if (!entry2) return;
         const value = object.valueForKey(keyPath);
-        onJS(() => entry.callback(value));
+        onJS(() => entry2.callback(value));
       }
     }
   });
   function observeKeyPath(object, keyPath, callback, options = {}) {
     const observer = keepAlive(KeyValueObserver.new());
-    const entry = {
+    const entry2 = {
       observer,
       callback
     };
-    observations.push(entry);
+    observations.push(entry2);
     const NEW = 1, INITIAL = 4;
     object.addObserverForKeyPathOptionsContext(observer, keyPath, options.initial === false ? NEW : NEW | INITIAL, null);
     let stopped = false;
@@ -38028,7 +38036,7 @@ ${e.stack}` : String(e);
       if (stopped) return;
       stopped = true;
       object.removeObserverForKeyPath(observer, keyPath);
-      observations.splice(observations.indexOf(entry), 1);
+      observations.splice(observations.indexOf(entry2), 1);
       observer.release();
     };
   }
@@ -38310,8 +38318,8 @@ ${e.stack}` : String(e);
     }
     return t12;
   }
-  function _temp25(entry) {
-    return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(NavigationPage, { children: entry.screen }, entry.key);
+  function _temp25(entry2) {
+    return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(NavigationPage, { children: entry2.screen }, entry2.key);
   }
   function _temp11(s_0) {
     return s_0.slice(0, -1);
@@ -38943,8 +38951,8 @@ ${e.stack}` : String(e);
     let t3;
     if ($[2] !== animation || $[3] !== leaving || $[4] !== onExitComplete) {
       t3 = () => {
-        for (const [key_0, entry] of leaving) {
-          if (entry.exiting || started.current.has(key_0)) {
+        for (const [key_0, entry2] of leaving) {
+          if (entry2.exiting || started.current.has(key_0)) {
             continue;
           }
           started.current.add(key_0);
@@ -39483,11 +39491,11 @@ ${e.stack}` : String(e);
   };
   function useNotificationListener(type, listener) {
     const $ = (0, import_compiler_runtime12.c)(6);
-    if ($[0] !== "bee0fed61b30845a1f3659111b5804811cad0bee53b0bb21f7ee3c50e749b753") {
+    if ($[0] !== "fc495a78aaf2fcfc5daf8d25aa84e50192d4d95872f2219c79aa077afeba2bf9") {
       for (let $i = 0; $i < 6; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "bee0fed61b30845a1f3659111b5804811cad0bee53b0bb21f7ee3c50e749b753";
+      $[0] = "fc495a78aaf2fcfc5daf8d25aa84e50192d4d95872f2219c79aa077afeba2bf9";
     }
     const latest = (0, import_react12.useRef)(listener);
     let t0;
@@ -39573,11 +39581,11 @@ ${e.stack}` : String(e);
   }
   function useKeepAwake(t0) {
     const $ = (0, import_compiler_runtime12.c)(4);
-    if ($[0] !== "bee0fed61b30845a1f3659111b5804811cad0bee53b0bb21f7ee3c50e749b753") {
+    if ($[0] !== "fc495a78aaf2fcfc5daf8d25aa84e50192d4d95872f2219c79aa077afeba2bf9") {
       for (let $i = 0; $i < 4; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "bee0fed61b30845a1f3659111b5804811cad0bee53b0bb21f7ee3c50e749b753";
+      $[0] = "fc495a78aaf2fcfc5daf8d25aa84e50192d4d95872f2219c79aa077afeba2bf9";
     }
     const active = t0 === void 0 ? true : t0;
     let t1;
@@ -39651,11 +39659,11 @@ ${e.stack}` : String(e);
   globalThis.navigator.geolocation = geolocation;
   function useGeolocation(t0) {
     const $ = (0, import_compiler_runtime12.c)(8);
-    if ($[0] !== "bee0fed61b30845a1f3659111b5804811cad0bee53b0bb21f7ee3c50e749b753") {
+    if ($[0] !== "fc495a78aaf2fcfc5daf8d25aa84e50192d4d95872f2219c79aa077afeba2bf9") {
       for (let $i = 0; $i < 8; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "bee0fed61b30845a1f3659111b5804811cad0bee53b0bb21f7ee3c50e749b753";
+      $[0] = "fc495a78aaf2fcfc5daf8d25aa84e50192d4d95872f2219c79aa077afeba2bf9";
     }
     let t1;
     if ($[1] !== t0) {
@@ -39839,6 +39847,317 @@ ${error.stack}` : String(error));
   // js/widgets.ts
   function defineWidgets(widgets) {
     return widgets;
+  }
+
+  // js/data.ts
+  var import_compiler_runtime14 = __toESM(require_compiler_runtime(), 1);
+  var import_react14 = __toESM(require_react(), 1);
+  function host3(name, args) {
+    if (typeof __host === "undefined") {
+      throw new Error("Gadget data (useCollection) only works in a gadget run by the gadg.at host.");
+    }
+    const reply = JSON.parse(__host.call(name, JSON.stringify(args ?? {})));
+    if ("error" in reply) throw new Error(reply.error);
+    return reply.ok;
+  }
+  var nextCallback2 = 1;
+  var pendingCalls = /* @__PURE__ */ new Map();
+  var listeningForResults = false;
+  function hostAsync(name, args) {
+    if (!listeningForResults) {
+      listeningForResults = true;
+      listen("hostResult", (payload) => {
+        const call = pendingCalls.get(payload.callback);
+        if (!call) return;
+        pendingCalls.delete(payload.callback);
+        if (payload.error !== void 0) call.reject(new Error(payload.error));
+        else call.resolve(payload.ok);
+      });
+    }
+    return new Promise((resolve, reject) => {
+      const callback = nextCallback2++;
+      pendingCalls.set(callback, {
+        resolve,
+        reject
+      });
+      try {
+        host3(name, {
+          ...args,
+          callback
+        });
+      } catch (error) {
+        pendingCalls.delete(callback);
+        reject(error);
+      }
+    });
+  }
+  var entries = /* @__PURE__ */ new Map();
+  var listeningForData = false;
+  function entry(name) {
+    let found = entries.get(name);
+    if (found) return found;
+    if (!listeningForData) {
+      listeningForData = true;
+      listen("data", (payload) => {
+        const changed = entries.get(payload.collection);
+        if (!changed) return;
+        changed.items = host3("data.list", {
+          collection: payload.collection
+        });
+        changed.listeners.forEach((l) => l());
+      });
+    }
+    const made = {
+      items: host3("data.list", {
+        collection: name
+      }),
+      listeners: /* @__PURE__ */ new Set(),
+      collection: void 0
+    };
+    const refresh = () => {
+      made.items = host3("data.list", {
+        collection: name
+      });
+      made.listeners.forEach((l) => l());
+    };
+    made.collection = {
+      get items() {
+        return made.items;
+      },
+      get: (id) => made.items.find((item) => item.id === id),
+      add(value) {
+        const item = host3("data.put", {
+          collection: name,
+          value
+        });
+        refresh();
+        return item.id;
+      },
+      put(id, value) {
+        host3("data.put", {
+          collection: name,
+          id,
+          value
+        });
+        refresh();
+      },
+      update(id, change) {
+        const current3 = made.items.find((item) => item.id === id);
+        if (!current3) throw new Error(`No ${name} with id "${id}".`);
+        const value = typeof change === "function" ? change(current3.value) : {
+          ...current3.value,
+          ...change
+        };
+        host3("data.put", {
+          collection: name,
+          id,
+          value
+        });
+        refresh();
+      },
+      remove(id) {
+        host3("data.remove", {
+          collection: name,
+          id
+        });
+        refresh();
+      }
+    };
+    entries.set(name, made);
+    return made;
+  }
+  function useCollection(name) {
+    const $ = (0, import_compiler_runtime14.c)(7);
+    if ($[0] !== "b459e9e639ce2c0b8419e07c74b58b4ba023d785bc5696b87dc878b0edff99f1") {
+      for (let $i = 0; $i < 7; $i += 1) {
+        $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
+      }
+      $[0] = "b459e9e639ce2c0b8419e07c74b58b4ba023d785bc5696b87dc878b0edff99f1";
+    }
+    let t0;
+    if ($[1] !== name) {
+      t0 = entry(name);
+      $[1] = name;
+      $[2] = t0;
+    } else {
+      t0 = $[2];
+    }
+    const e = t0;
+    let t1;
+    if ($[3] !== e.listeners) {
+      t1 = (listener) => {
+        e.listeners.add(listener);
+        return () => e.listeners.delete(listener);
+      };
+      $[3] = e.listeners;
+      $[4] = t1;
+    } else {
+      t1 = $[4];
+    }
+    let t2;
+    if ($[5] !== e.items) {
+      t2 = () => e.items;
+      $[5] = e.items;
+      $[6] = t2;
+    } else {
+      t2 = $[6];
+    }
+    (0, import_react14.useSyncExternalStore)(t1, t2);
+    return e.collection;
+  }
+  function collection(name) {
+    return entry(name).collection;
+  }
+  var status;
+  var statusListeners = /* @__PURE__ */ new Set();
+  var listeningForStatus = false;
+  function currentStatus() {
+    if (!listeningForStatus) {
+      listeningForStatus = true;
+      listen("dataStatus", (payload) => {
+        status = payload;
+        statusListeners.forEach((l) => l());
+      });
+    }
+    if (!status) status = host3("data.status", {});
+    return status;
+  }
+  function useSyncStatus() {
+    const $ = (0, import_compiler_runtime14.c)(1);
+    if ($[0] !== "b459e9e639ce2c0b8419e07c74b58b4ba023d785bc5696b87dc878b0edff99f1") {
+      for (let $i = 0; $i < 1; $i += 1) {
+        $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
+      }
+      $[0] = "b459e9e639ce2c0b8419e07c74b58b4ba023d785bc5696b87dc878b0edff99f1";
+    }
+    return (0, import_react14.useSyncExternalStore)(_temp16, currentStatus);
+  }
+  function _temp16(listener) {
+    statusListeners.add(listener);
+    return () => statusListeners.delete(listener);
+  }
+  function syncNow() {
+    host3("data.sync", {});
+  }
+  async function listPublicRecords(collection2, options = {}) {
+    return hostAsync("public.list", {
+      collection: collection2,
+      repo: options.repo ?? "self",
+      limit: options.limit ?? 50,
+      cursor: options.cursor
+    });
+  }
+  function usePublicRecords(collection2, t0) {
+    const $ = (0, import_compiler_runtime14.c)(16);
+    if ($[0] !== "b459e9e639ce2c0b8419e07c74b58b4ba023d785bc5696b87dc878b0edff99f1") {
+      for (let $i = 0; $i < 16; $i += 1) {
+        $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
+      }
+      $[0] = "b459e9e639ce2c0b8419e07c74b58b4ba023d785bc5696b87dc878b0edff99f1";
+    }
+    let t1;
+    if ($[1] !== t0) {
+      t1 = t0 === void 0 ? {} : t0;
+      $[1] = t0;
+      $[2] = t1;
+    } else {
+      t1 = $[2];
+    }
+    const options = t1;
+    let t2;
+    if ($[3] === /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel")) {
+      t2 = {
+        records: [],
+        loading: true,
+        error: null
+      };
+      $[3] = t2;
+    } else {
+      t2 = $[3];
+    }
+    const [state2, setState] = (0, import_react14.useState)(t2);
+    const [generation, setGeneration] = (0, import_react14.useState)(0);
+    const repo = options.repo ?? "self";
+    const limit = options.limit ?? 50;
+    let t3;
+    if ($[4] !== collection2 || $[5] !== limit || $[6] !== repo) {
+      t3 = () => {
+        let live2 = true;
+        setState(_temp28);
+        listPublicRecords(collection2, {
+          repo,
+          limit
+        }).then((page) => live2 && setState({
+          records: page.records,
+          loading: false,
+          error: null
+        }), (error) => live2 && setState({
+          records: [],
+          loading: false,
+          error: error.message
+        }));
+        return () => {
+          live2 = false;
+        };
+      };
+      $[4] = collection2;
+      $[5] = limit;
+      $[6] = repo;
+      $[7] = t3;
+    } else {
+      t3 = $[7];
+    }
+    let t4;
+    if ($[8] !== collection2 || $[9] !== generation || $[10] !== limit || $[11] !== repo) {
+      t4 = [collection2, repo, limit, generation];
+      $[8] = collection2;
+      $[9] = generation;
+      $[10] = limit;
+      $[11] = repo;
+      $[12] = t4;
+    } else {
+      t4 = $[12];
+    }
+    (0, import_react14.useEffect)(t3, t4);
+    let t5;
+    if ($[13] === /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel")) {
+      t5 = () => setGeneration(_temp34);
+      $[13] = t5;
+    } else {
+      t5 = $[13];
+    }
+    let t6;
+    if ($[14] !== state2) {
+      t6 = {
+        ...state2,
+        refresh: t5
+      };
+      $[14] = state2;
+      $[15] = t6;
+    } else {
+      t6 = $[15];
+    }
+    return t6;
+  }
+  function _temp34(n) {
+    return n + 1;
+  }
+  function _temp28(s) {
+    return {
+      ...s,
+      loading: true
+    };
+  }
+  async function publishRecord(collection2, value) {
+    return hostAsync("public.publish", {
+      collection: collection2,
+      value
+    });
+  }
+  async function unpublishRecord(uri) {
+    await hostAsync("public.unpublish", {
+      uri
+    });
   }
 
   // cli/libraries.mjs

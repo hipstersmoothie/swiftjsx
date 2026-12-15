@@ -37,3 +37,7 @@ export { useEnvironment, useColorScheme, type Environment } from "./environment"
 export { hot } from "./hot";
 export { defineActions, type ActionFunction } from "./actions";
 export { defineWidgets, type WidgetDefinition, type WidgetProps, type WidgetContext, type WidgetEntry, type WidgetFamily } from "./widgets";
+export {
+  useCollection, collection, useSyncStatus, syncNow, listPublicRecords, usePublicRecords, publishRecord, unpublishRecord,
+  type GadgetData, type PublicRecords, type PublishRecords, type BlobRef, type Item, type Collection, type SyncStatus, type PublicRecord,
+} from "./data";

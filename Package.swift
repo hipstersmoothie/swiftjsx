@@ -24,7 +24,7 @@ let package = Package(
             .copy("Resources/compiler.js"), .copy("Resources/typescript.js"), .copy("Resources/checker.js"),
             .copy("Resources/guest-libs.json"), .copy("Resources/swiftjsx-types.json"),
         ]),
-        .target(name: "SwiftJSXHost", dependencies: ["SwiftJSX", "SwiftJSXCompiler"]),
+        .target(name: "SwiftJSXHost", dependencies: ["SwiftJSX", "SwiftJSXCompiler"], resources: [.copy("Resources/lexicons")]),
         .target(name: "SwiftJSXAgent", dependencies: ["SwiftJSX", "SwiftJSXCompiler", "SwiftJSXHost"], resources: [.copy("Resources/agent")]),
         .target(name: "SwiftJSXAtproto", dependencies: ["SwiftJSXHost"]),
         .executableTarget(name: "Demo", dependencies: ["SwiftJSX"]),

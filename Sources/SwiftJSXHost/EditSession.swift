@@ -95,10 +95,14 @@ public final class EditSession {
                 change(&manifest)
                 manifest.id = app.manifest.id
                 // A running guest keeps the policy it started with.
-                if manifest.policy(storageDirectory: storage.dataDirectory(for: app))
-                    != app.manifest.policy(storageDirectory: storage.dataDirectory(for: app))
+                let folder = storage.dataDirectory(for: app)
+                if manifest.basePolicy(storageDirectory: folder) != app.manifest.basePolicy(storageDirectory: folder)
                     || manifest.main != app.manifest.main {
                     relaunch = true
+                }
+                if manifest.data != app.manifest.data || manifest.lexicons != app.manifest.lexicons {
+                    GadgetDataStore.at(folder).configure(manifest)
+                    changed.append(MiniAppManifest.dataTypesFile)
                 }
                 app.manifest = manifest
             }
@@ -184,17 +188,41 @@ public final class EditSession {
             }
             // Beside the hot update, not before it: the app updates at once
             // and the type errors follow.
-            let check = try await checker.check(files: files)
+            var checked = files
+            let (types, lexiconProblems) = await dataTypes()
+            if let types { checked[MiniAppManifest.dataTypesFile] = types }
+            buildDiagnostics += lexiconProblems
+            let check = try await checker.check(files: checked)
             guard !isClosed else { return report(changed: changed) }
             lastCheck = check
             for file in check.checkedFiles { typeErrorsByFile[file] = [] }
             for diagnostic in check.errors { typeErrorsByFile[diagnostic.file, default: []].append(diagnostic) }
-            for file in typeErrorsByFile.keys where files[file] == nil { typeErrorsByFile[file] = nil }
+            for file in typeErrorsByFile.keys where checked[file] == nil { typeErrorsByFile[file] = nil }
             typeDiagnostics = typeErrorsByFile.keys.sorted().flatMap { typeErrorsByFile[$0]! }
         } catch {
             buildDiagnostics = [Diagnostic(severity: .error, kind: .syntax, file: "", line: 0, column: 0, message: "\(error)")]
         }
         return report(changed: changed)
+    }
+
+    /// `gadget-data.d.ts` for the manifest's data and lexicons (resolving lexicons
+    /// that aren't at hand), and problems resolving them.
+    private func dataTypes() async -> (String?, [Diagnostic]) {
+        let manifest = app.manifest
+        guard !manifest.data.isEmpty || !manifest.lexicons.isEmpty else { return (nil, []) }
+        var docs: [LexiconDoc] = []
+        var problems: [Diagnostic] = []
+        for nsid in manifest.lexicons.keys.sorted() {
+            do {
+                docs += try await LexiconLibrary.shared.resolveAll([nsid])
+            } catch {
+                problems.append(Diagnostic(severity: .error, kind: .import, file: "manifest.json", line: 1, column: 1,
+                                           message: "lexicons: couldn't resolve \(nsid) (\(error)). Check the NSID (find_lexicons), or use your own type in \"data\"."))
+            }
+        }
+        GadgetDataStore.at(storage.dataDirectory(for: app)).addLexicons(docs)
+        let schema = DataSchema(types: manifest.data, lexicons: manifest.lexicons, docs: docs)
+        return (schema.typeScript(), problems)
     }
 
     private func report(changed: [String]) -> EditReport {

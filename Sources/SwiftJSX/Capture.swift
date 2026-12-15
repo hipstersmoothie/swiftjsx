@@ -10,7 +10,7 @@ import AppKit
 // to that tree, and screenshots (the agent's `screenshot` tool).
 
 /// A JSON value (a prop).
-public enum JSONValue: Codable, Sendable, Equatable {
+public enum JSONValue: Codable, Sendable, Hashable {
     case null
     case bool(Bool)
     case number(Double)
@@ -18,16 +18,31 @@ public enum JSONValue: Codable, Sendable, Equatable {
     case array([JSONValue])
     case object([String: JSONValue])
 
+    /// A JSON value from Foundation's (`JSONSerialization`'s) types.
+    public init(any value: Any?) { self.init(value) }
+
+    /// As Foundation types (for `JSONSerialization`).
+    public var any: Any {
+        switch self {
+        case .null: NSNull()
+        case .bool(let b): b
+        case .number(let n): n == n.rounded() && abs(n) < 9e15 ? NSNumber(value: Int64(n)) : NSNumber(value: n)
+        case .string(let s): s
+        case .array(let a): a.map(\.any)
+        case .object(let o): o.mapValues(\.any)
+        }
+    }
+
     init(_ value: Any?) {
         switch value {
         case nil, is NSNull: self = .null
         case let number as NSNumber:
             self = CFGetTypeID(number) == CFBooleanGetTypeID() ? .bool(number.boolValue) : .number(number.doubleValue)
         case let string as String: self = .string(string)
-        case let array as [Any]: self = .array(array.map(JSONValue.init))
+        case let array as [Any]: self = .array(array.map { JSONValue($0) })
         case let dict as [String: Any]:
             // Worklets travel as code plus captured values: just say what it is.
-            self = dict["__worklet"] != nil ? .string("worklet") : .object(dict.mapValues(JSONValue.init))
+            self = dict["__worklet"] != nil ? .string("worklet") : .object(dict.mapValues { JSONValue($0) })
         default: self = .string(String(describing: value!))
         }
     }

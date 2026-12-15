@@ -140,7 +140,10 @@
       check: function (appJSON, all) {
         var start = Date.now();
         var changed = setFiles(JSON.parse(appJSON));
-        var targets = all ? appFiles.slice() : withImporters(changed);
+        // Generated declarations (gadget-data.d.ts) aren't imported: when they
+        // change, anything could be affected.
+        var declarations = changed.some(function (p) { return /\.d\.ts$/.test(p); });
+        var targets = all || declarations ? appFiles.slice() : withImporters(changed);
         var diagnostics = [];
         targets.forEach(function (p) {
           diagnostics = diagnostics.concat(service.getSyntacticDiagnostics(p), service.getSemanticDiagnostics(p));

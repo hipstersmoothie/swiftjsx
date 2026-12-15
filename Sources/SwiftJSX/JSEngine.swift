@@ -250,6 +250,8 @@ final class JSEngine: @unchecked Sendable {
     /// After `stop()`: nothing more runs.
     private var stopped = false
     private let guestStorage: WebStorage?
+    /// The guest's `GuestBridge` connection (released by `stop()`).
+    private var bridgeConnection: AnyObject?
     /// `localStorage`: the guest's own, or the app's.
     var localStorage: WebStorage { guestStorage ?? WebStorage.shared }
 
@@ -296,6 +298,11 @@ final class JSEngine: @unchecked Sendable {
         if let watchdog {
             let vm = vm
             if let thread { thread.sync { watchdog.install(in: vm) } } else { watchdog.install(in: vm) }
+        }
+        if let bridge = guest?.bridge?.bridge {
+            bridgeConnection = bridge.connect { [weak self] name, payload in
+                self?.call("__swiftjsx_emit", [name, payload])
+            }
         }
     }
 
@@ -390,6 +397,7 @@ final class JSEngine: @unchecked Sendable {
         lock.withLock { guestFetchSession }?.invalidateAndCancel()
         sockets.closeAll()
         guestStorage?.flushSoon()
+        lock.withLock { bridgeConnection = nil }
         onJSThread { [self] in
             stopTimers()
             let ctx = lock.withLock { () -> JSContext? in
@@ -465,6 +473,24 @@ final class JSEngine: @unchecked Sendable {
         }
         // A preinstalled library (cli/libraries.mjs), the first time app code
         // imports it: evaluates its file, which adds it to __swiftjsx_modules.
+        // The guest's host services (GuestBridge): JSON in, JSON out, synchronous.
+        if let bridge = guest?.bridge?.bridge {
+            let host = JSValue(newObjectIn: ctx)!
+            let call: @convention(block) (String, String) -> String = { name, json in
+                do {
+                    let args = try JSONSerialization.jsonObject(with: Data(json.utf8), options: .fragmentsAllowed)
+                    let result = try bridge.call(name, args)
+                    let data = try JSONSerialization.data(withJSONObject: ["ok": result], options: [])
+                    return String(decoding: data, as: UTF8.self)
+                } catch {
+                    let message = String(describing: error)
+                    let data = (try? JSONSerialization.data(withJSONObject: ["error": message])) ?? Data(#"{"error":"failed"}"#.utf8)
+                    return String(decoding: data, as: UTF8.self)
+                }
+            }
+            host.setObject(call, forKeyedSubscript: "call" as NSString)
+            ctx.setObject(host, forKeyedSubscript: "__host" as NSString)
+        }
         let loadLibrary: @convention(block) (String) -> Bool = { name in
             guard let context = JSContext.current(), let script = Libraries.script(name) else { return false }
             context.evaluateScript(script, withSourceURL: URL(string: "swiftjsx://libraries/\(name).js"))

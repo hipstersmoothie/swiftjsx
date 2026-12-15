@@ -20,7 +20,7 @@ const heldResponses: NotificationResponse[] = [];
   set?.forEach((listener) => listener(payload));
 };
 
-function listen(name: string, listener: Listener): () => void {
+export function listen(name: string, listener: Listener): () => void {
   let set = listeners.get(name);
   if (!set) listeners.set(name, (set = new Set()));
   set.add(listener);

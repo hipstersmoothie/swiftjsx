@@ -23,16 +23,20 @@ public struct GuestPolicy: Sendable, Hashable {
     /// A guest whose JS runs longer than this without returning to the event
     /// loop is stopped (an infinite loop). `nil`: never.
     public var hangTimeout: Duration?
+    /// Host services beyond the engine's own (a gadget's data store), which the
+    /// guest's JS calls synchronously (`__host.call`). nil: none.
+    public var bridge: GuestBridgeRef?
 
     public init(appID: String, storageDirectory: URL, capabilities: Set<GuestCapability> = [],
                 network: GuestNetworkPolicy = .hosts([]), openURL: GuestURLPolicy = .web,
-                hangTimeout: Duration? = .seconds(10)) {
+                hangTimeout: Duration? = .seconds(10), bridge: (any GuestBridge)? = nil) {
         self.appID = appID
         self.storageDirectory = storageDirectory
         self.capabilities = capabilities
         self.network = network
         self.openURL = openURL
         self.hangTimeout = hangTimeout
+        self.bridge = bridge.map(GuestBridgeRef.init)
     }
 
     /// Whether `appID` can be used as a namespace (and a folder name).
@@ -40,6 +44,28 @@ public struct GuestPolicy: Sendable, Hashable {
         !id.isEmpty && id.count <= 128 && id != "." && id != ".."
             && id.unicodeScalars.allSatisfy { CharacterSet.alphanumerics.contains($0) && $0.isASCII || "._-".unicodeScalars.contains($0) }
     }
+}
+
+/// Services the host gives one guest on top of the engine's: JS calls
+/// `__host.call(name, args)` and gets the answer synchronously, on its own JS
+/// thread, so implementations must be thread-safe and quick (no network: queue
+/// that and answer from what's at hand). Events go back through `connect`.
+public protocol GuestBridge: AnyObject, Sendable {
+    /// Answers a call from the guest's JS. `args` and the result are JSON values
+    /// (dictionaries, arrays, strings, numbers, booleans, NSNull). A thrown
+    /// error becomes a JS `Error` with its description.
+    func call(_ name: String, _ args: Any) throws -> Any
+    /// A runtime of this guest started: `emit(name, payload)` reaches its JS
+    /// listeners until the returned object is released (when the runtime stops).
+    func connect(_ emit: @escaping @Sendable (String, Any) -> Void) -> AnyObject
+}
+
+/// A `GuestBridge` in a `GuestPolicy` (equal when it's the same object).
+public final class GuestBridgeRef: Hashable, @unchecked Sendable {
+    public let bridge: any GuestBridge
+    public init(_ bridge: any GuestBridge) { self.bridge = bridge }
+    public static func == (a: GuestBridgeRef, b: GuestBridgeRef) -> Bool { a.bridge === b.bridge }
+    public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(bridge)) }
 }
 
 /// Permissions a guest must be granted. Everything not listed here is either
