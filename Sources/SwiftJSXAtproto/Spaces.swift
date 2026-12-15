@@ -267,12 +267,15 @@ public struct Spaces: Sendable {
     }
 
     /// Lists the records of a repo in a space: as its owner (no credential) or with one.
-    public func records(_ space: SpaceRef, repo: String, collection: String, credential: SpaceCredential? = nil) async throws -> [SpaceRecord] {
+    /// `limit` stops paging after that many (for repos the user doesn't trust, like an
+    /// inbox's writers).
+    public func records(_ space: SpaceRef, repo: String, collection: String, credential: SpaceCredential? = nil,
+                        limit: Int = .max) async throws -> [SpaceRecord] {
         let host = try await resolver.pds(repo)
         var records: [SpaceRecord] = []
         var cursor: String?
         repeat {
-            var params = ["space": space.description, "repo": repo, "collection": collection, "limit": "100"]
+            var params = ["space": space.description, "repo": repo, "collection": collection, "limit": String(min(100, limit - records.count))]
             if let cursor { params["cursor"] = cursor }
             var request = XRPC.query("com.atproto.space.listRecords", params, at: host)
             let data: Data
@@ -290,8 +293,8 @@ public struct Spaces: Sendable {
                                            value: try JSONSerialization.data(withJSONObject: value)))
             }
             cursor = object["cursor"] as? String
-        } while cursor != nil
-        return records
+        } while cursor != nil && records.count < limit
+        return Array(records.prefix(limit))
     }
 
     /// A blob referenced from a repo in a space, checked against its CID.

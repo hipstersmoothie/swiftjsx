@@ -396,30 +396,54 @@ public struct Gadgets: Sendable {
     // MARK: The inbox
 
     /// Everything in the user's inbox, newest first.
-    public func notices() async throws -> [GadgetNotice] {
+    /// Anyone can write to an inbox, so reading it is bounded: `skipping` authors (blocked,
+    /// taken down) aren't asked at all, so their PDS never hears from this phone; at most
+    /// `perAuthor` notices are read from each writer; and writers are read a few at a time.
+    public func notices(skipping: Set<String> = [], perAuthor: Int = Gadgets.noticesPerAuthor) async throws -> [GadgetNotice] {
         let inbox = Gadgat.inbox(of: await me)
         let credential = try await spaces.credential(for: inbox)
+        let writers = try await spaces.writers(credential).filter { !$0.removed && !skipping.contains($0.repo) }.map(\.repo)
+        let spaces = spaces
         var out: [GadgetNotice] = []
-        for writer in try await spaces.writers(credential) where !writer.removed {
-            let records: [SpaceRecord]
-            do { records = try await spaces.records(inbox, repo: writer.repo, collection: Gadgat.noticeCollection, credential: credential) }
-            catch { continue }  // one sender's PDS being down mustn't hide the rest
-            for record in records {
-                guard let object = try? JSONSerialization.jsonObject(with: record.value) as? [String: Any],
-                      let kind = (object["kind"] as? String).flatMap(GadgetNotice.Kind.init(rawValue:)),
-                      let space = (object["space"] as? String).flatMap(SpaceRef.init), space.type == Gadgat.audienceType else { continue }
-                let gadget = (object["gadget"] as? String).flatMap(SpaceRecordURI.init).map(GadgetLink.init)
-                // A notice can only be about a gadget in the audience it names.
-                if let gadget, gadget.space != space { continue }
-                // Access requests and likes are for the user's own audiences (and likes, a gadget in one).
-                if kind == .accessRequest || kind == .like, space.authority != inbox.authority { continue }
-                if kind == .like, gadget == nil { continue }
-                out.append(GadgetNotice(author: writer.repo, rkey: record.rkey, kind: kind, space: space, gadget: gadget,
-                                        message: (object["message"] as? String).map { String($0.prefix(300)) },
-                                        createdAt: object["createdAt"] as? String))
+        await withTaskGroup(of: [GadgetNotice].self) { group in
+            var next = writers.makeIterator()
+            func add() -> Bool {
+                guard let writer = next.next() else { return false }
+                group.addTask {
+                    // One sender's PDS being down mustn't hide the rest.
+                    guard let records = try? await spaces.records(inbox, repo: writer, collection: Gadgat.noticeCollection,
+                                                                 credential: credential, limit: perAuthor) else { return [] }
+                    return records.compactMap { Gadgets.notice($0, from: writer, inbox: inbox) }
+                }
+                return true
+            }
+            for _ in 0..<Gadgets.inboxReadWidth where add() {}
+            for await notices in group {
+                out += notices
+                _ = add()
             }
         }
         return out.sorted { ($0.createdAt ?? "") > ($1.createdAt ?? "") }
+    }
+
+    /// How many notices are read from one writer, and how many writers at once.
+    public static let noticesPerAuthor = 50
+    static let inboxReadWidth = 8
+
+    /// A notice record, if it's well formed and about what it may be about.
+    static func notice(_ record: SpaceRecord, from writer: String, inbox: SpaceRef) -> GadgetNotice? {
+        guard let object = try? JSONSerialization.jsonObject(with: record.value) as? [String: Any],
+              let kind = (object["kind"] as? String).flatMap(GadgetNotice.Kind.init(rawValue:)),
+              let space = (object["space"] as? String).flatMap(SpaceRef.init), space.type == Gadgat.audienceType else { return nil }
+        let gadget = (object["gadget"] as? String).flatMap(SpaceRecordURI.init).map(GadgetLink.init)
+        // A notice can only be about a gadget in the audience it names.
+        if let gadget, gadget.space != space { return nil }
+        // Access requests and likes are for the user's own audiences (and likes, a gadget in one).
+        if kind == .accessRequest || kind == .like, space.authority != inbox.authority { return nil }
+        if kind == .like, gadget == nil { return nil }
+        return GadgetNotice(author: writer, rkey: record.rkey, kind: kind, space: space, gadget: gadget,
+                            message: (object["message"] as? String).map { String($0.prefix(300)) },
+                            createdAt: object["createdAt"] as? String)
     }
 
     /// Drops someone's notices from the inbox (spam). Not permanent: they're back as a writer

@@ -245,7 +245,7 @@ final class GadgatAccount {
         do {
             audiences = try await gadgets.audiences().sorted { $0.skey < $1.skey }
             for audience in audiences { members[audience] = try? await gadgets.members(audience) }
-            let notices = try await gadgets.notices().filter { !blocked.contains($0.author) && !blocklist.authors.contains($0.author) }
+            let notices = try await gadgets.notices(skipping: blocked.union(blocklist.authors))
             // Only for groups that still exist, from people not already in.
             requests = notices.filter {
                 $0.kind == .accessRequest && audiences.contains($0.space) && !dismissed.contains($0.id) && !(members[$0.space] ?? []).contains($0.author)

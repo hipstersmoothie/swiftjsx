@@ -558,7 +558,10 @@ encrypted: the PDS operator can read gadget data; the account sheet says so.
   also drops their access requests), and gadg.at's takedown list
   (`https://gadg.at/blocklist.json`: record CIDs, source blob CIDs, author DIDs), which the
   host checks before it shows, installs, updates or opens a shared gadget, cached for
-  offline. Taking something down is editing that file and redeploying the site.
+  offline. Taking something down is editing that file and redeploying the site. Anyone
+  can write to an inbox, so reading one is bounded: blocked and taken-down senders
+  aren't asked at all (their PDS never hears from the phone), at most 50 notices per
+  sender, eight senders at a time.
   **Not built:** reporting, and atproto labelers. Both need someone to receive reports
   (a gadg.at moderation account or labeler service): Andrew's call.
 
@@ -668,6 +671,6 @@ Next:
    - **Multiplayer on two phones:** open the `play-together` template, share the invite by Messages, tap it on the other phone, play a game. Try it on the same Wi-Fi and with one phone on cellular (then traffic may go through n0's relays).
 7. **M7 so far:** privacy manifests for the app and both extensions (required-reason
    APIs audited from the Release binaries, `Apps/Host/README.md`) and the Local Network
-   usage string (multiplayer on the same Wi-Fi). Release builds still refuse plain http
+   usage string (multiplayer on the same Wi-Fi); bounded inbox reads (Risks). Release builds still refuse plain http
    to the local network, so local model servers (Ollama, LM Studio) only work from Debug
    builds; opening that in Release also opens it to guests (open question 3).
