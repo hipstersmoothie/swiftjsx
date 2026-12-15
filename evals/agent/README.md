@@ -1,6 +1,6 @@
 # Agent eval
 
-Ten app prompts (`prompts.json`) that the agent builds from a blank app. The runner,
+Eleven app prompts (`prompts.json`) that the agent builds from a blank app. The runner,
 `swift run AgentEval`, uses the same harness as the phone: `EditSession`, the compiler,
 the type checker and `Agent`. It runs on a Mac with a real model:
 
@@ -15,6 +15,8 @@ An app **passes** when all of these hold:
 - It builds, type-checks and runs with no errors (warnings are fine).
 - It changed from the blank app.
 - The screen has what the prompt implies, like a text field for the converter or "london" for the weather.
+- For a widget prompt: the manifest declares a widget, every declared size renders, the
+  widget shows what's asked, and its button's action runs (in scratch storage).
 
 The checks are loose on purpose: they catch broken or missing apps, not ugly ones.
 Results, with each app's files and transcript, go to `results/` (not committed).
@@ -110,3 +112,23 @@ app went from 38 MB before the eval to 74 MB after.
 | dice | 9 | 56.9 s | $0.0072 | 108 MB |
 | weather | 5 | 12.9 s | $0.0043 | 114 MB |
 | countdown | 10 | 58.8 s | $0.0116 | 110 MB |
+
+## A widget prompt (2026-12-15)
+
+`water`: "Track how many glasses of water I drink each day, with a goal of 8, and a Home
+Screen widget that shows today's count with a button to add a glass." The agent got a
+`widgets` docs topic, `widgets` in `set_manifest` and a `render_widget` tool.
+
+| | Calls | Time | Cost | |
+|---|---|---|---|---|
+| Claude Opus 5.5 | 8 | 39 s | $0.188 | pass |
+| DeepSeek V4.1 Flash, first run | 29 | 132 s | $0.034 | pass, after fighting a harness bug |
+| DeepSeek V4.1 Flash, after the fix | 17 | 60 s | $0.012 | pass |
+
+The bug: DeepSeek put its widget in `Widgets.tsx` and re-exported it from `App.tsx`
+(as the docs suggest); the next edit to `Widgets.tsx` crashed the preview. A hot update
+re-runs a module on the same exports object, and Babel defines re-exports as
+non-configurable getters. Development bundles now define them configurable (a test covers
+it). DeepSeek still reads 8 docs pages before its first edit on this prompt.
+
+Spend so far, all live runs: about $4.10 of the $10 approved.
