@@ -10,5 +10,126 @@
   },
   "main": "App.tsx",
   "permissions": [],
-  "network": []
+  "network": [],
+  "data": {
+    "habit": {
+      "type": "object",
+      "required": [
+        "name",
+        "icon",
+        "color",
+        "schedule",
+        "target",
+        "unit",
+        "createdAt",
+        "order"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "icon": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "color": {
+          "type": "string",
+          "maxLength": 9
+        },
+        "schedule": {
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "knownValues": [
+                "daily",
+                "weekdays",
+                "weekly"
+              ]
+            },
+            "days": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 6
+              },
+              "description": "For weekdays: 0 = Sunday."
+            },
+            "times": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 7,
+              "description": "For weekly: days a week."
+            }
+          }
+        },
+        "target": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "Check-ins a day to complete it; 1 for yes/no habits."
+        },
+        "unit": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "reminder": {
+          "type": "object",
+          "required": [
+            "hour",
+            "minute"
+          ],
+          "properties": {
+            "hour": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 23
+            },
+            "minute": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 59
+            }
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 10,
+          "description": "The day it starts counting from (\"2026-12-14\")."
+        },
+        "order": {
+          "type": "integer",
+          "description": "Its place in the list."
+        }
+      }
+    },
+    "checkin": {
+      "type": "object",
+      "description": "A day's check-ins for a habit; its id is \"<habit id>.<day>\".",
+      "required": [
+        "habitId",
+        "day",
+        "count"
+      ],
+      "properties": {
+        "habitId": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "day": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
 }

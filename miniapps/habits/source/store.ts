@@ -1,8 +1,9 @@
-// Habits and their check-ins in zustand (with immer), persisted to
-// localStorage. Actions are plain functions next to the store.
-import { create } from "zustand";
-import { persist, createJSONStorage } from "zustand/middleware";
-import { immer } from "zustand/middleware/immer";
+// Habits and their check-ins are records of the "habit" and "checkin" types in
+// manifest.json's "data", kept with useCollection: saved on the phone and synced
+// to the person's atproto account. One check-in record per habit and day
+// ("<habit id>.<day>"), so two devices checking in the same day edit one record.
+// `useHabits(select)` turns them into the shapes the screens use.
+import { useCollection, collection, type Item, type GadgetData } from "swiftjsx";
 import { nanoid } from "nanoid";
 import type { Day } from "date-fns";
 import type { DayKey } from "./dates";
@@ -38,19 +39,49 @@ export type Logs = Record<string, Record<DayKey, number>>;
 
 export type State = { habits: Habit[]; logs: Logs };
 
-export const useHabits = create<State>()(
-  persist(
-    // First launch. The store is made before anything renders, so there's no
-    // environment to read the locale's first weekday from yet: Sunday weeks
-    // (they only decide which week a sample workout falls in).
-    immer(() => seed(0)),
-    {
-      name: "habits",
-      version: 1,
-      storage: createJSONStorage(() => localStorage),
-    },
-  ),
-);
+// MARK: Records ↔ the app's shapes
+
+function toHabit({ id, value: v }: Item<GadgetData["habit"]>): Habit {
+  const schedule: Schedule =
+    v.schedule.kind === "weekdays" ? { kind: "weekdays", days: v.schedule.days ?? [] }
+    : v.schedule.kind === "weekly" ? { kind: "weekly", times: v.schedule.times ?? 1 }
+    : { kind: "daily" };
+  return { id, name: v.name, icon: v.icon, color: v.color as Hex, schedule, target: v.target, unit: v.unit, reminder: v.reminder ?? null, createdAt: v.createdAt };
+}
+
+function toRecord({ id: _, reminder, ...habit }: Habit, order: number): GadgetData["habit"] {
+  return { ...habit, order, ...(reminder ? { reminder } : {}) };
+}
+
+function state(habits: Item<GadgetData["habit"]>[], checkins: Item<GadgetData["checkin"]>[]): State {
+  const logs: Logs = {};
+  for (const { value } of checkins) (logs[value.habitId] ??= {})[value.day] = value.count;
+  return { habits: [...habits].sort((a, b) => a.value.order - b.value.order).map(toHabit), logs };
+}
+
+/** The habits and logs, live: `useHabits((s) => s.habits)`. */
+export function useHabits<T>(select: (state: State) => T): T {
+  return select(state(useCollection("habit").items, useCollection("checkin").items));
+}
+
+useHabits.getState = (): State => state(collection("habit").items, collection("checkin").items);
+
+const checkinID = (habitId: string, day: DayKey) => `${habitId}.${day}`;
+
+function write(next: State) {
+  next.habits.forEach((habit, order) => collection("habit").put(habit.id, toRecord(habit, order)));
+  for (const [habitId, days] of Object.entries(next.logs)) {
+    for (const [day, count] of Object.entries(days)) collection("checkin").put(checkinID(habitId, day), { habitId, day, count });
+  }
+}
+
+// First launch: the sample habits (fixed ids, so a second device merges). There's
+// no environment to read the locale's first weekday from yet: Sunday weeks (they
+// only decide which week a sample workout falls in).
+if (collection("habit").items.length === 0 && !localStorage.getItem("seeded")) {
+  localStorage.setItem("seeded", "1");
+  write(seed(0));
+}
 
 // MARK: Actions
 
@@ -58,56 +89,48 @@ export type HabitInput = Omit<Habit, "id" | "createdAt">;
 
 export function addHabit(input: HabitInput, today: DayKey): string {
   const id = nanoid(10);
-  useHabits.setState((s) => {
-    s.habits.push({ ...input, id, createdAt: today });
-    s.logs[id] = {};
-  });
+  collection("habit").put(id, toRecord({ ...input, id, createdAt: today }, useHabits.getState().habits.length));
   return id;
 }
 
 export function updateHabit(id: string, input: HabitInput) {
-  useHabits.setState((s) => {
-    const habit = s.habits.find((h) => h.id === id);
-    if (!habit) return;
-    Object.assign(habit, input);
-    // A lower target leaves old days over it: clamp them, so stats stay sane.
-    const log = s.logs[id] ?? {};
-    for (const day in log) log[day] = Math.min(log[day], input.target);
-  });
+  const item = collection("habit").get(id);
+  if (!item) return;
+  collection("habit").put(id, toRecord({ ...toHabit(item), ...input }, item.value.order));
+  // A lower target leaves old days over it: clamp them, so stats stay sane.
+  for (const checkin of collection("checkin").items.filter((c) => c.value.habitId === id && c.value.count > input.target)) {
+    collection("checkin").update(checkin.id, { count: input.target });
+  }
 }
 
 export function deleteHabit(id: string) {
-  useHabits.setState((s) => {
-    s.habits = s.habits.filter((h) => h.id !== id);
-    delete s.logs[id];
-  });
+  collection("habit").remove(id);
+  for (const checkin of collection("checkin").items.filter((c) => c.value.habitId === id)) collection("checkin").remove(checkin.id);
 }
 
 export function moveHabits(from: number[], to: number) {
-  useHabits.setState((s) => {
-    const moving = from.map((i) => s.habits[i]);
-    const kept = s.habits.filter((_, i) => !from.includes(i));
-    const before = from.filter((i) => i < to).length;
-    kept.splice(to - before, 0, ...moving);
-    s.habits = kept;
-  });
+  const habits = useHabits.getState().habits;
+  const moving = from.map((i) => habits[i]);
+  const kept = habits.filter((_, i) => !from.includes(i));
+  const before = from.filter((i) => i < to).length;
+  kept.splice(to - before, 0, ...moving);
+  kept.forEach((habit, order) => collection("habit").update(habit.id, { order }));
 }
 
 /** Set a day's count (clamped to 0…target). */
 export function setCount(id: string, day: DayKey, count: number) {
-  useHabits.setState((s) => {
-    const habit = s.habits.find((h) => h.id === id);
-    if (!habit) return;
-    const log = (s.logs[id] ??= {});
-    const next = Math.max(0, Math.min(habit.target, Math.round(count)));
-    if (next === 0) delete log[day];
-    else log[day] = next;
-  });
+  const habit = collection("habit").get(id);
+  if (!habit) return;
+  const next = Math.max(0, Math.min(habit.value.target, Math.round(count)));
+  if (next === 0) collection("checkin").remove(checkinID(id, day));
+  else collection("checkin").put(checkinID(id, day), { habitId: id, day, count: next });
 }
 
 export const countOn = (logs: Logs, id: string, day: DayKey) => logs[id]?.[day] ?? 0;
 
 /** Start over with the sample habits (Settings → Reset). */
 export function resetToSample(weekStartsOn: Day) {
-  useHabits.setState(seed(weekStartsOn));
+  for (const item of collection("habit").items) collection("habit").remove(item.id);
+  for (const item of collection("checkin").items) collection("checkin").remove(item.id);
+  write(seed(weekStartsOn));
 }
