@@ -1,1 +1,1 @@
-{ "summary": "a canvas game loop with tap input and a score", "main": "App.tsx" }
+{"summary": "a hand-drawn Canvas loop with tap input and a score, for simple drawing toys; for sprites, physics and collisions use arcade-2d", "main": "App.tsx"}

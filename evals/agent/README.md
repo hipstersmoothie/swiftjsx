@@ -248,4 +248,24 @@ a `run_action` tool.
 | Claude Opus 5.5 | 7 | 25 s | $0.118 | pass |
 | DeepSeek V4.1 Flash | 12 | 22 s | $0.005 | pass |
 
-Spend so far, all live runs: about $4.23 of the $10 approved.
+## Prompts for sound, AI, Scene2D, drawing, motion and multiplayer (2026-12-15)
+
+One prompt each for the six runtime features added together. Each checks that the source
+uses the feature's API, not just that the app runs.
+
+| Prompt | Checks the source for | DeepSeek V4.1 Flash | Calls | Cost |
+|---|---|---|---|---|
+| drum-machine | `playSound` or `playNotes` | pass | 13 | $0.024 |
+| dinner-ai | `ai.generateObject`/`generate`/`chat` and an availability check | pass | 7 | $0.004 |
+| flappy | `Scene2D` | fail, then pass | 14, 12 | $0.021, $0.015 |
+| sketchpad | `DrawingCanvas` and `exportDrawing` | pass | 21 | $0.013 |
+| streak | `celebrate` | pass | 13 | $0.008 |
+| tap-race | `useRoom` and `useSharedState` or `room.send` (permission multiplayer) | pass | 29 | $0.045 |
+
+flappy failed the first time because the agent built it on `<Canvas>`: the reference
+called Canvas "for games", and the canvas-game template's summary didn't say when to use
+arcade-2d. Now the reference sends games with things that collide to `Scene2D`, and the
+two templates' summaries say which is which. The re-run used Scene2D. Opus wasn't run on
+these (about $1.20).
+
+Spend so far, all live runs: about $7.75 of the $10 approved.

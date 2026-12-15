@@ -93,7 +93,7 @@ export default function App() {
 - `withAnimation("spring", () => setOpen(true))` animates the changes; `animation="spring"` on a view animates its own changes; `transition="opacity" | "scale" | "slide"` when a view appears or disappears.
 - Gestures: `onTapGesture`, `onLongPress`, `onDrag` (`e.translation`), `onDragEnd`.
 - `haptic("success" | "light" | "selection")`, `openURL(url)`, `navigator.clipboard` (permission "clipboard"), `notifications.schedule({ title, body, seconds })` (permission "notifications"), `speech.speak(text)`, `useKeepAwake()`.
-- `<Canvas draw={(ctx, size, time) => …} />`: 2D drawing like the web canvas, for games and custom graphics (see docs "canvas").
+- `<Canvas draw={(ctx, size, time) => …} />`: 2D drawing like the web canvas, for custom graphics, charts and generative art (see docs "canvas"). For a game with moving things that collide (birds and pipes, balls, enemies), use `Scene2D` instead (docs "games"): it has sprites, physics, collisions and a game loop built in.
 
 ## Kit
 

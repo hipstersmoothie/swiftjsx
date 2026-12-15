@@ -227,5 +227,71 @@
         "health"
       ]
     }
+  },
+  {
+    "id": "drum-machine",
+    "prompt": "A drum machine: a grid of pads that play kick, snare, hi-hat and clap when I tap them, and a Play button that loops a simple beat.",
+    "expect": {
+      "nodes": [
+        "Button"
+      ],
+      "source": [
+        "playSound|playNotes"
+      ]
+    }
+  },
+  {
+    "id": "dinner-ai",
+    "prompt": "Suggest a dinner from the ingredients I type, using the AI built into my phone (no account), and show it as a title, an ingredient list and steps.",
+    "expect": {
+      "source": [
+        "ai.generateObject|ai.generate|ai.chat",
+        "useAIAvailability|ai.availability"
+      ]
+    }
+  },
+  {
+    "id": "flappy",
+    "prompt": "A game where I tap to make a bird flap up through gaps between pipes that scroll past, with a score and game over.",
+    "expect": {
+      "source": [
+        "Scene2D"
+      ]
+    }
+  },
+  {
+    "id": "sketchpad",
+    "prompt": "A sketchpad: draw with my finger, pick the pen colour, undo, and export the drawing as an image.",
+    "expect": {
+      "source": [
+        "DrawingCanvas",
+        "exportDrawing"
+      ]
+    }
+  },
+  {
+    "id": "streak",
+    "prompt": "A habit streak: tap Done once a day; the streak number bounces when it goes up, and at 7 days it celebrates with confetti.",
+    "expect": {
+      "nodes": [
+        "Button"
+      ],
+      "source": [
+        "celebrate"
+      ]
+    }
+  },
+  {
+    "id": "tap-race",
+    "prompt": "A tap race to play with friends on their own phones: I invite them with a link, everyone taps as fast as they can for 10 seconds, and we all see the same live scores.",
+    "expect": {
+      "source": [
+        "useRoom",
+        "useSharedState|room.send|sendFast"
+      ],
+      "permissions": [
+        "multiplayer"
+      ]
+    }
   }
 ]

@@ -1,1 +1,1 @@
-{ "summary": "a 2D arcade game: drag a basket to catch falling fruit, dodge bombs, score, sounds, particles and game over", "main": "App.tsx" }
+{"summary": "a 2D Scene2D game with sprites, physics, collisions, score, sounds, particles and game over (drag a basket to catch fruit and dodge bombs); start here for arcade games", "main": "App.tsx"}
