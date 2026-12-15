@@ -564,8 +564,19 @@ M4 (atproto, as gadg.at) is built and tested end to end on two local PDSes: in
 simulator (`--atproto-dev`): sign in, publish, share, "Shared with you", ask for access,
 let in, install with the permissions sheet, open, update by CID, remix, take down.
 
+M6 (data on atproto, §8) is built: gadget data in spaces by default, local-first; types
+from the manifest; existing lexicons (bundled, DNS, Lexicon Garden); publish grants with a
+step-up from a menu (Bluesky posts, likes, follows); sharing with data through a group
+data space; first-launch sign-in. The agent reaches for `useCollection` first and has
+`find_lexicons`/`resolve_lexicon`; eval: Opus 6/6 on the data prompts, DeepSeek 10/13, and the 3 failures
+passed on a re-run after two fixes (`evals/agent/README.md`).
+
 Next:
 
+0. **M6 follow-ups:** permission sets (`include:`) once Andrew decides on a gadg.at atproto
+   account and the `_lexicon.gadg.at` record; the example mini-apps (Todos and others)
+   still use `usePersistentState` and could move to `useCollection`; Bluesky's PDS limits
+   on spaces are unknown (§8) until spaces are tried on a real PDS.
 1. **M4 testing stays on a local PDS** with test accounts (Andrew's call), including gadg.at's
    deployed OAuth client (`oauthLoginWithTheDeployedClient`: the local PDS fetches the real
    client metadata) and the in-app browser sheet (`HostUITests`: the PDS's own pages in

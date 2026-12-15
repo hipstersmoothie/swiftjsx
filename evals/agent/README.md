@@ -1,6 +1,6 @@
 # Agent eval
 
-Twelve app prompts (`prompts.json`) that the agent builds from a blank app. The runner,
+Thirteen app prompts (`prompts.json`) that the agent builds from a blank app. The runner,
 `swift run AgentEval`, uses the same harness as the phone: `EditSession`, the compiler,
 the type checker and `Agent`. It runs on a Mac with a real model:
 
@@ -19,9 +19,45 @@ An app **passes** when all of these hold:
   widget shows what's asked, and its button's action runs (in scratch storage).
 - For a Siri prompt: there's a Shortcuts action that takes text, and run with the
   prompt's input (in scratch storage) it says something.
+- For a data prompt (todo, habit-streaks, expenses, countdown, siri-shopping): the
+  manifest declares data types (or a lexicon it writes) and the app uses `useCollection`.
+- For `bluesky-posts`: `app.bsky.feed.post` is in the manifest's lexicons and posts load
+  from the network (the runner is signed out, like a new user; public records need no
+  account).
 
 The checks are loose on purpose: they catch broken or missing apps, not ugly ones.
 Results, with each app's files and transcript, go to `results/` (not committed).
+
+## Results, 2026-12-15: data on atproto (M6)
+
+After the switch to `useCollection` by default (docs, templates, system prompt, the
+`find_lexicons` and `resolve_lexicon` tools) and the new `bluesky-posts` prompt.
+
+| | Claude Opus 5.5 | DeepSeek V4.1 Flash |
+|---|---|---|
+| Prompts run | the 6 data prompts | all 13 |
+| First run | **6/6**, $0.54 ($0.09 per app) | 10/13, $0.15 |
+| After two fixes (below) | | the 3 failures re-run: **3/3**, $0.03 |
+
+| Prompt | Opus calls / cost | DeepSeek calls / cost |
+|---|---|---|
+| todo | 2 / $0.077 | 4 / $0.002 |
+| habit-streaks | 5 / $0.074 | 15 / $0.010 |
+| expenses | 7 / $0.142 | 26 / $0.016 |
+| countdown | 3 / $0.065 | 14 / $0.011 |
+| siri-shopping | 7 / $0.078 | 12 / $0.004 (re-run) |
+| bluesky-posts | 6 / $0.102 | 14 / $0.010 |
+
+What the failures found:
+
+- **A validator bug:** integer fields rejected 0 and 1 (in Swift an `NSNumber` 0 or 1
+  casts to `Bool`). DeepSeek's flashcards concluded "integer fields are being rejected"
+  and ran out of steps; its water widget's "remove" action failed. Fixed, with a test;
+  both passed on the re-run.
+- **Docs that taught the old way:** the actions and widgets examples used a zustand store,
+  so DeepSeek's siri-shopping app kept its list there. Both examples now use
+  `collection()`/`useCollection`; the re-run passed. `run_action` also now warns when an
+  action gets an input its manifest entry doesn't declare.
 
 ## Results, 2026-12-14
 
