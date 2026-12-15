@@ -439,6 +439,12 @@ enum UsageLog {
         UserDefaults.standard.set(all, forKey: key)
     }
 
+    /// Every app's totals, most expensive first.
+    static func all() -> [(appID: String, cost: Double, tokens: Int)] {
+        let all = UserDefaults.standard.dictionary(forKey: key) as? [String: [String: Double]] ?? [:]
+        return all.map { ($0.key, $0.value["cost"] ?? 0, Int($0.value["tokens"] ?? 0)) }.sorted { $0.cost > $1.cost }
+    }
+
     static func total(appID: String) -> (cost: Double, tokens: Int) {
         let entry = (UserDefaults.standard.dictionary(forKey: key) as? [String: [String: Double]])?[appID] ?? [:]
         return (entry["cost"] ?? 0, Int(entry["tokens"] ?? 0))

@@ -93,6 +93,7 @@ struct SettingsView: View {
                 }
 
                 models
+                usage
             }
             .navigationTitle("Agent")
             .navigationBarTitleDisplayMode(.inline)
@@ -104,6 +105,26 @@ struct SettingsView: View {
                 SafariView(url: url).ignoresSafeArea()
             }
             .task(id: provider.id) { await loadCatalog() }
+        }
+    }
+
+    /// What the agent has cost so far, per app, most expensive first (UsageLog, this phone only).
+    @ViewBuilder private var usage: some View {
+        let entries = UsageLog.all().filter { $0.tokens > 0 }
+        if !entries.isEmpty {
+            let names = Dictionary(library.allApps.map { ($0.id, $0.manifest.name) }, uniquingKeysWith: { a, _ in a })
+            Section {
+                ForEach(entries, id: \.appID) { entry in
+                    LabeledContent(names[entry.appID] ?? "Deleted app") {
+                        Text("\(CreateView.tokens(entry.tokens)) tokens · \(String(format: "$%.2f", entry.cost))").monospacedDigit()
+                    }
+                }
+            } header: {
+                Text("Usage")
+            } footer: {
+                let total = entries.reduce(0) { $0 + $1.cost }
+                Text("\(String(format: "$%.2f", total)) in all, estimated from each model's prices (the provider's bill is what counts).")
+            }
         }
     }
 

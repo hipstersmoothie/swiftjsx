@@ -170,9 +170,10 @@ As built (M2, `Sources/SwiftJSXHost`, the 17 packages in `miniapps/`): `manifest
 (`notifications`, `location`, `clipboard`), `network` (hosts, `*.` wildcards), `openURL`
 (`web`, `any`, `none`) and `forkedFrom`. `MiniAppManifest.problems()` explains what's wrong
 in words the agent can act on, and `policy(storageDirectory:)` is the `GuestPolicy` the
-runtime enforces. The host generates the entry that renders `main`'s default export; the
-bundle isn't stored yet (it's rebuilt from `source/`, then cached on disk by content), so
-`app.js` and `preview.png` arrive with publishing (M4).
+runtime enforces. The host generates the entry that renders `main`'s default export. As
+M4 settled it, there's no `app.js` in a package: every phone compiles `source/` (then
+caches the build on disk by content), so a gadget can't carry code that differs from what
+it shows; the preview picture is published only if the author chooses to.
 
 The host ships the runtime for each supported `sdkVersion`; a bundle names the one it was
 built against. Since compiling happens on the phone, the host can also recompile `source/`
@@ -191,7 +192,7 @@ An iOS app (XcodeGen like `Apps/iOS`, new target, say `Apps/Host`) with:
 - **Share / install:** a link opens the host, shows the card and the permissions the app
   asks for, and installs on confirm.
 - **Settings:** model providers and keys, the builder and helper models, usage (tokens
-  and estimated cost per app), atproto account.
+  and estimated cost per app: built, in the Agent settings), atproto account.
 
 As built (M2, `Apps/Host`): the library is a grid of the bundled examples and the user's
 own apps; tapping one builds it (from the on-disk cache after the first time) and opens it
