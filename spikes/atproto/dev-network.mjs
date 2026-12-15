@@ -9,8 +9,23 @@
 //                  signs in and consents as a person would, and returns where the PDS sends
 //                  the browser (the client's redirect URI with the code).
 import { createServer } from 'node:http'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { request } from 'undici'
-import { TestNetworkNoAppView } from '@atproto/dev-env'
+
+// The PDS sets its sign-in cookies `Secure`, and Safari won't keep those from plain-http
+// localhost, so the real sign-in page (Host's UI test, the browser sheet in the simulator)
+// fails with "Missing CSRF header". Real PDSes are HTTPS; for this local network only,
+// drop the flag in the installed copy before it loads.
+for (const [file, from, to] of [
+  ['router/assets/csrf.js', 'secure: true,', 'secure: false,'],
+  ['device/device-manager.js', 'secure: this.options.cookie.secure !== false,', 'secure: false,'],
+]) {
+  const path = fileURLToPath(new URL(`node_modules/@atproto/oauth-provider/dist/${file}`, import.meta.url))
+  const text = readFileSync(path, 'utf8')
+  if (text.includes(from)) writeFileSync(path, text.replace(from, to))
+}
+const { TestNetworkNoAppView } = await import('@atproto/dev-env')
 
 const port = Number(process.argv[2] ?? 2585)
 const net = await TestNetworkNoAppView.create({ extraPdses: 1 })

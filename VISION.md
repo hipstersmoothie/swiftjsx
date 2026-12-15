@@ -475,13 +475,14 @@ Next:
 
 1. **M4 testing stays on a local PDS** with test accounts (Andrew's call), including gadg.at's
    deployed OAuth client (`oauthLoginWithTheDeployedClient`: the local PDS fetches the real
-   client metadata). Not covered yet: the in-app browser sheet itself (`ASWebAuthenticationSession`
-   and the `at.gadg:` callback), which wants a UI test against the local PDS.
-2. **Universal links:** turn on Associated Domains for the App ID, then build with
-   `GADGAT_ENTITLEMENTS=Host.entitlements`.
-3. **M4 polish:** a badge for new notices; a preview picture without the user's data (a
-   fresh-storage render) instead of an opt-in screenshot.
-4. **On the phone, with it unlocked:** `--agent-model openrouter:deepseek/deepseek-v4.1-flash
+   client metadata) and the in-app browser sheet (`HostUITests`: the PDS's own pages in
+   `ASWebAuthenticationSession`, then the `at.gadg:` callback). New-gadget badges and
+   previews taken from a fresh copy (empty storage) are done.
+2. **Universal links:** needs Andrew. Xcode on this Mac has no Apple account signed in, so
+   `-allowProvisioningUpdates` can't add Associated Domains to the `at.gadg.app` App ID.
+   Either sign in to Xcode (team PP9G8NL7E7) or turn the capability on in the developer
+   portal; then build with `GADGAT_ENTITLEMENTS=Host.entitlements`.
+3. **On the phone, with it unlocked:** `--agent-model openrouter:deepseek/deepseek-v4.1-flash
    --agent-eval` (about $0.10) for pass/fail and peak memory per app; then
    `--open todos hacker-news recipes --cycle 40` for the retained-memory rerun.
-5. **Then M5:** widgets first.
+4. **Then M5:** widgets first.

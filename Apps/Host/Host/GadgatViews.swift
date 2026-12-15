@@ -34,6 +34,7 @@ struct AccountView: View {
                 .autocorrectionDisabled()
                 .keyboardType(.URL)
                 .onSubmit(signIn)
+                .accessibilityIdentifier("handle")
             Button(action: signIn) {
                 HStack {
                     Text("Sign In")
@@ -41,6 +42,7 @@ struct AccountView: View {
                 }
             }
             .disabled(handle.isEmpty || signingIn)
+            .accessibilityIdentifier("signIn")
         } header: {
             Text("Your atproto handle")
         } footer: {
@@ -73,6 +75,7 @@ struct AccountView: View {
     @ViewBuilder private var signedIn: some View {
         Section {
             LabeledContent("Signed in as", value: account.handle.map { "@\($0)" } ?? account.did ?? "")
+                .accessibilityIdentifier("signedInAs")
         }
         Section("Asking for access") {
             if account.requests.isEmpty {

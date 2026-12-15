@@ -68,6 +68,21 @@ targets:
         Debug:
           INFOPLIST_FILE: Debug-Info.plist
 
+  # Signs in through the in-app browser sheet against a local PDS
+  # (spikes/atproto/dev-network.mjs); see README.
+  HostUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: HostUITests
+    dependencies:
+      - target: Host
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: at.gadg.app.uitests
+        TEST_TARGET_NAME: Host
+
 schemes:
   Host:
     build:
@@ -75,5 +90,9 @@ schemes:
         Host: all
     run:
       config: Debug
+    test:
+      config: Debug
+      targets:
+        - HostUITests
     archive:
       config: Release

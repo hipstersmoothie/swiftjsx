@@ -61,7 +61,8 @@ final class Library {
 
     init() {
         account = GadgatAccount(storage: storage)
-        account.restore()
+        // The sign-in UI test starts signed out (see --atproto-browser in Automation).
+        if !ProcessInfo.processInfo.arguments.contains("--atproto-browser") { account.restore() }
         reload()
         refreshAgentReadiness()
     }

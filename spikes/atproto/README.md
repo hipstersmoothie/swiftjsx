@@ -77,6 +77,12 @@ GADGAT_DEV_NETWORK=http://127.0.0.1:2585 swift test --filter AtprotoNetworkTests
 
 Without `GADGAT_DEV_NETWORK` those tests are skipped, so a plain `swift test` needs no network.
 
+Host's sign-in UI test uses the PDS's real sign-in page in Safari's sheet. The PDS marks its
+sign-in cookies `Secure`, and Safari drops those from plain-http `localhost`; the page then
+fails with "The data you submitted is invalid" (the server says "Missing CSRF header").
+`dev-network.mjs` drops the flag in its installed `@atproto/oauth-provider` before loading it.
+That's only for this local network: real PDSes are HTTPS.
+
 Found on the way: the sign-in page looks up the lexicon of every space type a `space:` scope
 names without a `collection=`, and refuses the login if it can't resolve it. Every gadg.at
 space scope names its collection, so login works without the at.gadg lexicons being published.

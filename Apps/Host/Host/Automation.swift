@@ -39,6 +39,14 @@ import SwiftUI
 enum Automation {
     static func runIfRequested(_ library: Library) async {
         let args = ProcessInfo.processInfo.arguments
+        // The sign-in UI test: the local PDS, signed in through the browser sheet.
+        if let i = args.firstIndex(of: "--atproto-browser"), i + 1 < args.count, let url = URL(string: args[i + 1]) {
+            // Start signed out (Library skips its restore): a session from an earlier run (the
+        // Keychain outlives the app) may name a dev network that's gone.
+        await library.account.logout()
+        do { try await library.account.useDevNetwork(url, browser: true) } catch { log("gadgat: dev network: \(error)") }
+            return
+        }
         func values(after flag: String) -> [String] {
             guard let i = args.firstIndex(of: flag) else { return [] }
             return Array(args[(i + 1)...].prefix { !$0.hasPrefix("--") })

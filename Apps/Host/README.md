@@ -49,6 +49,17 @@ xcrun simctl launch --terminate-running-process booted at.gadg.app $ARGS --atpro
 xcrun simctl launch --terminate-running-process booted at.gadg.app $ARGS --atproto-login bob.test2 hunter2-bob.test2 --install-shared
 ```
 
+**The browser sign-in sheet** has a UI test (`HostUITests/SignInTests.swift`) that signs in
+as a person would: Account, the handle, the system's "Continue", the PDS's own sign-in and
+consent pages in the sheet, and the `at.gadg:` callback. It uses gadg.at's real client (the
+local PDS fetches `https://gadg.at/oauth/client-metadata.json`), so it needs the internet too.
+It's skipped without the variable; about 25 s:
+
+```sh
+TEST_RUNNER_GADGAT_DEV_NETWORK=http://127.0.0.1:2585 xcodebuild test -project Host.xcodeproj \
+  -scheme Host -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
+```
+
 Each writes `Documents/host.log` and screenshots (`gadgat-*.png`). Measured in the
 simulator: sign-in plus the first refresh 0.8 s, publish 3.4 s (a new group, blob, record,
 notice), install 40–60 ms after the sheet.

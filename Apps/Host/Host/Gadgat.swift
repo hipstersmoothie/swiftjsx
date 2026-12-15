@@ -41,6 +41,9 @@ final class GadgatAccount {
     struct Dev {
         let base: URL
         let resolver: IdentityResolver
+        /// Sign in through the browser sheet with gadg.at's real client (the local PDS
+        /// fetches its metadata), as on a phone: the UI test.
+        var browser = false
     }
 
     let storage: HostStorage
@@ -83,7 +86,13 @@ final class GadgatAccount {
     }
 
     var resolver: IdentityResolver { dev?.resolver ?? IdentityResolver() }
-    var client: OAuthClient { dev == nil ? .gadgat(resolver: resolver) : .loopback(resolver: resolver) }
+    var client: OAuthClient {
+        guard let dev else { return .gadgat(resolver: resolver) }
+        guard dev.browser else { return .loopback(resolver: resolver) }
+        var client = OAuthClient.gadgat(resolver: resolver)
+        client.allowHTTP = true  // the local PDS
+        return client
+    }
 
     // MARK: Session
 
@@ -97,12 +106,12 @@ final class GadgatAccount {
     }
 
     /// Uses the dev network instead of the real one (automation and tests).
-    func useDevNetwork(_ base: URL) async throws {
+    func useDevNetwork(_ base: URL, browser: Bool = false) async throws {
         let (data, _) = try await URLSession.shared.data(from: base.appendingPathComponent("config"))
         let config = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
         guard let plc = (config["plc"] as? String).flatMap(URL.init(string:)) else { throw URLError(.badServerResponse) }
         let pdses = (config["pdses"] as? [String] ?? []).compactMap(URL.init(string:))
-        dev = Dev(base: base, resolver: IdentityResolver(plc: plc, fallbackHandleResolvers: pdses))
+        dev = Dev(base: base, resolver: IdentityResolver(plc: plc, fallbackHandleResolvers: pdses), browser: browser)
     }
 
     func startLogin(_ handle: String) async throws -> OAuthClient.PendingLogin {
