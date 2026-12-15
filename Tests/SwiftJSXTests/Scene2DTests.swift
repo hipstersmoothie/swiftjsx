@@ -79,6 +79,42 @@ import AppKit
         #expect(image.width == 600 && image.height == 800)
     }
 
+    /// `animatedStyle` on a sprite (the games docs' patrolling enemy) moves it with no React render.
+    @Test func animatedStyleMovesASprite() async throws {
+        let compiler = GuestCompiler()
+        defer { compiler.close() }
+        let build = try await compiler.build(files: [
+            "main.tsx": """
+            import { useEffect } from "react";
+            import { render, Scene2D, Sprite, useSharedValue, useAnimatedStyle, withRepeat, withTiming } from "swiftjsx";
+            function App() {
+              const x = useSharedValue(20);
+              useEffect(() => { x.set(withRepeat(withTiming(260, { duration: 0.5, easing: "linear" }), -1, true)); }, []);
+              const patrol = useAnimatedStyle(() => ({ position: [x.value, 100] } as any));
+              return <Scene2D frame={{ height: 300 }}><Sprite name="enemy" emoji="👾" position={[20, 100]} animatedStyle={patrol} /></Scene2D>;
+            }
+            render(<App />);
+            """,
+        ], entry: "main.tsx")
+        #expect(build.errors.isEmpty, "\(build.errors)")
+        let runtime = JSXRuntime()
+        defer { runtime.close() }
+        runtime.load(app: try #require(build.bundle))
+        #expect(await eventually { runtime.find("Scene2D") != nil }, "\(runtime.error ?? "")")
+        let sceneNode = try #require(runtime.find("Scene2D"))
+        let model = Scene2DModel()
+        model.attach(sceneNode, runtime: runtime)
+        let enemyNode = try #require(sceneNode.children.first { $0.string("name") == "enemy" })
+        let enemy = try #require(model.sprite(for: enemyNode.id))
+        var xs: Set<Int> = []
+        #expect(await eventually(timeout: .seconds(5)) {
+            xs.insert(Int(enemy.position.x))
+            return xs.count >= 4 && xs.contains { $0 > 100 }
+        }, "the sprite stayed at \(xs)")
+        #expect(enemy.position.y == -100)
+        #expect(runtime.error == nil)
+    }
+
     @Test func coordinatesAndShapes() {
         #expect(Scene2DModel.point([10, 20]) == CGPoint(x: 10, y: -20))
         #expect(Scene2DModel.js(CGPoint(x: 10, y: -20)) == [10, 20])
