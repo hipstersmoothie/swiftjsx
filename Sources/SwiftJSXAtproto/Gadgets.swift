@@ -1,4 +1,5 @@
 import Foundation
+import SwiftJSX
 import SwiftJSXHost
 
 /// gadg.at on atproto: gadgets (mini-apps) published into spaces in the author's PDS,
@@ -84,6 +85,9 @@ public struct RemoteGadget: Sendable {
     public let forkedFrom: GadgetVersion?
     /// The source blob's CID (checked when downloaded).
     public let sourceCID: String
+    /// The group data space its data is shared in (members' copies sync with it), if
+    /// it was shared with its data.
+    public let dataSpace: SpaceRef?
     let previewCID: String?
 
     public var version: GadgetVersion { GadgetVersion(uri: link.uri.description, cid: cid) }
@@ -149,6 +153,16 @@ public struct RemoteGadget: Sendable {
                 return out
             }
         }
+        if let data = object["data"] {
+            guard let types = data as? [String: Any], types.count <= 32,
+                  (try? JSONSerialization.data(withJSONObject: types).count) ?? .max <= 32_000 else { throw GadgetError.badRecord("data") }
+            json["data"] = types
+        }
+        if let lexicons = object["lexicons"] {
+            guard let access = lexicons as? [String: String], access.count <= 32,
+                  access.allSatisfy({ Lexicon.isNSID($0.key) && LexiconAccess(rawValue: $0.value) != nil }) else { throw GadgetError.badRecord("lexicons") }
+            json["lexicons"] = access
+        }
         let fork = (object["forkedFrom"] as? [String: Any]).flatMap { ref -> GadgetVersion? in
             guard let uri = ref["uri"] as? String, let cid = ref["cid"] as? String, SpaceRecordURI(uri) != nil else { return nil }
             return GadgetVersion(uri: uri, cid: cid)
@@ -161,6 +175,10 @@ public struct RemoteGadget: Sendable {
         self.forkedFrom = fork
         self.sourceCID = source
         self.previewCID = (object["preview"] as? [String: Any]).flatMap(Self.blobCID)
+        // Only a data space of the gadget's own author: a record can't point members at someone else's.
+        self.dataSpace = (object["dataSpace"] as? String).flatMap(SpaceRef.init).flatMap {
+            $0.authority == link.did && $0.type == DataSync.spaceType ? $0 : nil
+        }
     }
 
     static func blobCID(_ blob: [String: Any]) -> String? {
@@ -259,7 +277,8 @@ public struct Gadgets: Sendable {
     /// Publishes `app` into `audience`. With `replacing`, a new version of that gadget (same
     /// link); otherwise a new one. `forkedFrom` is the version it was remixed from.
     public func publish(_ app: MiniApp, to audience: SpaceRef, replacing rkey: String? = nil,
-                        preview: Data? = nil, forkedFrom: GadgetVersion? = nil) async throws -> (link: GadgetLink, version: GadgetVersion) {
+                        preview: Data? = nil, forkedFrom: GadgetVersion? = nil,
+                        dataSpace: SpaceRef? = nil) async throws -> (link: GadgetLink, version: GadgetVersion) {
         let source = try JSONSerialization.data(withJSONObject: ["files": app.sources], options: [.sortedKeys])
         guard source.count <= Gadgat.maxSourceBytes else { throw GadgetError.badSource("over \(Gadgat.maxSourceBytes / 1_000_000) MB") }
         let m = app.manifest
@@ -295,6 +314,9 @@ public struct Gadgets: Sendable {
             record["preview"] = try await spaces.uploadBlob(preview, mimeType: preview.starts(with: [0x89, 0x50]) ? "image/png" : "image/jpeg")
         }
         if let forkedFrom { record["forkedFrom"] = ["uri": forkedFrom.uri, "cid": forkedFrom.cid] }
+        if !m.data.isEmpty { record["data"] = m.data.mapValues(\.any) }
+        if !m.lexicons.isEmpty { record["lexicons"] = m.lexicons.mapValues(\.rawValue) }
+        if let dataSpace { record["dataSpace"] = dataSpace.description }
         let written = try await spaces.putRecord(audience, collection: Gadgat.gadgetCollection, rkey: rkey, record: record)
         guard let uri = SpaceRecordURI(written.uri) else { throw URLError(.cannotParseResponse) }
         return (GadgetLink(uri), GadgetVersion(uri: written.uri, cid: written.cid))

@@ -177,7 +177,7 @@ public final class LexiconLibrary: @unchecked Sendable {
     static func parseSearch(_ text: String) -> [SearchResult] {
         var out: [SearchResult] = []
         let lines = text.components(separatedBy: "\n")
-        let pattern = try! NSRegularExpression(pattern: #"^\d+\. `([A-Za-z0-9.\-]+)` \(([a-z\-]+)\)"#)
+        let pattern = try! NSRegularExpression(pattern: #"(?:^|>)\d+\. `([A-Za-z0-9.\-]+)` \(([a-z\-]+)\)"#)
         for (index, line) in lines.enumerated() {
             let range = NSRange(line.startIndex..., in: line)
             guard let match = pattern.firstMatch(in: line, range: range),

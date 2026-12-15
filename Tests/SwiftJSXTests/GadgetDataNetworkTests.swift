@@ -162,4 +162,46 @@ import SwiftJSXAtproto
         try await sync.unpublish(uri: written.uri, store: poster)
         _ = bob
     }
+
+    /// A gadget shared with its data: the record carries its types, lexicons and data space,
+    /// and an installed copy joins that space.
+    @Test func aPublishedGadgetCarriesItsDataSpace() async throws {
+        let network = try await DevNetwork.load()
+        let (alice, bob) = (network.accounts[0], network.accounts[1])
+        let aliceSession = try await network.login(alice)
+        let aliceSync = DataSync(resolver: network.resolver)
+        aliceSync.setAccount(aliceSession, did: alice.did, handle: alice.handle)
+        let gadgets = Gadgets(account: aliceSession, resolver: network.resolver)
+        let audience = try await gadgets.createAudience("Shop \(UUID().uuidString.prefix(4))")
+        let manifest = MiniAppManifest(id: "com.example.shop", name: "Shop", data: ["todo": GadgetDataTests.todoType],
+                                       lexicons: ["community.lexicon.calendar.event": .write])
+        let app = MiniApp(manifest: manifest, sources: ["App.tsx": "export default function App() { return null }"])
+        let aliceStore = store("alice-shop", gadget: app.id)
+        try aliceStore.put("todo", value: ["title": "Eggs", "done": false])
+        let dataSpace = try await aliceSync.share(aliceStore, key: "\(audience.skey).\(app.id)", with: [bob.did])
+        let (link, _) = try await gadgets.publish(app, to: audience, dataSpace: dataSpace)
+        try await gadgets.share(audience, with: [bob.did], gadget: link)
+
+        let bobSession = try await network.login(bob)
+        let remote = try await Gadgets(account: bobSession, resolver: network.resolver).fetch(link)
+        #expect(remote.dataSpace == dataSpace)
+        #expect(remote.manifest.data["todo"] == GadgetDataTests.todoType)
+        #expect(remote.manifest.lexicons == ["community.lexicon.calendar.event": .write])
+        let bobSync = DataSync(resolver: network.resolver)
+        bobSync.setAccount(bobSession, did: bob.did, handle: bob.handle)
+        let bobStore = store("bob-shop", gadget: remote.installID)
+        try await bobSync.join(bobStore, space: try #require(remote.dataSpace))
+        #expect(titles(bobStore) == ["Eggs"])
+        try await gadgets.unpublish(link)
+        try await Spaces(account: aliceSession, resolver: network.resolver).delete(dataSpace)
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["GADGAT_INTERNET"] != nil))
+    func lexiconsResolveThroughDNS() async throws {
+        let data = try await LexiconLibrary.resolveThroughDNS("community.lexicon.calendar.rsvp", identity: IdentityResolver())
+        let doc = try LexiconDoc(json: data)
+        #expect(doc.id == "community.lexicon.calendar.rsvp" && doc.recordObject != nil)
+        let found = try await LexiconLibrary.search("calendar event")
+        #expect(found.contains { $0.nsid == "community.lexicon.calendar.event" && $0.kind == "record" })
+    }
 }

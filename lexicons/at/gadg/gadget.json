@@ -25,6 +25,9 @@
           "source": { "type": "blob", "accept": ["application/json"], "maxSize": 5000000, "description": "{\"files\": {\"<path>\": \"<text>\"}}: the TypeScript, compiled on the installing phone." },
           "preview": { "type": "blob", "accept": ["image/png", "image/jpeg"], "maxSize": 2000000 },
           "forkedFrom": { "type": "ref", "ref": "#spaceRecordRef" },
+          "data": { "type": "unknown", "description": "The gadget's own record types: name -> a lexicon object def (manifest.json's `data`)." },
+          "lexicons": { "type": "unknown", "description": "Existing lexicons it uses: NSID -> \"read\", \"write\" (private, in its data space) or \"publish\" (public; the installing user grants it)." },
+          "dataSpace": { "type": "string", "maxLength": 1000, "description": "An at:space/<author>/at.gadg.data/<key> URI: the group data space members' copies sync with, when it's shared with its data." },
           "createdAt": { "type": "string", "format": "datetime" }
         }
       }

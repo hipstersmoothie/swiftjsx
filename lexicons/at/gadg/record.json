@@ -1,0 +1,21 @@
+{
+  "lexicon": 1,
+  "id": "at.gadg.record",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "description": "One item of a gadget's own data, in its at.gadg.data space. The record key is '<type>:<id>', the same for every writer's version of the item: the newest updatedAt wins (ties: the larger DID), and a version with deleted set removes it.",
+      "record": {
+        "type": "object",
+        "required": ["type", "updatedAt"],
+        "properties": {
+          "type": { "type": "string", "maxLength": 64, "description": "The gadget's record type (a key of its manifest's `data`)." },
+          "value": { "type": "unknown", "description": "The item, valid against the gadget's declared type." },
+          "updatedAt": { "type": "string", "format": "datetime" },
+          "deleted": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

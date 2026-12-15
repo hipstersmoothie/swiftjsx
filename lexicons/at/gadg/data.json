@@ -1,0 +1,13 @@
+{
+  "lexicon": 1,
+  "id": "at.gadg.data",
+  "defs": {
+    "main": {
+      "type": "space",
+      "key": "any",
+      "title": "A gadget's data",
+      "description": "One gadget's data. at:space/<did>/at.gadg.data/<gadget id> is the user's own (no members); at:space/<author>/at.gadg.data/<group>.<gadget> is shared with a group, whose members all read and write (each into their own repo). Holds at.gadg.record records and records of the existing lexicons the gadget declares, so its collections aren't fixed: gadg.at's scopes name collection=*.",
+      "collections": ["at.gadg.record"]
+    }
+  }
+}
