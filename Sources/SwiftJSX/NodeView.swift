@@ -210,6 +210,8 @@ struct NodeView: View {
 
         case "Map":
             MapHost(node: node)
+        case "CameraView":
+            CameraHost(node: node)
 
         case "ShareLink":
             ShareLinkHost(node: node)

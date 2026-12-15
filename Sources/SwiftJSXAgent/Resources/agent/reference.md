@@ -101,6 +101,8 @@ export default function App() {
 
 ## Widgets and Shortcuts
 
-Home Screen widgets (with timelines and buttons) are declared in the manifest and exported from App.tsx as `widgets`: see docs "widgets". Shortcuts and Siri actions likewise, as `actions`: see docs "actions".
+Home Screen widgets (with timelines and buttons) are declared in the manifest and exported from App.tsx as `widgets`: see docs "widgets". Shortcuts and Siri actions likewise, as `actions`: see docs "actions". Also: Live Activities ("activities"), the share sheet ("share"), Control Center toggles ("toggles"), Spotlight ("spotlight"), background work ("background").
+
+Photos, the camera, contacts, the calendar and Health: docs "device" (the system pickers need no permission).
 
 Call the docs tool with a topic or any name above for the details.

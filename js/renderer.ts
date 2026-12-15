@@ -97,6 +97,21 @@ export class HostInstance {
     const origin = await relativeTo._measureInWindow();
     return { ...frame, x: frame.x - origin.x, y: frame.y - origin.y };
   }
+  /**
+   * `<CameraView ref>` only: takes a picture with the live camera, as a JPEG
+   * `data:` URL no bigger than `maxSize` (1600) points on its longer side.
+   */
+  capturePhoto(options: { maxSize?: number } = {}): Promise<{ uri: string; width: number; height: number }> {
+    return new Promise((resolve, reject) => {
+      const cb = nextCallback++;
+      callbacks.set(cb, (value) => {
+        const denied = (value as { __swiftjsxDenied?: string } | null)?.__swiftjsxDenied;
+        if (typeof denied === "string") reject(new Error(denied));
+        else resolve(value as { uri: string; width: number; height: number });
+      });
+      __native.command(this.id, "capturePhoto", options, cb);
+    });
+  }
   /** @internal */ _measureInWindow(): Promise<Frame> {
     return new Promise((resolve) => {
       const cb = nextCallback++;

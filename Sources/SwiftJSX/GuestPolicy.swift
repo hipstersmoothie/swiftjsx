@@ -78,6 +78,16 @@ public enum GuestCapability: String, Sendable, Hashable, Codable, CaseIterable {
     case location
     /// Read the clipboard (`navigator.clipboard.readText`).
     case clipboard
+    /// Take photos with the camera (`takePhoto`, `<CameraView>`).
+    case camera
+    /// Save to the photo library (`savePhoto`). Picking photos needs nothing.
+    case photos
+    /// Read the whole address book (`getContacts`). Picking one contact needs nothing.
+    case contacts
+    /// Read calendar events (`getEvents`). Adding one in the system's sheet needs nothing.
+    case calendar
+    /// Read and save Health data (steps, workouts, sleep, heart rate; water…).
+    case health
 }
 
 /// Where a guest's network requests may go.

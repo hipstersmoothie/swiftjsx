@@ -579,6 +579,11 @@ struct GadgetSheet: View {
         case .notifications: "Send you notifications"
         case .location: "See your location while it's open"
         case .clipboard: "Read your clipboard"
+        case .camera: "Use the camera"
+        case .photos: "Save pictures to your photo library"
+        case .contacts: "Read all your contacts"
+        case .calendar: "Read your calendar"
+        case .health: "Read and save Health data"
         }
     }
 }

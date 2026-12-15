@@ -73,7 +73,7 @@ func readClipboard() -> String {
 
 #if canImport(UIKit)
 @MainActor
-private func topViewController() -> UIViewController? {
+func topViewController() -> UIViewController? {
     let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
     var top = scenes.flatMap(\.windows).first(where: \.isKeyWindow)?.rootViewController
     while let presented = top?.presentedViewController { top = presented }

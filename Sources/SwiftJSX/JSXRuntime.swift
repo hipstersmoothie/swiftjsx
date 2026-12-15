@@ -164,6 +164,8 @@ public final class JSXRuntime {
         worklets.close()
         speaker?.close()
         speaker = nil
+        device.close()
+        cameras.close()
         locator?.close()
         locator = nil
         KeepAwake.release(self)
@@ -240,6 +242,9 @@ public final class JSXRuntime {
 
     @ObservationIgnored private var speaker: Speaker?
     @ObservationIgnored private var locator: Locator?
+    @ObservationIgnored private lazy var device = DeviceServices()
+    /// `<CameraView>`s that are showing, for `capturePhoto` on their refs.
+    @ObservationIgnored lazy var cameras = CameraRegistry()
     /// AsyncStorage: the guest's own folder, or the app's.
     @ObservationIgnored private let asyncStorage: KeyValueFiles
     #if os(iOS)
@@ -405,6 +410,20 @@ public final class JSXRuntime {
             // VoiceOver reads it out (a toast, a finished upload).
             AccessibilityNotification.Announcement(args["text"] as? String ?? "").post()
             engine.resolve(callback: callback, value: NSNull())
+        case "capturePhoto":
+            cameras.capture(node.id, maxSize: CGFloat((args["maxSize"] as? NSNumber)?.doubleValue ?? 1600)) { [engine] result in
+                switch result {
+                case .success(let value): engine?.resolve(callback: callback, value: value)
+                case .failure(let error): engine?.resolve(callback: callback, value: ["__swiftjsxDenied": error.message])
+                }
+            }
+        case _ where DeviceCommands.all.keys.contains(name):
+            device.handle(name, args) { [engine] result in
+                switch result {
+                case .success(let value): engine?.resolve(callback: callback, value: value)
+                case .failure(let error): engine?.resolve(callback: callback, value: ["__swiftjsxDenied": error.message])
+                }
+            }
         case "haptic":
             playHaptic(args["kind"] as? String)
             engine.resolve(callback: callback, value: NSNull())
@@ -465,6 +484,16 @@ public final class JSXRuntime {
                 : GuestDenial.capability(.notifications, appID: guest.appID, feature: "Notifications")
         case "badge":
             return GuestDenial.unavailable("The app icon badge")
+        case "capturePhoto":
+            return granted(.camera) ? nil : GuestDenial.capability(.camera, appID: guest.appID, feature: "The camera")
+        case _ where DeviceCommands.all.keys.contains(name):
+            if let needed = DeviceCommands.all[name] ?? nil, !granted(needed) {
+                return GuestDenial.capability(needed, appID: guest.appID, feature: DeviceCommands.feature(name))
+            }
+            if name == "savePhoto", let image = (args["uri"] as? String).flatMap(URL.init(string:)), !guest.network.allows(image) {
+                return GuestDenial.network(image, appID: guest.appID)
+            }
+            return nil
         case "clipboardRead":
             return granted(.clipboard) ? nil
                 : GuestDenial.capability(.clipboard, appID: guest.appID, feature: "Reading the clipboard")

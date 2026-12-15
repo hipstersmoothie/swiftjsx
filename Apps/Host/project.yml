@@ -71,6 +71,13 @@ targets:
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Mini-apps that ask for your location use it while you have them open.
+        INFOPLIST_KEY_NSCameraUsageDescription: Gadgets you allow to use the camera take photos and show it live (in 3D for AR gadgets).
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: Gadgets you allow to save pictures add them to your photo library.
+        INFOPLIST_KEY_NSContactsUsageDescription: Gadgets you allow to read your contacts show them while you use the gadget.
+        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: Gadgets you allow to read your calendar show your events while you use the gadget.
+        INFOPLIST_KEY_NSHealthShareUsageDescription: Gadgets you allow to read Health data (steps, workouts, sleep, heart rate) show it while you use the gadget.
+        INFOPLIST_KEY_NSHealthUpdateUsageDescription: Gadgets you allow to save Health data (water, weight, mindful minutes) save what you log in them.
+        INFOPLIST_KEY_NSMotionUsageDescription: Gadgets use the phone's motion for tilt and parallax effects.
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
       configs:

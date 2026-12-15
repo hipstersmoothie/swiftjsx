@@ -919,6 +919,14 @@ export const WebView = host<
   }
 >("WebView");
 
+/**
+ * The live camera, filling its frame ("camera" permission). Take a picture
+ * with a ref: `const camera = useRef<HostInstance>(null)` …
+ * `const photo = await camera.current!.capturePhoto()` (a JPEG `data:` URL).
+ * Without the permission or a camera (the simulator) it says why instead.
+ */
+export const CameraView = host<Modifiers & { facing?: "back" | "front" }>("CameraView");
+
 export type MapRegion = { latitude: number; longitude: number; latitudeDelta?: number; longitudeDelta?: number };
 
 /**

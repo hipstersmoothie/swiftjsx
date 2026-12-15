@@ -1,6 +1,9 @@
 // Runs as a guest (GuestTests.swift): granted nothing, network limited to
 // mock.test. Everything else must be refused with a message that says why.
-import { notifications, openURL, canOpenURL, loadFont, prefetchImage } from "swiftjsx";
+import {
+  notifications, openURL, canOpenURL, loadFont, prefetchImage,
+  takePhoto, savePhoto, getContacts, getEvents, health, pickPhotos, pickContact,
+} from "swiftjsx";
 import { runChecks, eq, type Checks } from "./support/checks";
 
 /** Rejects with an error whose message mentions `text`. */
@@ -66,6 +69,19 @@ const checks: Checks = {
     );
     eq(error.code, 1);
     if (!error.message.includes('"location" permission')) throw new Error(error.message);
+  },
+  async "the device's private things need their permissions"() {
+    await refused(takePhoto(), 'needs the "camera" permission');
+    await refused(savePhoto("data:image/png;base64,iVBORw0KGgo="), 'needs the "photos" permission');
+    await refused(getContacts(), 'needs the "contacts" permission');
+    await refused(getEvents({ start: new Date(), end: new Date() }), 'needs the "calendar" permission');
+    await refused(health.total("steps"), 'needs the "health" permission');
+    await refused(health.save("water", 250), 'needs the "health" permission');
+  },
+  async "the system pickers need no permission"() {
+    // Not refused for permission; on a Mac (swift test) there are no pickers.
+    await refused(pickPhotos(), "isn't available on this device");
+    await refused(pickContact(), "isn't available on this device");
   },
   async "fonts and images only from declared hosts"() {
     await refused(loadFont("https://evil.test/font.ttf"), "evil.test");

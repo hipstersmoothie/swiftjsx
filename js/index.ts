@@ -29,6 +29,10 @@ export { AnimatePresence, type AnimatePresenceProps } from "./presence";
 export { DatePicker, TimePicker, NavigationRow, Picker, type TimeOfDay } from "./controls";
 export { haptic, prefetchImage, share, loadFont, AsyncStorage } from "./platform";
 export {
+  pickPhotos, pickPhoto, takePhoto, savePhoto, pickContact, getContacts, addEvent, getEvents, health,
+  type Photo, type Contact, type CalendarEvent, type HealthType, type HealthSample, type Workout,
+} from "./device";
+export {
   notifications, useNotificationListener, speech, keepAwake, useKeepAwake, geolocation, useGeolocation,
   type GeolocationPosition, type GeolocationPositionError, type PositionOptions,
   type NotificationContent, type NotificationResponse, type NotificationRequest, type NotificationCategory, type NotificationAction, type SpeakOptions,

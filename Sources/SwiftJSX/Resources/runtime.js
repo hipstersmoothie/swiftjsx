@@ -3004,12 +3004,12 @@
                 var res = compareVersions(v1, v2);
                 return operatorResMap[operator].includes(res);
               };
-              var satisfies = function satisfies2(version, range) {
-                var m = range.match(/^([<>=~^]+)/);
+              var satisfies = function satisfies2(version, range2) {
+                var m = range2.match(/^([<>=~^]+)/);
                 var op = m ? m[1] : "=";
-                if (op !== "^" && op !== "~") return compare(version, range, op);
+                if (op !== "^" && op !== "~") return compare(version, range2, op);
                 var _validateAndParse = validateAndParse(version), _validateAndParse2 = _slicedToArray(_validateAndParse, 5), v1 = _validateAndParse2[0], v2 = _validateAndParse2[1], v3 = _validateAndParse2[2], vp = _validateAndParse2[4];
-                var _validateAndParse3 = validateAndParse(range), _validateAndParse4 = _slicedToArray(_validateAndParse3, 5), r1 = _validateAndParse4[0], r2 = _validateAndParse4[1], r3 = _validateAndParse4[2], rp = _validateAndParse4[4];
+                var _validateAndParse3 = validateAndParse(range2), _validateAndParse4 = _slicedToArray(_validateAndParse3, 5), r1 = _validateAndParse4[0], r2 = _validateAndParse4[1], r3 = _validateAndParse4[2], rp = _validateAndParse4[4];
                 var v = [v1, v2, v3];
                 var r = [r1, r2 !== null && r2 !== void 0 ? r2 : "x", r3 !== null && r3 !== void 0 ? r3 : "x"];
                 if (rp) {
@@ -9913,12 +9913,12 @@
                       if (typeof doc.createRange !== "function") {
                         return null;
                       }
-                      var range = doc.createRange();
-                      if (typeof range.getClientRects !== "function") {
+                      var range2 = doc.createRange();
+                      if (typeof range2.getClientRects !== "function") {
                         return null;
                       }
-                      range.selectNodeContents(instance);
-                      rects = range.getClientRects();
+                      range2.selectNodeContents(instance);
+                      rects = range2.getClientRects();
                     } else {
                       rects = instance.getClientRects();
                     }
@@ -34966,6 +34966,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     Badge: () => Badge,
     BarMark: () => BarMark,
     Button: () => Button,
+    CameraView: () => CameraView,
     Canvas: () => Canvas,
     Capsule: () => Capsule,
     Chart: () => Chart,
@@ -35055,6 +35056,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     WebView: () => WebView,
     WidgetButton: () => WidgetButton,
     ZStack: () => ZStack,
+    addEvent: () => addEvent,
     canOpenURL: () => canOpenURL,
     cancelAnimation: () => cancelAnimation,
     collection: () => collection,
@@ -35070,7 +35072,10 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     endLiveActivity: () => endLiveActivity,
     format: () => format,
     geolocation: () => geolocation,
+    getContacts: () => getContacts,
+    getEvents: () => getEvents,
     haptic: () => haptic,
+    health: () => health,
     hot: () => hot,
     initials: () => initials,
     isNativeAvailable: () => isNativeAvailable,
@@ -35086,16 +35091,21 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     onJS: () => onJS,
     onMain: () => onMain,
     openURL: () => openURL,
+    pickContact: () => pickContact,
+    pickPhoto: () => pickPhoto,
+    pickPhotos: () => pickPhotos,
     prefetchImage: () => prefetchImage,
     publishRecord: () => publishRecord,
     render: () => render,
     runOnJS: () => runOnJS,
     runningLiveActivities: () => runningLiveActivities,
+    savePhoto: () => savePhoto,
     setSearchableItems: () => setSearchableItems,
     share: () => share,
     speech: () => speech,
     startLiveActivity: () => startLiveActivity,
     syncNow: () => syncNow,
+    takePhoto: () => takePhoto,
     toJS: () => toJS,
     toast: () => toast,
     unpublishRecord: () => unpublishRecord,
@@ -35547,6 +35557,21 @@ Content-Type: ${value.type || "application/octet-stream"}\r
         x: frame.x - origin.x,
         y: frame.y - origin.y
       };
+    }
+    /**
+     * `<CameraView ref>` only: takes a picture with the live camera, as a JPEG
+     * `data:` URL no bigger than `maxSize` (1600) points on its longer side.
+     */
+    capturePhoto(options = {}) {
+      return new Promise((resolve, reject) => {
+        const cb = nextCallback++;
+        callbacks.set(cb, (value) => {
+          const denied = value?.__swiftjsxDenied;
+          if (typeof denied === "string") reject(new Error(denied));
+          else resolve(value);
+        });
+        __native.command(this.id, "capturePhoto", options, cb);
+      });
     }
     /** @internal */
     _measureInWindow() {
@@ -36019,6 +36044,7 @@ ${e.stack}` : String(e);
   var PickerHost = host("Picker");
   var Video = host("Video");
   var WebView = host("WebView");
+  var CameraView = host("CameraView");
   var MapView = host("Map");
   var MapPolyline = host("MapPolyline");
   var MapPolygon = host("MapPolygon");
@@ -38524,7 +38550,7 @@ ${e.stack}` : String(e);
     } else {
       t5 = $[15];
     }
-    const [range, setRange] = (0, import_react9.useState)(t5);
+    const [range2, setRange] = (0, import_react9.useState)(t5);
     const previousFirst = (0, import_react9.useRef)(0);
     const endReachedAt = (0, import_react9.useRef)(-1);
     let t6;
@@ -38569,16 +38595,16 @@ ${e.stack}` : String(e);
     }
     const onRangeChange = t6;
     let rows;
-    if ($[21] !== data || $[22] !== keyExtractor || $[23] !== range.end || $[24] !== range.start || $[25] !== renderItem) {
+    if ($[21] !== data || $[22] !== keyExtractor || $[23] !== range2.end || $[24] !== range2.start || $[25] !== renderItem) {
       rows = [];
-      const end = Math.min(range.end, data.length);
-      for (let i = range.start; i < end; i++) {
+      const end = Math.min(range2.end, data.length);
+      for (let i = range2.start; i < end; i++) {
         rows.push(/* @__PURE__ */ (0, import_jsx_runtime5.jsx)(VirtualRow, { index: i, children: renderItem(data[i], i) }, keyExtractor ? keyExtractor(data[i], i) : i));
       }
       $[21] = data;
       $[22] = keyExtractor;
-      $[23] = range.end;
-      $[24] = range.start;
+      $[23] = range2.end;
+      $[24] = range2.start;
       $[25] = renderItem;
       $[26] = rows;
     } else {
@@ -39417,6 +39443,83 @@ ${e.stack}` : String(e);
       value: String(o_0.value)
     };
   }
+
+  // js/device.ts
+  function pickPhotos(options = {}) {
+    return nativeCall("pickPhotos", {
+      limit: options.limit ?? 1,
+      maxSize: options.maxSize ?? 1600
+    });
+  }
+  async function pickPhoto(options = {}) {
+    return (await pickPhotos({
+      ...options,
+      limit: 1
+    }))[0] ?? null;
+  }
+  function takePhoto(options = {}) {
+    return nativeCall("takePhoto", options);
+  }
+  async function savePhoto(uri) {
+    return await nativeCall("savePhoto", {
+      uri
+    }) === true;
+  }
+  function pickContact() {
+    return nativeCall("pickContact", {});
+  }
+  function getContacts(options = {}) {
+    return nativeCall("getContacts", options);
+  }
+  var iso = (d) => d === void 0 ? void 0 : new Date(d).toISOString();
+  async function addEvent(event) {
+    return await nativeCall("addEvent", {
+      ...event,
+      start: iso(event.start),
+      end: iso(event.end)
+    });
+  }
+  function getEvents(range2) {
+    return nativeCall("getEvents", {
+      ...range2,
+      start: iso(range2.start),
+      end: iso(range2.end)
+    });
+  }
+  var range = (r = {}) => ({
+    start: iso(r.start),
+    end: iso(r.end)
+  });
+  var health = {
+    /** The total (amounts) or average (measurements) over a range (default: today so far). */
+    total: (type, r) => nativeCall("healthTotal", {
+      type,
+      ...range(r)
+    }),
+    /** One value per day ("YYYY-MM-DD"), for charts. */
+    daily: (type, r) => nativeCall("healthDaily", {
+      type,
+      ...range(r)
+    }),
+    /** The samples themselves, newest first: values, sleep stages, mindful minutes. */
+    samples: (type, r) => nativeCall("healthSamples", {
+      type,
+      ...range(r),
+      limit: r?.limit
+    }),
+    /** Workouts, newest first. */
+    workouts: (r) => nativeCall("healthSamples", {
+      type: "workouts",
+      ...range(r),
+      limit: r?.limit
+    }),
+    /** Saves water (mL), bodyMass (kg) or mindful (minutes, ending now). */
+    save: async (type, value, at) => await nativeCall("healthSave", {
+      type,
+      value,
+      ...range(at)
+    }) === true
+  };
 
   // js/services.ts
   var import_compiler_runtime12 = __toESM(require_compiler_runtime(), 1);
