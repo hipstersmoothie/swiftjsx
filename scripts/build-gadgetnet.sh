@@ -38,3 +38,8 @@ done
 xcodebuild -create-xcframework "${args[@]}" -output ../GadgetNetFFI.xcframework
 rm -rf "$OUT"
 du -sh ../GadgetNetFFI.xcframework/*/libgadgetnet.a
+
+# SwiftPM caches what Package.swift evaluated to, and whether the xcframework
+# exists isn't part of that cache's key: drop the cache (it only costs a
+# re-evaluation) so the next build links multiplayer.
+rm -rf "$HOME/Library/Caches/org.swift.swiftpm/manifests"
