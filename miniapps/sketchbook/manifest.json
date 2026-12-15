@@ -1,0 +1,14 @@
+{
+  "id": "dev.swiftjsx.sketchbook",
+  "name": "Sketchbook",
+  "version": "1.0.0",
+  "description": "Draw with Apple Pencil or a finger (PencilKit tools, paper colors), keep your sketches, give them looks with photo filters, and save or export them: DrawingCanvas, filterImage, exportFile, hero transitions",
+  "sdkVersion": 1,
+  "icon": {
+    "symbol": "paintbrush.pointed.fill",
+    "color": "orange"
+  },
+  "main": "App.tsx",
+  "permissions": ["photos"],
+  "network": []
+}
