@@ -118,6 +118,8 @@ struct Modifiers: ViewModifier {
             }
             .modifier(LabelStyleModifier(style: node.string("labelStyle")))
             .modifier(ZoomSource(id: node.string("transitionSource")))
+            .modifier(MatchedModifier(id: node.string("matchedId")))
+            .modifier(TextEffectModifier(spec: node.dict("textEffect")))
             .modifier(DragAndDrop(node: node))
             .modifier(SystemOverlays(node: node))
             // Last, so the view's own background and border use it too.

@@ -19,6 +19,8 @@ public struct ReactView: View {
     @Environment(\.calendar) private var calendar
     @Environment(\.timeZone) private var timeZone
     @State private var screen = Screen()
+    /// For `matchedId` hero transitions anywhere in the app.
+    @Namespace private var matched
 
     /// The root's size and safe-area insets, rounded to whole points.
     struct Screen: Equatable {
@@ -73,6 +75,7 @@ public struct ReactView: View {
         } action: { screen = $0 }
         .background { HostViewAnchor(runtime: runtime) }
         .environment(\.jsxRuntime, runtime)
+        .environment(\.matchedNamespace, matched)
         // useEnvironment() / useColorScheme() in JS.
         .onChange(of: environment, initial: true) { _, values in runtime.setEnvironment(values) }
     }
@@ -221,6 +224,10 @@ struct NodeView: View {
             Scene2DHost(node: node)
         case "DrawingCanvas":
             DrawingHost(node: node)
+        case "ParticleView":
+            ParticleViewHost(node: node)
+        case "Lottie":
+            LottieHost(node: node)
 
         case "ShareLink":
             ShareLinkHost(node: node)

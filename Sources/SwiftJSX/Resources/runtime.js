@@ -382,7 +382,7 @@
                       return [stateHook, function() {
                       }];
                     },
-                    useSyncExternalStore: function useSyncExternalStore5(subscribe3, getSnapshot) {
+                    useSyncExternalStore: function useSyncExternalStore6(subscribe3, getSnapshot) {
                       subscribe3 = nextHook();
                       nextHook();
                       getSnapshot = null !== subscribe3 ? subscribe3.memoizedState : getSnapshot();
@@ -2828,31 +2828,31 @@
                 return _createClass(EventEmitter2, [{
                   key: "addListener",
                   value: function addListener(event, listener) {
-                    var listeners5 = this.listenersMap.get(event);
-                    if (listeners5 === void 0) {
+                    var listeners6 = this.listenersMap.get(event);
+                    if (listeners6 === void 0) {
                       this.listenersMap.set(event, [listener]);
                     } else {
-                      var index = listeners5.indexOf(listener);
+                      var index = listeners6.indexOf(listener);
                       if (index < 0) {
-                        listeners5.push(listener);
+                        listeners6.push(listener);
                       }
                     }
                   }
                 }, {
                   key: "emit",
                   value: function emit(event) {
-                    var listeners5 = this.listenersMap.get(event);
-                    if (listeners5 !== void 0) {
+                    var listeners6 = this.listenersMap.get(event);
+                    if (listeners6 !== void 0) {
                       for (var _len = arguments.length, args = new Array(_len > 1 ? _len - 1 : 0), _key = 1; _key < _len; _key++) {
                         args[_key - 1] = arguments[_key];
                       }
-                      if (listeners5.length === 1) {
-                        var listener = listeners5[0];
+                      if (listeners6.length === 1) {
+                        var listener = listeners6[0];
                         listener.apply(null, args);
                       } else {
                         var didThrow = false;
                         var caughtError = null;
-                        var clonedListeners = Array.from(listeners5);
+                        var clonedListeners = Array.from(listeners6);
                         for (var i = 0; i < clonedListeners.length; i++) {
                           var _listener = clonedListeners[i];
                           try {
@@ -2880,11 +2880,11 @@
                 }, {
                   key: "removeListener",
                   value: function removeListener(event, listener) {
-                    var listeners5 = this.listenersMap.get(event);
-                    if (listeners5 !== void 0) {
-                      var index = listeners5.indexOf(listener);
+                    var listeners6 = this.listenersMap.get(event);
+                    if (listeners6 !== void 0) {
+                      var index = listeners6.indexOf(listener);
                       if (index >= 0) {
-                        listeners5.splice(index, 1);
+                        listeners6.splice(index, 1);
                       }
                     }
                   }
@@ -15144,26 +15144,26 @@
                   };
                 }
                 function on2(event, fn) {
-                  if (!listeners5[event]) {
-                    listeners5[event] = [];
+                  if (!listeners6[event]) {
+                    listeners6[event] = [];
                   }
-                  listeners5[event].push(fn);
+                  listeners6[event].push(fn);
                 }
                 function off(event, fn) {
-                  if (!listeners5[event]) {
+                  if (!listeners6[event]) {
                     return;
                   }
-                  var index = listeners5[event].indexOf(fn);
+                  var index = listeners6[event].indexOf(fn);
                   if (index !== -1) {
-                    listeners5[event].splice(index, 1);
+                    listeners6[event].splice(index, 1);
                   }
-                  if (!listeners5[event].length) {
-                    delete listeners5[event];
+                  if (!listeners6[event].length) {
+                    delete listeners6[event];
                   }
                 }
                 function emit(event, data) {
-                  if (listeners5[event]) {
-                    listeners5[event].map(function(fn) {
+                  if (listeners6[event]) {
+                    listeners6[event].map(function(fn) {
                       return fn(data);
                     });
                   }
@@ -15367,12 +15367,12 @@
                 }
                 var fiberRoots = {};
                 var rendererInterfaces = /* @__PURE__ */ new Map();
-                var listeners5 = {};
+                var listeners6 = {};
                 var renderers = /* @__PURE__ */ new Map();
                 var backends = /* @__PURE__ */ new Map();
                 var hook = {
                   rendererInterfaces,
-                  listeners: listeners5,
+                  listeners: listeners6,
                   backends,
                   renderers,
                   hasUnsupportedRendererAttached: false,
@@ -15803,7 +15803,7 @@
                 if (hook == null) {
                   return;
                 }
-                var _ref = options || {}, _ref$host = _ref.host, host7 = _ref$host === void 0 ? "localhost" : _ref$host, nativeStyleEditorValidAttributes = _ref.nativeStyleEditorValidAttributes, _ref$path = _ref.path, path = _ref$path === void 0 ? "" : _ref$path, _ref$useHttps = _ref.useHttps, useHttps = _ref$useHttps === void 0 ? false : _ref$useHttps, _ref$port = _ref.port, port = _ref$port === void 0 ? 8097 : _ref$port, websocket = _ref.websocket, _ref$resolveRNStyle = _ref.resolveRNStyle, resolveRNStyle = _ref$resolveRNStyle === void 0 ? null : _ref$resolveRNStyle, _ref$retryConnectionD = _ref.retryConnectionDelay, retryConnectionDelay = _ref$retryConnectionD === void 0 ? 2e3 : _ref$retryConnectionD, _ref$isAppActive = _ref.isAppActive, isAppActive = _ref$isAppActive === void 0 ? function() {
+                var _ref = options || {}, _ref$host = _ref.host, host8 = _ref$host === void 0 ? "localhost" : _ref$host, nativeStyleEditorValidAttributes = _ref.nativeStyleEditorValidAttributes, _ref$path = _ref.path, path = _ref$path === void 0 ? "" : _ref$path, _ref$useHttps = _ref.useHttps, useHttps = _ref$useHttps === void 0 ? false : _ref$useHttps, _ref$port = _ref.port, port = _ref$port === void 0 ? 8097 : _ref$port, websocket = _ref.websocket, _ref$resolveRNStyle = _ref.resolveRNStyle, resolveRNStyle = _ref$resolveRNStyle === void 0 ? null : _ref$resolveRNStyle, _ref$retryConnectionD = _ref.retryConnectionDelay, retryConnectionDelay = _ref$retryConnectionD === void 0 ? 2e3 : _ref$retryConnectionD, _ref$isAppActive = _ref.isAppActive, isAppActive = _ref$isAppActive === void 0 ? function() {
                   return true;
                 } : _ref$isAppActive, onSettingsUpdated = _ref.onSettingsUpdated, _ref$isReloadAndProfi = _ref.isReloadAndProfileSupported, isReloadAndProfileSupported = _ref$isReloadAndProfi === void 0 ? getIsReloadAndProfileSupported() : _ref$isReloadAndProfi, isProfiling = _ref.isProfiling, onReloadAndProfile2 = _ref.onReloadAndProfile, onReloadAndProfileFlagsReset2 = _ref.onReloadAndProfileFlagsReset;
                 var protocol = useHttps ? "wss" : "ws";
@@ -15829,7 +15829,7 @@
                   }
                 }
                 var messageListeners = [];
-                var uri = protocol + "://" + host7 + ":" + port + prefixedPath;
+                var uri = protocol + "://" + host8 + ":" + port + prefixedPath;
                 var ws = websocket ? websocket : new window.WebSocket(uri);
                 ws.onclose = handleClose;
                 ws.onerror = handleFailed;
@@ -20718,33 +20718,33 @@
         function pingEngtangledActionScope() {
           if (0 === --currentEntangledPendingCount && (-1 < transitionUpdateTime || (transitionStartTime = -1.1), entangledTransitionTypes = null, null !== currentEntangledListeners)) {
             null !== currentEntangledActionThenable && (currentEntangledActionThenable.status = "fulfilled");
-            var listeners5 = currentEntangledListeners;
+            var listeners6 = currentEntangledListeners;
             currentEntangledListeners = null;
             currentEntangledLane = 0;
             currentEntangledActionThenable = null;
-            for (var i = 0; i < listeners5.length; i++) (0, listeners5[i])();
+            for (var i = 0; i < listeners6.length; i++) (0, listeners6[i])();
           }
         }
         function chainThenableValue(thenable, result) {
-          var listeners5 = [], thenableWithOverride = {
+          var listeners6 = [], thenableWithOverride = {
             status: "pending",
             value: null,
             reason: null,
             then: function(resolve) {
-              listeners5.push(resolve);
+              listeners6.push(resolve);
             }
           };
           thenable.then(
             function() {
               thenableWithOverride.status = "fulfilled";
               thenableWithOverride.value = result;
-              for (var i = 0; i < listeners5.length; i++) (0, listeners5[i])(result);
+              for (var i = 0; i < listeners6.length; i++) (0, listeners6[i])(result);
             },
             function(error) {
               thenableWithOverride.status = "rejected";
               thenableWithOverride.reason = error;
-              for (error = 0; error < listeners5.length; error++)
-                (0, listeners5[error])(void 0);
+              for (error = 0; error < listeners6.length; error++)
+                (0, listeners6[error])(void 0);
             }
           );
           return thenableWithOverride;
@@ -31063,15 +31063,15 @@
         var renderer2CursorDEV = createCursor(null);
         var rendererSigil = {};
         var currentlyRenderingFiber$1 = null, lastContextDependency = null, isDisallowedContextReadInDEV = false, AbortControllerLocal = "undefined" !== typeof AbortController ? AbortController : function() {
-          var listeners5 = [], signal = this.signal = {
+          var listeners6 = [], signal = this.signal = {
             aborted: false,
             addEventListener: function(type, listener) {
-              listeners5.push(listener);
+              listeners6.push(listener);
             }
           };
           this.abort = function() {
             signal.aborted = true;
-            listeners5.forEach(function(listener) {
+            listeners6.forEach(function(listener) {
               return listener();
             });
           };
@@ -34922,11 +34922,11 @@ Content-Type: ${value.type || "application/octet-stream"}\r
   var import_react_devtools_core = __toESM(require_backend(), 1);
   (0, import_react_devtools_core.initialize)();
   var connected = false;
-  globalThis.__swiftjsx_connectDevTools = (host7, port = 8097) => {
+  globalThis.__swiftjsx_connectDevTools = (host8, port = 8097) => {
     if (connected) return;
     connected = true;
     (0, import_react_devtools_core.connectToDevTools)({
-      host: host7,
+      host: host8,
       port,
       retryConnectionDelay: 3e3
     });
@@ -35005,6 +35005,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     Light: () => Light,
     LineMark: () => LineMark,
     List: () => List,
+    Lottie: () => Lottie,
     MapAnnotation: () => MapAnnotation,
     MapCircle: () => MapCircle,
     MapPolygon: () => MapPolygon,
@@ -35025,6 +35026,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     Overlay: () => Overlay,
     PageIndicator: () => PageIndicator,
     Pager: () => Pager,
+    ParticleView: () => ParticleView,
     Particles: () => Particles,
     Particles2D: () => Particles2D,
     Path: () => Path,
@@ -35079,6 +35081,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     ai: () => ai,
     canOpenURL: () => canOpenURL,
     cancelAnimation: () => cancelAnimation,
+    celebrate: () => celebrate,
     classifyImage: () => classifyImage,
     collection: () => collection,
     configureToasts: () => configureToasts,
@@ -36035,11 +36038,11 @@ ${error.stack}` : String(error));
     });
   }
   function rebase(inst, text) {
-    const shown = inst.nativeText;
+    const shown2 = inst.nativeText;
     const value = inst.props.value;
     inst.nativeText = text;
-    if (shown === void 0 || typeof value !== "string" || shown === value || !text.startsWith(shown)) return text;
-    return value + text.slice(shown.length);
+    if (shown2 === void 0 || typeof value !== "string" || shown2 === value || !text.startsWith(shown2)) return text;
+    return value + text.slice(shown2.length);
   }
   function acknowledgeLater(inst, seq) {
     Promise.resolve().then(() => {
@@ -36633,9 +36636,9 @@ ${e.stack}` : String(e);
         return sign + (h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`);
       }
       const parts = [[h, "hour"], [m, "minute"], [s, "second"]];
-      const shown = parts.filter(([v], i) => v > 0 || i === 2 && h === 0 && m === 0);
+      const shown2 = parts.filter(([v], i) => v > 0 || i === 2 && h === 0 && m === 0);
       const display = style === "long" ? "long" : style === "abbreviated" ? "short" : "narrow";
-      const pieces = shown.map(([v, unit]) => numberFormat({
+      const pieces = shown2.map(([v, unit]) => numberFormat({
         style: "unit",
         unit,
         unitDisplay: display
@@ -36843,17 +36846,17 @@ ${e.stack}` : String(e);
     timer = setTimeout(() => show(null), (next.duration ?? (next.action ? 4 : 2.5)) * 1e3);
   }
   function toast(text, options = {}) {
-    const shown = {
+    const shown2 = {
       ...options,
       id: nextId2++,
       text
     };
-    if (current) queue.push(shown);
-    else show(shown);
+    if (current) queue.push(shown2);
+    else show(shown2);
     return () => {
-      const index = queue.indexOf(shown);
+      const index = queue.indexOf(shown2);
       if (index >= 0) queue.splice(index, 1);
-      else if (current?.id === shown.id) show(null);
+      else if (current?.id === shown2.id) show(null);
     };
   }
   function configureToasts(options) {
@@ -36870,13 +36873,13 @@ ${e.stack}` : String(e);
       }
       $[0] = "82ff94c86244f1cf9ef66529980b803e20ae925756e972040b0fb2d0267ef671";
     }
-    const shown = (0, import_react4.useSyncExternalStore)(_temp7, _temp22);
+    const shown2 = (0, import_react4.useSyncExternalStore)(_temp7, _temp22);
     const position = lastPosition ?? placement.position;
     const top = position === "top";
-    const t0 = !!shown?.action;
+    const t0 = !!shown2?.action;
     let t1;
-    if ($[1] !== shown) {
-      t1 = shown ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(HStack, { spacing: 10, padding: {
+    if ($[1] !== shown2) {
+      t1 = shown2 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(HStack, { spacing: 10, padding: {
         horizontal: 18,
         vertical: 12
       }, background: "regularMaterial", cornerRadius: "capsule", shadow: {
@@ -36893,14 +36896,14 @@ ${e.stack}` : String(e);
         type: "move",
         edge: top ? "top" : "bottom"
       }, accessibilityElement: "combine", accessibilityIdentifier: "toast", children: [
-        shown.systemImage ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Image, { systemName: shown.systemImage, foregroundStyle: shown.tint ?? "primary", font: "headline" }) : null,
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { font: "subheadline", fontWeight: "semibold", lineLimit: 2, children: shown.text }),
-        shown.action ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, { title: shown.action.title, font: "subheadline", fontWeight: "bold", onPress: () => {
-          shown.action.onPress();
+        shown2.systemImage ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Image, { systemName: shown2.systemImage, foregroundStyle: shown2.tint ?? "primary", font: "headline" }) : null,
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { font: "subheadline", fontWeight: "semibold", lineLimit: 2, children: shown2.text }),
+        shown2.action ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, { title: shown2.action.title, font: "subheadline", fontWeight: "bold", onPress: () => {
+          shown2.action.onPress();
           show(null);
         } }) : null
-      ] }, shown.id) : null;
-      $[1] = shown;
+      ] }, shown2.id) : null;
+      $[1] = shown2;
       $[2] = t1;
     } else {
       t1 = $[2];
@@ -37496,8 +37499,8 @@ ${e.stack}` : String(e);
     const allowsOverflow = t5 === void 0 ? false : t5;
     const lineCap = t6 === void 0 ? "round" : t6;
     const fraction = total > 0 ? value / total : 0;
-    const shown = allowsOverflow ? fraction : Math.min(Math.max(fraction, 0), 1);
-    const first = Math.max(1e-4, Math.min(shown, 1));
+    const shown2 = allowsOverflow ? fraction : Math.min(Math.max(fraction, 0), 1);
+    const first = Math.max(1e-4, Math.min(shown2, 1));
     let t7;
     if ($[11] !== fraction) {
       t7 = Math.round(fraction * 100);
@@ -37524,7 +37527,7 @@ ${e.stack}` : String(e);
     } else {
       t10 = $[17];
     }
-    const t11 = shown > 0 ? 1 : 0;
+    const t11 = shown2 > 0 ? 1 : 0;
     let t12;
     if ($[18] !== color || $[19] !== lineCap || $[20] !== lineWidth || $[21] !== t10 || $[22] !== t11) {
       t12 = /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Circle, { stroke: color, lineWidth, lineCap, trim: t10, rotation: -90, opacity: t11 });
@@ -37538,14 +37541,14 @@ ${e.stack}` : String(e);
       t12 = $[23];
     }
     let t13;
-    if ($[24] !== color || $[25] !== lineCap || $[26] !== lineWidth || $[27] !== shown) {
-      t13 = shown > 1 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Circle, { stroke: color, lineWidth, lineCap, trim: [0, Math.min(shown - 1, 1)], rotation: -90, shadow: {
+    if ($[24] !== color || $[25] !== lineCap || $[26] !== lineWidth || $[27] !== shown2) {
+      t13 = shown2 > 1 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Circle, { stroke: color, lineWidth, lineCap, trim: [0, Math.min(shown2 - 1, 1)], rotation: -90, shadow: {
         radius: 2
       } }) : null;
       $[24] = color;
       $[25] = lineCap;
       $[26] = lineWidth;
-      $[27] = shown;
+      $[27] = shown2;
       $[28] = t13;
     } else {
       t13 = $[28];
@@ -37811,12 +37814,12 @@ ${e.stack}` : String(e);
     }
     const pages = t4;
     const ref = (0, import_react5.useRef)(null);
-    const [shown, setShown] = (0, import_react5.useState)(page ?? 0);
+    const [shown2, setShown] = (0, import_react5.useState)(page ?? 0);
     const [dragging, setDragging] = (0, import_react5.useState)(false);
     let t5;
-    if ($[14] !== page || $[15] !== shown) {
+    if ($[14] !== page || $[15] !== shown2) {
       t5 = () => {
-        if (page === void 0 || page === shown) {
+        if (page === void 0 || page === shown2) {
           return;
         }
         ref.current?.scrollTo(page, {
@@ -37824,7 +37827,7 @@ ${e.stack}` : String(e);
         });
       };
       $[14] = page;
-      $[15] = shown;
+      $[15] = shown2;
       $[16] = t5;
     } else {
       t5 = $[16];
@@ -37840,21 +37843,21 @@ ${e.stack}` : String(e);
     (0, import_react5.useEffect)(t5, t6);
     let t7;
     let t8;
-    if ($[19] !== autoAdvance || $[20] !== dragging || $[21] !== pages.length || $[22] !== shown) {
+    if ($[19] !== autoAdvance || $[20] !== dragging || $[21] !== pages.length || $[22] !== shown2) {
       t7 = () => {
         if (!autoAdvance || dragging || pages.length < 2) {
           return;
         }
-        const timer2 = setTimeout(() => ref.current?.scrollTo((shown + 1) % pages.length, {
+        const timer2 = setTimeout(() => ref.current?.scrollTo((shown2 + 1) % pages.length, {
           animated: true
         }), autoAdvance * 1e3);
         return () => clearTimeout(timer2);
       };
-      t8 = [autoAdvance, dragging, shown, pages.length];
+      t8 = [autoAdvance, dragging, shown2, pages.length];
       $[19] = autoAdvance;
       $[20] = dragging;
       $[21] = pages.length;
-      $[22] = shown;
+      $[22] = shown2;
       $[23] = t7;
       $[24] = t8;
     } else {
@@ -37899,8 +37902,8 @@ ${e.stack}` : String(e);
       t12 = $[33];
     }
     let t13;
-    if ($[34] !== indicator || $[35] !== indicatorAlignment || $[36] !== indicatorInactive || $[37] !== indicatorTint || $[38] !== pages.length || $[39] !== shown) {
-      t13 = indicator !== "none" && pages.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Overlay, { alignment: indicatorAlignment, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(PageIndicator, { count: pages.length, page: shown, style: indicator, tint: indicatorTint, inactive: indicatorInactive, padding: 12, onSelect: (i_1) => ref.current?.scrollTo(i_1, {
+    if ($[34] !== indicator || $[35] !== indicatorAlignment || $[36] !== indicatorInactive || $[37] !== indicatorTint || $[38] !== pages.length || $[39] !== shown2) {
+      t13 = indicator !== "none" && pages.length > 1 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Overlay, { alignment: indicatorAlignment, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(PageIndicator, { count: pages.length, page: shown2, style: indicator, tint: indicatorTint, inactive: indicatorInactive, padding: 12, onSelect: (i_1) => ref.current?.scrollTo(i_1, {
         animated: true
       }) }) }) : null;
       $[34] = indicator;
@@ -37908,7 +37911,7 @@ ${e.stack}` : String(e);
       $[36] = indicatorInactive;
       $[37] = indicatorTint;
       $[38] = pages.length;
-      $[39] = shown;
+      $[39] = shown2;
       $[40] = t13;
     } else {
       t13 = $[40];
@@ -38812,10 +38815,10 @@ ${e.stack}` : String(e);
       $[0] = "07e1e1dd0bd4aa1ec97c8ace668fcd0673356154cdbf1974207b40ad3f3e1510";
     }
     const presented = props.item !== void 0 ? props.item !== null : !!props.isPresented;
-    const [shown, setShown] = (0, import_react10.useState)(props.item);
+    const [shown2, setShown] = (0, import_react10.useState)(props.item);
     const [wasPresented, setWasPresented] = (0, import_react10.useState)(presented);
     const [generation, setGeneration] = (0, import_react10.useState)(0);
-    if (props.item != null && props.item !== shown) {
+    if (props.item != null && props.item !== shown2) {
       setShown(props.item);
     }
     if (presented !== wasPresented) {
@@ -38825,27 +38828,27 @@ ${e.stack}` : String(e);
       }
     }
     let t0;
-    if ($[1] !== props.children || $[2] !== shown) {
-      t0 = typeof props.children === "function" ? shown != null ? props.children(shown) : null : props.children;
+    if ($[1] !== props.children || $[2] !== shown2) {
+      t0 = typeof props.children === "function" ? shown2 != null ? props.children(shown2) : null : props.children;
       $[1] = props.children;
-      $[2] = shown;
+      $[2] = shown2;
       $[3] = t0;
     } else {
       t0 = $[3];
     }
     const content = t0;
     let t1;
-    if ($[4] !== content || $[5] !== generation || $[6] !== presented || $[7] !== shown) {
+    if ($[4] !== content || $[5] !== generation || $[6] !== presented || $[7] !== shown2) {
       t1 = {
         presented,
-        shown,
+        shown: shown2,
         generation,
         content
       };
       $[4] = content;
       $[5] = generation;
       $[6] = presented;
-      $[7] = shown;
+      $[7] = shown2;
       $[8] = t1;
     } else {
       t1 = $[8];
@@ -39154,11 +39157,11 @@ ${e.stack}` : String(e);
         index: index_0,
         exiting
       } = t4;
-      const shown = exiting ? (0, import_react11.cloneElement)(element_0, {
+      const shown2 = exiting ? (0, import_react11.cloneElement)(element_0, {
         ...typeof exit === "function" ? exit(element_0) : exit,
         allowsHitTesting: false
       }) : element_0;
-      rendered.splice(Math.min(index_0, rendered.length), 0, shown);
+      rendered.splice(Math.min(index_0, rendered.length), 0, shown2);
     });
     return /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(import_jsx_runtime7.Fragment, { children: rendered });
   }
@@ -41081,6 +41084,76 @@ ${error.stack}` : String(error));
     return nativeCall("exportFile", file);
   }
   var DrawingCanvas = host6("DrawingCanvas");
+
+  // js/flair.tsx
+  var import_compiler_runtime19 = __toESM(require_compiler_runtime(), 1);
+  var import_react19 = __toESM(require_react(), 1);
+  var import_jsx_runtime9 = __toESM(require_jsx_runtime(), 1);
+  var host7 = (tag) => tag;
+  var ParticleView = host7("ParticleView");
+  var shown = null;
+  var listeners5 = /* @__PURE__ */ new Set();
+  var nextCelebration = 1;
+  function celebrate(preset = "confetti", options = {}) {
+    const id = nextCelebration++;
+    shown = {
+      id,
+      preset,
+      emoji: options.emoji
+    };
+    listeners5.forEach((l) => l());
+    setTimeout(() => {
+      if (shown?.id === id) {
+        shown = null;
+        listeners5.forEach((l) => l());
+      }
+    }, 5e3);
+  }
+  function CelebrationHost() {
+    const $ = (0, import_compiler_runtime19.c)(7);
+    if ($[0] !== "001fdc0e2dcb160b4d369f39561985921d7daa1e12c9cdd6d9a598835e10a636") {
+      for (let $i = 0; $i < 7; $i += 1) {
+        $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
+      }
+      $[0] = "001fdc0e2dcb160b4d369f39561985921d7daa1e12c9cdd6d9a598835e10a636";
+    }
+    const current3 = (0, import_react19.useSyncExternalStore)(_temp18, _temp210);
+    if (!current3) {
+      return null;
+    }
+    const burst = current3.preset === "confetti" ? 160 : current3.preset === "fireworks" ? 90 : 40;
+    let t0;
+    if ($[1] === /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel")) {
+      t0 = {
+        maxWidth: "infinity",
+        maxHeight: "infinity"
+      };
+      $[1] = t0;
+    } else {
+      t0 = $[1];
+    }
+    let t1;
+    if ($[2] !== burst || $[3] !== current3.emoji || $[4] !== current3.id || $[5] !== current3.preset) {
+      t1 = /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Portal, { alignment: "center", interactive: false, children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(ParticleView, { preset: current3.preset, emoji: current3.emoji, burst, frame: t0, ignoresSafeArea: true }, current3.id) });
+      $[2] = burst;
+      $[3] = current3.emoji;
+      $[4] = current3.id;
+      $[5] = current3.preset;
+      $[6] = t1;
+    } else {
+      t1 = $[6];
+    }
+    return t1;
+  }
+  function _temp210() {
+    return shown;
+  }
+  function _temp18(listener) {
+    listeners5.add(listener);
+    return () => listeners5.delete(listener);
+  }
+  addRootElement("swiftjsx-celebrations", /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(CelebrationHost, {}));
+  var Lottie = host7("Lottie");
 
   // cli/libraries.mjs
   var LIBRARIES = [

@@ -333,6 +333,18 @@ export interface Modifiers {
   onDropTargetChange?: (over: boolean) => void;
   /** Marks this view as where a `<Screen zoomFrom="…">` zooms from (and back into). iOS. */
   transitionSource?: string;
+  /**
+   * Hero transitions: when a view with this id disappears and another with
+   * the same id appears in one animated change (`withAnimation(() => setOpen(true))`),
+   * it flies and resizes from the old place to the new. Ids are app-wide.
+   */
+  matchedId?: string;
+  /**
+   * Animates the text inside: "wave", "bounce", "shimmer", "jitter",
+   * "rainbow", "typewriter" (reveals over `duration` s; again when the effect
+   * changes), "fadeIn" (letters rise in). `speed` and `amount` scale it.
+   */
+  textEffect?: { type: "wave" | "bounce" | "shimmer" | "jitter" | "rainbow" | "typewriter" | "fadeIn"; speed?: number; amount?: number; duration?: number };
   /** The size of controls inside (buttons, pickers, steppers, toggles). */
   controlSize?: "mini" | "small" | "regular" | "large" | "extraLarge";
   /** How Labels inside show: icon only (toolbars), title only, or both. */

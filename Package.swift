@@ -15,8 +15,12 @@ let package = Package(
         // gadg.at on AT Protocol: OAuth from the phone, spaces, publishing and installing gadgets.
         .library(name: "SwiftJSXAtproto", targets: ["SwiftJSXAtproto"]),
     ],
+    dependencies: [
+        // Lottie animations (`<Lottie>`): the prebuilt xcframework, so it resolves fast.
+        .package(url: "https://github.com/airbnb/lottie-spm", exact: "4.6.1"),
+    ],
     targets: [
-        .target(name: "SwiftJSX", dependencies: ["SwiftJSXNodeAPI"],
+        .target(name: "SwiftJSX", dependencies: ["SwiftJSXNodeAPI", .product(name: "Lottie", package: "lottie-spm")],
                 // Shaders/ is compiled ahead of time into Resources/shaders (scripts/build-shaders.sh).
                 exclude: ["Shaders"],
                 resources: [.copy("Resources/runtime.js"), .copy("Resources/runtime.production.js"), .copy("Resources/libraries"), .copy("Resources/shaders")]),
