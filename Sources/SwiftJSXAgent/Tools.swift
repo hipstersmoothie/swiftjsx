@@ -325,9 +325,14 @@ public final class Toolbox {
             }
             screenshotsThisRequest += 1
             await session.settle()
-            let png = runtime.screenshot(scale: 1) ?? runtime.renderImage(size: CGSize(width: 393, height: 852), scale: 1).flatMap(Self.png)
+            if let png = runtime.screenshot(scale: 1) { return .toolResult(call, "The preview:", images: [png]) }
+            // No window (the Mac eval): drawn offscreen, with 3D scenes as stills.
+            let stills = await runtime.prepareStillScenes(fallback: CGSize(width: 393, height: 400))
+            let png = runtime.renderImage(size: CGSize(width: 393, height: 852), scale: 1).flatMap(Self.png)
+            runtime.dropStillScenes()
             guard let png else { return .toolResult(call, "Couldn't take a screenshot; use view_tree.", isError: true) }
-            return .toolResult(call, "The preview:", images: [png])
+            let note = stills == 0 ? "" : " (3D scenes are a still picture here: physics, animation and ref calls like applyImpulse don't run in this preview; they do on the phone)"
+            return .toolResult(call, "The preview\(note):", images: [png])
         case "render_widget":
             guard let id = args["id"]?.string else { return .toolResult(call, "render_widget needs \"id\".", isError: true) }
             let declared = session.app.manifest.widgets

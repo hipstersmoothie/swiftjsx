@@ -65,4 +65,17 @@ import SwiftJSXCompiler
         let opaque = stride(from: 3, to: image.width * image.height * 4, by: 4).filter { pixels[$0] > 0 }.count
         #expect(opaque > image.width * image.height / 4, "\(opaque) opaque pixels")
     }
+
+    /// Offscreen (the agent's screenshot without a window): scenes drawn as stills.
+    @Test func offscreenRenderDrawsStills() async throws {
+        let bundle = try await build(String(contentsOf: Self.fixture, encoding: .utf8))
+        let runtime = JSXRuntime()
+        defer { runtime.close() }
+        runtime.load(app: bundle)
+        #expect(await eventually { runtime.find("Scene3D") != nil })
+        #expect(await runtime.prepareStillScenes(fallback: CGSize(width: 300, height: 300)) == 1)
+        #expect(runtime.renderImage(size: CGSize(width: 300, height: 400), scale: 1) != nil)
+        runtime.dropStillScenes()
+        #expect(runtime.stillScenes.isEmpty)
+    }
 }

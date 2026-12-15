@@ -253,6 +253,8 @@ public final class JSXRuntime {
     @ObservationIgnored lazy var cameras = CameraRegistry()
     /// `<Scene3D>`s that are showing, for entity refs (`applyImpulse`, `getTransform`).
     @ObservationIgnored var scenes = NSHashTable<SceneModelBox>.weakObjects()
+    /// Stills of scenes for offscreen drawing (`prepareStillScenes`), by node id.
+    @ObservationIgnored var stillScenes: [Int: String] = [:]
     /// AsyncStorage: the guest's own folder, or the app's.
     @ObservationIgnored private let asyncStorage: KeyValueFiles
     #if os(iOS)
@@ -421,9 +423,13 @@ public final class JSXRuntime {
         case "applyImpulse", "getTransform":
             let scene = scenes.allObjects.compactMap(\.model).first { $0.entity(for: node.id) != nil }
             if name == "applyImpulse" {
-                _ = scene?.applyImpulse(node.id, vector(args["impulse"]) ?? .zero, torque: vector(args["torque"]))
+                let pushed = scene?.applyImpulse(node.id, vector(args["impulse"]) ?? .zero, torque: vector(args["torque"])) ?? false
+                engine.resolve(callback: callback, value: pushed)
             } else {
-                engine.resolve(callback: callback, value: scene?.transform(of: node.id) ?? NSNull())
+                // Not showing (yet): where the props put it.
+                let p = vector(node.prop("position")) ?? .zero, r = vector(node.prop("rotation")) ?? .zero
+                let declared: [String: Any] = ["position": [p.x, p.y, p.z].map(Double.init), "rotation": [r.x, r.y, r.z].map(Double.init)]
+                engine.resolve(callback: callback, value: scene?.transform(of: node.id) ?? declared)
             }
         case "capturePhoto":
             cameras.capture(node.id, maxSize: CGFloat((args["maxSize"] as? NSNumber)?.doubleValue ?? 1600)) { [engine] result in

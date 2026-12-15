@@ -27,7 +27,8 @@ public struct EvalPrompt: Decodable, Sendable {
         public var lexicon: String?
         /// Records loaded from the network show on screen (at least three longer texts).
         public var records: Bool?
-        /// Each entry: "Type.prop": a node of that type on screen has the prop set (truthy).
+        /// Each entry: "Type.prop": a node of that type on screen has the prop (any value: an AR
+        /// toggle that starts off counts).
         public var props: [String]?
         /// Permissions the manifest must declare ("camera", "health"…).
         public var permissions: [String]?
@@ -79,7 +80,6 @@ public struct EvalPrompt: Decodable, Sendable {
             guard parts.count == 2 else { continue }
             let found = (tree.map(nodes) ?? []).contains { node in
                 guard node.type == parts[0], let value = node.props[parts[1]] else { return false }
-                if case .bool(false) = value { return false }
                 if case .null = value { return false }
                 return true
             }

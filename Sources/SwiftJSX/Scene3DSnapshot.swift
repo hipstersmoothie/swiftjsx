@@ -71,6 +71,17 @@ enum SceneSnapshot {
 }
 
 extension JSXRuntime {
+    /// Takes stills of the scenes for `renderImage` (where RealityKit doesn't
+    /// draw) and returns how many there are.
+    public func prepareStillScenes(fallback: CGSize) async -> Int {
+        let shots = await sceneSnapshots(fallback: fallback)
+        stillScenes = shots
+        return shots.count
+    }
+
+    /// Back to live scenes after an offscreen render.
+    public func dropStillScenes() { stillScenes = [:] }
+
     /// Snapshots of every `<Scene3D>` showing, by node id, as PNG data URLs.
     func sceneSnapshots(fallback: CGSize) async -> [Int: String] {
         var result: [Int: String] = [:]

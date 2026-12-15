@@ -689,8 +689,8 @@ struct Scene3DHost: View {
     var body: some View {
         let controls = node.string("controls") ?? "orbit"
         let ar = node.bool("ar")
-        if runtime == nil {
-            // A widget: no RealityKit there, so the picture taken when it was rendered.
+        if runtime == nil || runtime?.stillScenes[node.id] != nil {
+            // A widget (no RealityKit there) or an offscreen render: the picture taken for it.
             snapshot
         } else if ar && !(runtime?.guest.map { $0.capabilities.contains(.camera) } ?? true) {
             unavailable("AR needs the \"camera\" permission in manifest.json.")
@@ -701,7 +701,7 @@ struct Scene3DHost: View {
 
     @ViewBuilder
     private var snapshot: some View {
-        if let url = node.string("snapshot"), let comma = url.firstIndex(of: ","),
+        if let url = node.string("snapshot") ?? runtime?.stillScenes[node.id], let comma = url.firstIndex(of: ","),
            let data = Data(base64Encoded: String(url[url.index(after: comma)...])), let image = platformImage(data) {
             image.resizable().scaledToFill()
         } else {
