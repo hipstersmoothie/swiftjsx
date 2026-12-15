@@ -109,6 +109,13 @@ import SwiftJSXHost
         #expect(try await gadgets.download(try await gadgets.fetch(link)).app.sources == app.sources)
         try await gadgets.unpublish(link)
         try await gadgets.unshare(audience, from: [other.did])
+
+        // A step-up with the deployed client: the base scopes plus one public write.
+        var stepUp = OAuthClient.gadgat(resolver: network.resolver, publishing: ["app.bsky.feed.post"])
+        stepUp.allowHTTP = true
+        let again = try await stepUp.start(account.handle)
+        let upgraded = try await stepUp.finish(again, callback: try await network.authorize(again.authorizationURL, as: account))
+        #expect(DataSync.scope(await upgraded.state.scope, allowsPublishing: "app.bsky.feed.post"))
     }
 
     @Test func aLoginForOneHandleCantBecomeAnother() async throws {
