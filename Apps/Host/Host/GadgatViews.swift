@@ -1,6 +1,7 @@
 import AuthenticationServices
 import SwiftJSX
 import SwiftJSXAtproto
+import SwiftJSXCompiler
 import SwiftJSXHost
 import SwiftUI
 
@@ -124,7 +125,12 @@ struct AccountView: View {
 struct PublishView: View {
     let app: MiniApp
     @Bindable var account: GadgatAccount
-    var preview: Data?
+    let storage: HostStorage
+    /// Take the picture as soon as the sheet opens (automation).
+    var takePicture = false
+    @State private var shot = PreviewShot()
+    @State private var showShot = false
+    private var preview: Data? { includePreview ? shot.picture : nil }
     @Environment(\.dismiss) private var dismiss
     @State private var audience = "Friends"
     @State private var people = ""
@@ -154,6 +160,11 @@ struct PublishView: View {
                 } else {
                     form
                 }
+            }
+            .onAppear { if takePicture { showShot = true } }
+            // Its own sheet: the gadget's navigation mustn't mix with this one's.
+            .sheet(isPresented: $showShot, onDismiss: { shot.stop(); if shot.picture != nil { includePreview = true } }) {
+                PreviewShotView(shot: shot, app: app, storage: storage)
             }
             .navigationTitle("Publish \(app.manifest.name)")
             .navigationBarTitleDisplayMode(.inline)
@@ -191,15 +202,17 @@ struct PublishView: View {
         } header: {
             Text("Add people")
         }
-        if let preview, let image = UIImage(data: preview) {
-            Section {
-                Toggle("Include this picture", isOn: $includePreview)
-                if includePreview {
-                    Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 280).clipShape(RoundedRectangle(cornerRadius: 12))
-                }
-            } footer: {
-                Text("It's what was on screen the last time you opened \(app.manifest.name), so it may show your own data.")
+        Section {
+            if let picture = shot.picture, let image = UIImage(data: picture) {
+                Toggle("Include the picture", isOn: $includePreview)
+                Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 300).frame(maxWidth: .infinity)
+                    .clipShape(RoundedRectangle(cornerRadius: 12)).opacity(includePreview ? 1 : 0.4)
+            } else {
+                Button("Add a Picture", systemImage: "camera") { showShot = true }
+                if let failed = shot.failed { Text(failed).font(.footnote).foregroundStyle(.secondary) }
             }
+        } footer: {
+            Text("Taken from a fresh copy of \(app.manifest.name), with none of your data in it.")
         }
         Section {
             let access = app.manifest.permissions.map(\.rawValue) + app.manifest.network
@@ -266,6 +279,80 @@ struct FollowPicker: View {
         var list = chosen
         if let i = list.firstIndex(of: person.handle.lowercased()) { list.remove(at: i) } else { list.append(person.handle) }
         people = list.joined(separator: ", ")
+    }
+}
+
+/// The fresh copy, running in its own sheet until its picture is taken.
+struct PreviewShotView: View {
+    let shot: PreviewShot
+    let app: MiniApp
+    let storage: HostStorage
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ZStack {
+            if let running = shot.running {
+                ReactView(runtime: running.runtime).allowsHitTesting(false)
+            } else {
+                ProgressView()
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            // Hidden while the picture is taken (it would be in it).
+            Label("Taking a picture of a fresh copy…", systemImage: "camera").font(.footnote)
+                .padding(10).background(.thinMaterial, in: Capsule()).padding(.bottom, 8)
+                .opacity(shot.capturing ? 0 : 1)
+        }
+        .interactiveDismissDisabled()
+        .task {
+            await shot.take(app, storage: storage)
+            dismiss()
+        }
+    }
+}
+
+/// Runs a gadget with empty storage, in view, and takes its picture: a preview with none
+/// of the author's data. Also saved next to the package (for automation).
+@MainActor @Observable
+final class PreviewShot {
+    static let size = CGSize(width: 240, height: 440)
+    private(set) var running: RunningMiniApp?
+    private(set) var picture: Data?
+    private(set) var failed: String?
+    private(set) var capturing = false
+    private var folder: URL?
+
+    func take(_ app: MiniApp, storage: HostStorage) async {
+        guard running == nil else { return }
+        failed = nil
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("preview-\(UUID().uuidString)")
+        self.folder = folder
+        let compiler = GuestCompiler(mode: .production, cacheDirectory: storage.buildCache)
+        defer { compiler.close() }
+        do {
+            let running = try await RunningMiniApp.launch(app, compiler: compiler, storage: HostStorage(root: folder))
+            self.running = running
+            for _ in 0..<300 where running.runtime.lastCommit == nil && running.runtime.error == nil { try? await Task.sleep(for: .milliseconds(10)) }
+            try? await Task.sleep(for: .seconds(2.5))  // images and first fetches
+            capturing = true
+            defer { capturing = false }
+            try? await Task.sleep(for: .milliseconds(150))
+            guard self.running === running, running.runtime.error == nil, let png = running.runtime.screenshot(scale: 2),
+                  let image = UIImage(data: png), let jpeg = image.jpegData(compressionQuality: 0.75) else {
+                failed = "No picture: \(app.manifest.name) didn't draw."
+                return
+            }
+            picture = jpeg
+            try? jpeg.write(to: GadgetMeta.previewURL(storage, app.id), options: .atomic)
+        } catch {
+            failed = "No picture: \(error)"
+        }
+    }
+
+    func stop() {
+        running?.close()
+        running = nil
+        if let folder { try? FileManager.default.removeItem(at: folder) }
     }
 }
 

@@ -272,9 +272,17 @@ enum Automation {
                 copy.manifest.id = "local.\(publish[0])-demo"
                 try library.storage.install(copy)
                 library.reload()
-                // Open it once, which keeps a picture of it, and publish that.
-                if await library.open(copy) != nil { try? await Task.sleep(for: .seconds(3)) }
-                library.closeRunning()
+                // The publish sheet takes a fresh picture of it; publish that.
+                try? FileManager.default.removeItem(at: GadgetMeta.previewURL(library.storage, copy.id))
+                library.publishTakesPicture = true
+                library.publishing = copy
+                try? await Task.sleep(for: .seconds(2))
+                saveScreenshot("gadgat-taking-picture.png")
+                _ = await until(timeout: .seconds(20)) { FileManager.default.fileExists(atPath: GadgetMeta.previewURL(library.storage, copy.id).path) }
+                try? await Task.sleep(for: .seconds(2))
+                saveScreenshot("gadgat-publish-sheet.png")
+                library.publishing = nil
+                try? await Task.sleep(for: .seconds(1))
                 let preview = try? Data(contentsOf: GadgetMeta.previewURL(library.storage, copy.id))
                 start = .now
                 let (link, undelivered) = try await account.publish(copy, audienceName: publish[1], people: Array(publish.dropFirst(2)), message: "made this for you", preview: preview)

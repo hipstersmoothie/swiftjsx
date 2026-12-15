@@ -12,8 +12,8 @@ struct GadgetMeta: Codable, Equatable {
     /// Where the user published it (one link per audience; republishing keeps the link).
     var published: [GadgetVersion] = []
 
-    /// A picture of the gadget, taken the last time its author opened it. Stays on the
-    /// phone unless they choose to publish it (it shows their own data).
+    /// A picture of the gadget run fresh (empty storage, so none of the author's data),
+    /// taken in the publish sheet. Published only if they choose to.
     static func previewURL(_ storage: HostStorage, _ id: String) -> URL {
         storage.appsDirectory.appendingPathComponent(id).appendingPathComponent("preview.jpg")
     }
@@ -65,6 +65,13 @@ final class GadgatAccount {
     /// removing a writer from the inbox lasts only until they write again).
     private var dismissed: Set<String> { didSet { UserDefaults.standard.set(Array(dismissed), forKey: "gadgat.dismissed") } }
     private var blocked: Set<String> { didSet { UserDefaults.standard.set(Array(blocked), forKey: "gadgat.blocked") } }
+    /// Shared gadget versions the user has looked at (the rest are "new").
+    private var seen: Set<String> { didSet { UserDefaults.standard.set(Array(seen), forKey: "gadgat.seen") } }
+
+    func isNew(_ gadget: RemoteGadget) -> Bool { !seen.contains(gadget.cid) }
+    var newCount: Int { shared.filter(isNew).count + requests.count }
+
+    func markSeen(_ gadget: RemoteGadget) { seen.insert(gadget.cid) }
 
     var isSignedIn: Bool { gadgets != nil }
 
@@ -72,6 +79,7 @@ final class GadgatAccount {
         self.storage = storage
         dismissed = Set(UserDefaults.standard.stringArray(forKey: "gadgat.dismissed") ?? [])
         blocked = Set(UserDefaults.standard.stringArray(forKey: "gadgat.blocked") ?? [])
+        seen = Set(UserDefaults.standard.stringArray(forKey: "gadgat.seen") ?? [])
     }
 
     var resolver: IdentityResolver { dev?.resolver ?? IdentityResolver() }

@@ -44,8 +44,7 @@ struct LibraryView: View {
             AccountView(account: library.account)
         }
         .sheet(item: $library.publishing) { app in
-            PublishView(app: app, account: library.account,
-                        preview: try? Data(contentsOf: GadgetMeta.previewURL(library.storage, app.id)))
+            PublishView(app: app, account: library.account, storage: library.storage, takePicture: library.publishTakesPicture)
         }
         .sheet(item: $library.gadgetSheet) { subject in
             GadgetSheet(subject: subject, account: library.account) { library.installed($0) }
@@ -112,14 +111,25 @@ extension LibraryView {
     /// Gadgets people shared that aren't installed: tap for the permissions sheet.
     private var sharedSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Shared with You").font(.title3.bold())
+            HStack(alignment: .firstTextBaseline) {
+                Text("Shared with You").font(.title3.bold())
+                let new = library.account.shared.filter(library.account.isNew).count
+                if new > 0 { Text("\(new) new").font(.subheadline.weight(.semibold)).foregroundStyle(.blue) }
+            }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 76, maximum: 96), spacing: 16, alignment: .top)], spacing: 20) {
                 ForEach(library.account.shared, id: \.link) { gadget in
                     Button {
+                        library.account.markSeen(gadget)
                         library.gadgetSheet = .gadget(gadget)
                     } label: {
                         VStack(spacing: 6) {
                             AppIcon(icon: gadget.manifest.icon).frame(width: 64, height: 64).opacity(0.85)
+                                .overlay(alignment: .topTrailing) {
+                                    if library.account.isNew(gadget) {
+                                        Circle().fill(.blue).frame(width: 14, height: 14)
+                                            .overlay(Circle().stroke(.background, lineWidth: 2)).offset(x: 4, y: -4)
+                                    }
+                                }
                             Text(gadget.manifest.name).font(.caption).lineLimit(1)
                             Text(library.account.name(gadget.link.did)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                         }
