@@ -11,6 +11,7 @@ Served from `public/` by Caddy (`Caddyfile`, `Dockerfile`) on Railway.
 | `https://gadg.at/.well-known/apple-app-site-association` | `public/.well-known/apple-app-site-association` | Universal links: share links open the app. |
 | `https://gadg.at/did:…/<group>/<record key>` | `public/share.html` (a rewrite, not a redirect) | A share link opened without the app: "open this on an iPhone with gadg.at". It never shows anything about the gadget. |
 | `https://gadg.at/join/<gadget id>#<ticket>` | `public/join.html` (a rewrite) | A multiplayer invite. With universal links on, the app opens it; otherwise the page's button hands it to `at.gadg://join/<gadget id>#<ticket>`. The ticket stays in the fragment, which browsers never send. |
+| `https://gadg.at/blocklist.json` | `public/blocklist.json` | Gadgets taken down for everyone: record CIDs, source blob CIDs and author DIDs. The app fetches it every few hours (keeping its last copy offline) and won't show, install, update or open what's on it. To take something down, add it here and redeploy. |
 | `https://gadg.at/` | `public/index.html` | A placeholder home page. |
 
 ## Hosting
@@ -44,6 +45,7 @@ curl -sI https://gadg.at/oauth/client-metadata.json | grep -iE "^HTTP|content-ty
 curl -s https://gadg.at/oauth/client-metadata.json | jq .client_id                               # "https://gadg.at/oauth/client-metadata.json"
 curl -s https://gadg.at/did:plc:abc123/friends/3kxyz | grep -c "shared a gadget"                 # 1
 curl -s https://gadg.at/join/some.gadget | grep -c "invited to join"                              # 1
+curl -sI https://gadg.at/blocklist.json | grep -iE "^HTTP|content-type"                           # 200, application/json
 curl -s https://gadg.at/.well-known/apple-app-site-association | jq -r '.applinks.details[0].components[]["/"]'  # /did:*/*/* and /join/*
 ```
 

@@ -139,6 +139,12 @@ extension LibraryView {
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("shared-\(gadget.link.rkey)")
+                    .contextMenu {
+                        Button("Hide", systemImage: "eye.slash") { library.account.hide(gadget) }
+                        Button("Block \(library.account.name(gadget.link.did))", systemImage: "hand.raised", role: .destructive) {
+                            Task { await library.account.block(gadget.link.did) }
+                        }
+                    }
                 }
             }
         }

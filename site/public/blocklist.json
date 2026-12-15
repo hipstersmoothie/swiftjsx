@@ -1,0 +1,6 @@
+{
+  "note": "Gadgets taken down for everyone. The app checks this before it shows, installs or opens a shared gadget. cids: record CIDs (one version); sources: source blob CIDs (the same code under any name); authors: DIDs (everything they published).",
+  "cids": [],
+  "sources": [],
+  "authors": []
+}

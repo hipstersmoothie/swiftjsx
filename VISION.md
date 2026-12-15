@@ -547,8 +547,14 @@ encrypted: the PDS operator can read gadget data; the account sheet says so.
   Anthropic's newest models check that replayed history wasn't edited; with 1M-token
   contexts this is rare. Long sessions now start a fresh conversation from a summary
   between requests, which sidesteps it.
-- **Guest misbehaviour:** spam, scams and abuse in shared apps. Report/hide in the host,
-  atproto labelers for moderation, and a CID blocklist the host checks.
+- **Guest misbehaviour:** spam, scams and abuse in shared apps. **Built** (2026-12-15):
+  hide a shared gadget or block its author (a long press in "Shared with You"; blocking
+  also drops their access requests), and gadg.at's takedown list
+  (`https://gadg.at/blocklist.json`: record CIDs, source blob CIDs, author DIDs), which the
+  host checks before it shows, installs, updates or opens a shared gadget, cached for
+  offline. Taking something down is editing that file and redeploying the site.
+  **Not built:** reporting, and atproto labelers. Both need someone to receive reports
+  (a gadg.at moderation account or labeler service): Andrew's call.
 
 ## Milestones
 

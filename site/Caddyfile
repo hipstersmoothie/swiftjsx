@@ -7,7 +7,7 @@
 	root * /srv/public
 	encode gzip
 
-	@json path /.well-known/apple-app-site-association /oauth/client-metadata.json
+	@json path /.well-known/apple-app-site-association /oauth/client-metadata.json /blocklist.json
 	header @json Content-Type application/json
 	header /oauth/client-metadata.json Access-Control-Allow-Origin *
 

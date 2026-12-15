@@ -210,6 +210,8 @@ public enum GadgetError: Error, CustomStringConvertible, Sendable {
     case notFound(GadgetLink)
     case notAMember(SpaceRef)
     case versionGone(GadgetVersion)
+    /// On gadg.at's blocklist.
+    case takenDown
 
     public var description: String {
         switch self {
@@ -218,6 +220,7 @@ public enum GadgetError: Error, CustomStringConvertible, Sendable {
         case .notFound(let link): "No gadget at \(link)."
         case .notAMember(let space): "You haven't been given access to \(space.skey)."
         case .versionGone(let version): "That version (\(version.cid)) is no longer published."
+        case .takenDown: "This gadget was taken down by gadg.at."
         }
     }
 }

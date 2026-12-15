@@ -11,6 +11,8 @@ struct GadgetMeta: Codable, Equatable {
     /// Installed from someone's space, pinned to this version.
     var installedFrom: GadgetVersion?
     var authorHandle: String?
+    /// Its source blob's CID, checked against gadg.at's blocklist with the version.
+    var sourceCID: String?
     /// Where the user published it (one link per audience; republishing keeps the link).
     var published: [GadgetVersion] = []
 
@@ -70,6 +72,10 @@ final class GadgatAccount {
     /// removing a writer from the inbox lasts only until they write again).
     private var dismissed: Set<String> { didSet { UserDefaults.standard.set(Array(dismissed), forKey: "gadgat.dismissed") } }
     private var blocked: Set<String> { didSet { UserDefaults.standard.set(Array(blocked), forKey: "gadgat.blocked") } }
+    /// Shared gadgets the user hid (by link), so they leave "Shared with You".
+    private var hidden: Set<String> { didSet { UserDefaults.standard.set(Array(hidden), forKey: "gadgat.hidden") } }
+    /// gadg.at's takedown list (`site/public/blocklist.json`), cached for a few hours.
+    private(set) var blocklist = GadgetBlocklist()
     /// Shared gadget versions the user has looked at (the rest are "new").
     private var seen: Set<String> { didSet { UserDefaults.standard.set(Array(seen), forKey: "gadgat.seen") } }
 
@@ -92,6 +98,7 @@ final class GadgatAccount {
         publishGrants = UserDefaults.standard.dictionary(forKey: "gadgat.publishGrants") as? [String: [String]] ?? [:]
         dismissed = Set(UserDefaults.standard.stringArray(forKey: "gadgat.dismissed") ?? [])
         blocked = Set(UserDefaults.standard.stringArray(forKey: "gadgat.blocked") ?? [])
+        hidden = Set(UserDefaults.standard.stringArray(forKey: "gadgat.hidden") ?? [])
         seen = Set(UserDefaults.standard.stringArray(forKey: "gadgat.seen") ?? [])
         useDataSync(DataSync())
     }
@@ -229,10 +236,11 @@ final class GadgatAccount {
         guard let gadgets, !refreshing else { return }
         refreshing = true
         defer { refreshing = false }
+        await loadBlocklist()
         do {
             audiences = try await gadgets.audiences().sorted { $0.skey < $1.skey }
             for audience in audiences { members[audience] = try? await gadgets.members(audience) }
-            let notices = try await gadgets.notices().filter { !blocked.contains($0.author) }
+            let notices = try await gadgets.notices().filter { !blocked.contains($0.author) && !blocklist.authors.contains($0.author) }
             // Only for groups that still exist, from people not already in.
             requests = notices.filter {
                 $0.kind == .accessRequest && audiences.contains($0.space) && !dismissed.contains($0.id) && !(members[$0.space] ?? []).contains($0.author)
@@ -240,10 +248,10 @@ final class GadgatAccount {
             let installed = installedVersions()
             let installedIDs = Set(installed.keys)
             shared = await gadgets.sharedWithMe(notices, known: installed.values.compactMap { $0.link?.space })
-                .filter { !installedIDs.contains($0.installID) }
+                .filter { !installedIDs.contains($0.installID) && !hidden.contains($0.link.uri.description) && !blocked.contains($0.link.did) && !blocklist.blocks($0) }
             var updates: [String: RemoteGadget] = [:]
             for (id, version) in installed {
-                if let newer = try? await gadgets.update(for: version) { updates[id] = newer }
+                if let newer = try? await gadgets.update(for: version), !blocklist.blocks(newer) { updates[id] = newer }
             }
             self.updates = updates
             for did in Set(notices.map(\.author) + shared.map(\.link.did) + members.values.flatMap { $0 }) where handles[did] == nil {
@@ -329,6 +337,25 @@ final class GadgatAccount {
         await refresh()
     }
 
+    // MARK: Takedowns, hiding and blocking
+
+    func loadBlocklist() async {
+        blocklist = await GadgetBlocklist.load(cache: storage.root.appendingPathComponent("blocklist.json"))
+    }
+
+    /// Whether an installed gadget was taken down (it won't open).
+    func isTakenDown(_ app: MiniApp) -> Bool {
+        let meta = GadgetMeta.load(storage, app.id)
+        guard let version = meta.installedFrom else { return false }
+        return blocklist.blocks(version, source: meta.sourceCID)
+    }
+
+    /// Takes a shared gadget out of "Shared with You" on this phone.
+    func hide(_ gadget: RemoteGadget) {
+        hidden.insert(gadget.link.uri.description)
+        shared.removeAll { $0.link == gadget.link }
+    }
+
     // MARK: Links and installs
 
     enum LinkState {
@@ -339,7 +366,9 @@ final class GadgatAccount {
     func lookup(_ link: GadgetLink) async throws -> LinkState {
         guard let gadgets else { throw URLError(.userAuthenticationRequired) }
         do {
-            return .gadget(try await gadgets.fetch(link))
+            let gadget = try await gadgets.fetch(link)
+            if blocklist.blocks(gadget) { throw GadgetError.takenDown }
+            return .gadget(gadget)
         } catch GadgetError.notAMember {
             return .needsAccess(link)
         }
@@ -353,11 +382,13 @@ final class GadgatAccount {
     /// across updates: the install id comes from the link, which doesn't change.
     func install(_ remote: RemoteGadget) async throws -> MiniApp {
         guard let gadgets else { throw URLError(.userAuthenticationRequired) }
+        await loadBlocklist()
+        guard !blocklist.blocks(remote) else { throw GadgetError.takenDown }
         let (app, _) = try await gadgets.download(remote)
         let problems = app.manifest.problems().filter { !$0.hasPrefix("permissions:") }
         guard problems.isEmpty else { throw GadgetError.badRecord(problems.joined(separator: "; ")) }
         try storage.install(app)
-        try GadgetMeta(installedFrom: remote.version, authorHandle: handles[remote.link.did]).save(storage, app.id)
+        try GadgetMeta(installedFrom: remote.version, authorHandle: handles[remote.link.did], sourceCID: remote.sourceCID).save(storage, app.id)
         // Shared with its data: this copy syncs with the group's space.
         if let space = remote.dataSpace {
             let store = GadgetDataStore.at(storage.dataDirectory(for: app))

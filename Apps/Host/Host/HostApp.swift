@@ -130,6 +130,8 @@ final class Library {
         showWelcome = !restored && !automated && !UserDefaults.standard.bool(forKey: "gadgat.welcomed")
         reload()
         refreshAgentReadiness()
+        // Takedowns apply signed out too.
+        Task { await account.loadBlocklist() }
         widgets.refresh(apps: allApps)
     }
 
@@ -286,6 +288,10 @@ final class Library {
     @discardableResult
     func open(_ app: MiniApp) async -> RunningMiniApp? {
         guard launching == nil else { return nil }
+        if account.isTakenDown(app) {
+            alert = "\(app.manifest.name) was taken down by gadg.at, so it won't open. You can delete it."
+            return nil
+        }
         launching = app.id
         defer { launching = nil }
         // A compiler per launch: a cached build never loads it, and closing it
