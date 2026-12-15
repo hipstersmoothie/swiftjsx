@@ -83,6 +83,17 @@ public struct WidgetShelf: Sendable {
         try JSONEncoder().encode(items).write(to: root.appendingPathComponent("index.json"), options: .atomic)
     }
 
+    /// When to render again: when the first timeline runs out (its last entry
+    /// is due), at least `minimum` and at most `maximum` from `now` (data a
+    /// widget shows may change without a date in its timeline).
+    public func nextRefresh(after now: Date, minimum: TimeInterval = 15 * 60, maximum: TimeInterval = 60 * 60) -> Date {
+        let ends = items().flatMap { item in
+            item.families.compactMap { timeline(appID: item.appID, widget: item.widget, family: $0)?.entries.map(\.date).max() }
+        }
+        let soonest = ends.filter { $0 > now }.min() ?? now.addingTimeInterval(maximum)
+        return min(max(soonest, now.addingTimeInterval(minimum)), now.addingTimeInterval(maximum))
+    }
+
     public func timeline(appID: String, widget: String, family: String) -> WidgetTimeline? {
         (try? Data(contentsOf: url(appID: appID, widget: widget, family: family)))
             .flatMap { try? JSONDecoder().decode(WidgetTimeline.self, from: $0) }

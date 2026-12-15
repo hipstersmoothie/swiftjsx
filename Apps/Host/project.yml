@@ -63,6 +63,8 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: YES
+        # Merged with the generated keys (Debug's adds local networking).
+        INFOPLIST_FILE: Host-Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: gadg.at
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES

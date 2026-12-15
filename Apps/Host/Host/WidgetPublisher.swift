@@ -1,3 +1,4 @@
+import BackgroundTasks
 import SwiftJSX
 import SwiftJSXCompiler
 import SwiftJSXHost
@@ -103,6 +104,26 @@ final class WidgetPublisher {
     }
     /// The last widget button's action: how long running it took, and running plus drawing again.
     private(set) var lastAction: (appID: String, action: String, ran: Duration, total: Duration)?
+
+    /// The background task that renders every widget again (Info.plist lists it).
+    static let refreshTask = "at.gadg.app.widgets.refresh"
+
+    /// Asks iOS to wake the app when the first timeline runs out (within
+    /// 15 min to an hour; iOS picks the time, and may wait longer).
+    func scheduleRefresh() {
+        guard let shelf, !shelf.items().isEmpty else { return }
+        let request = BGAppRefreshTaskRequest(identifier: Self.refreshTask)
+        request.earliestBeginDate = shelf.nextRefresh(after: Date())
+        do {
+            try BGTaskScheduler.shared.submit(request)
+            nextRefresh = request.earliestBeginDate
+        } catch {
+            nextRefresh = nil
+            Automation.log("widgets: background refresh not scheduled: \(error)")
+        }
+    }
+    /// When the last scheduled refresh may start, if iOS took it.
+    private(set) var nextRefresh: Date?
 
     /// Waits for the renders queued so far.
     func finish() async {

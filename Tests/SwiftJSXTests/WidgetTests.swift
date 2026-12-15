@@ -19,7 +19,11 @@ import SwiftJSXHost
         let start = ContinuousClock.now
         let small = try await WidgetRenderer.render(app, widget: "today", family: "small", compiler: compiler, storage: storage)
         let elapsed = ContinuousClock.now - start
-        #expect(small.entries.count == 1)
+        // Now, and midnight (when what's due changes).
+        #expect(small.entries.count == 2)
+        #expect(small.entries[1].date == Calendar.current.startOfDay(for: Date().addingTimeInterval(86400)))
+        // Tomorrow the sprint demo is due too.
+        #expect(small.entries[1].tree.allText.contains("4"), "\(small.entries[1].tree.allText)")
         let text = small.entries[0].tree.allText
         // The seed: two todos due today and one overdue.
         #expect(text.contains("Today") && text.contains("3"), "\(text)")
@@ -194,6 +198,28 @@ import SwiftJSXHost
         shelf.prune(keeping: ["dev.test.a"])
         #expect(shelf.timeline(appID: "dev.test.b", widget: "today", family: "small") == nil)
         #expect(shelf.timeline(appID: "dev.test.a", widget: "today", family: "small") != nil)
+    }
+
+    @Test func theNextRefreshIsWhenATimelineRunsOut() throws {
+        let shelf = WidgetShelf(root: root.appendingPathComponent("refresh"))
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        // Nothing yet: in an hour.
+        #expect(shelf.nextRefresh(after: now) == now.addingTimeInterval(3600))
+        let tree = ViewTreeNode(id: 1, type: "Text", text: "hi", props: [:], frame: nil, children: [])
+        try shelf.setItems([.init(appID: "a", appName: "A", widget: "w", title: "W", families: ["small", "medium"], symbol: "star", color: "blue")])
+        func save(_ family: String, _ offsets: [TimeInterval]) throws {
+            try shelf.save(WidgetTimeline(appID: "a", widget: "w", family: family,
+                                          entries: offsets.map { .init(date: now.addingTimeInterval($0), tree: tree) }))
+        }
+        try save("small", [0, 1800])
+        try save("medium", [0, 2400])
+        #expect(shelf.nextRefresh(after: now) == now.addingTimeInterval(1800))
+        // Not sooner than 15 minutes, not later than an hour.
+        try save("small", [0, 60])
+        #expect(shelf.nextRefresh(after: now) == now.addingTimeInterval(900))
+        try save("small", [0, 86400])
+        try save("medium", [-60])
+        #expect(shelf.nextRefresh(after: now) == now.addingTimeInterval(3600))
     }
 
     /// Whether any pixel is clearly orange (the background drew).

@@ -3,14 +3,15 @@
 // circle completes a todo right from the widget: a WidgetButton names an
 // action below, which the host runs in the gadget, then draws the widget again.
 import { VStack, HStack, Text, Image, Spacer, WidgetButton } from "swiftjsx";
-import { startOfToday } from "date-fns";
+import { startOfDay, startOfTomorrow } from "date-fns";
 import { useTodos, inScope, sortTodos, updateTodo } from "./store";
 
 type WidgetProps = { family: "small" | "medium" | "large"; date: Date };
 
-function TodayWidget({ family }: WidgetProps) {
+function TodayWidget({ family, date }: WidgetProps) {
   const todos = useTodos((s) => s.todos);
-  const today = startOfToday().getTime();
+  // The entry's day (the timeline has one for tomorrow, shown from midnight).
+  const today = startOfDay(date).getTime();
   const due = sortTodos(todos.filter((t) => !t.done && inScope(t, { kind: "today" }, today)));
   const shown = due.slice(0, family === "large" ? 9 : family === "medium" ? 3 : 2);
   return (
@@ -38,6 +39,8 @@ function TodayWidget({ family }: WidgetProps) {
 export const widgets = {
   today: {
     render: TodayWidget,
+    // What's due changes at midnight: a second entry then.
+    timeline: ({ now }: { now: Date }) => [{ date: now }, { date: startOfTomorrow() }],
     actions: {
       complete: ({ id }: { id: string }) => updateTodo(id, { done: true }),
     },

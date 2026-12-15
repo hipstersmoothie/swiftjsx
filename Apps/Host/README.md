@@ -127,6 +127,11 @@ xcrun devicectl device copy from --device <udid> --domain-type appDataContainer 
 - `--settings`: opens the agent settings at the end (for a screenshot).
 - `--widgets`: waits for the widget timelines, then logs their render time and the
   widget extension's memory (add the gadg.at widget first).
+- `--background-refresh`: runs what the background refresh task runs (every widget
+  again, then schedules the next) and logs how long it took. The simulator can't
+  schedule the real task (`BGTaskSchedulerErrorDomain` 1); on the phone, background the
+  app, pause it in Xcode and run
+  `e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateLaunchForTaskWithIdentifier:@"at.gadg.app.widgets.refresh"]`.
 
 iPhone 15 Pro Max (no JIT), first run:
 

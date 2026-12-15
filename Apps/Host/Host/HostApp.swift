@@ -10,6 +10,7 @@ import SwiftUI
 @main
 struct HostApp: App {
     @State private var library = Library.shared
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         // Widget buttons run here: the system may launch the app in the
@@ -36,6 +37,14 @@ struct HostApp: App {
                 .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                     if let url = activity.webpageURL { library.openLink(url) }
                 }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { library.widgets.scheduleRefresh() }
+        }
+        // Widgets drawn again while the app isn't open (timelines that ran out,
+        // data that changes with the date).
+        .backgroundTask(.appRefresh(WidgetPublisher.refreshTask)) {
+            await Library.shared.refreshWidgetsInBackground()
         }
     }
 }
@@ -93,6 +102,15 @@ final class Library {
         reload()
         refreshAgentReadiness()
         widgets.refresh(apps: allApps)
+    }
+
+    /// The background refresh: every gadget's widgets again, then the next refresh.
+    func refreshWidgetsInBackground() async {
+        let start = ContinuousClock.now
+        widgets.refresh(apps: allApps)
+        await widgets.finish()
+        widgets.scheduleRefresh()
+        Automation.log("widgets: background refresh took \(ContinuousClock.now - start); next \(widgets.nextRefresh.map { "\($0)" } ?? "not scheduled")")
     }
 
     /// Every app in the library.
