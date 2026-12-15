@@ -329,7 +329,11 @@ public final class Toolbox {
             do {
                 let said = try await session.runAction(id, input: input)
                 _ = await session.restart()
-                return .toolResult(call, said.isEmpty ? "It ran and returned nothing (Siri says \"Done\")." : "It said: \(said)")
+                var reply = said.isEmpty ? "It ran and returned nothing (Siri says \"Done\")." : "It said: \(said)"
+                if raw != nil && action.input == nil {
+                    reply += "\n\nBut the manifest declares no input for \"\(id)\", so Siri and Shortcuts won't ask for one and it gets nothing: add input_title (and input_type) to it with set_manifest(actions)."
+                }
+                return .toolResult(call, reply)
             } catch {
                 return .toolResult(call, "The action failed: \(error)", isError: true)
             }

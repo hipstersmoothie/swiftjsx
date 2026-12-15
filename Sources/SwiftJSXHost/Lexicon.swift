@@ -142,7 +142,7 @@ public struct Lexicon: @unchecked Sendable {
             if let constant = schema["const"] as? String, constant != string { fail("must be \"\(constant)\"") }
             if let format = schema["format"] as? String, let problem = Self.checkFormat(string, format) { fail(problem) }
         case "integer":
-            guard let number = value as? NSNumber, !(value is Bool), CFGetTypeID(number) != CFBooleanGetTypeID(),
+            guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
                   number.doubleValue == number.doubleValue.rounded() else { return fail("must be an integer") }
             if let min = (schema["minimum"] as? NSNumber)?.intValue, number.intValue < min { fail("must be at least \(min)") }
             if let max = (schema["maximum"] as? NSNumber)?.intValue, number.intValue > max { fail("must be at most \(max)") }

@@ -129,7 +129,7 @@ struct AccountView: View {
         } header: {
             Text("Who sees your gadgets")
         } footer: {
-            Text("Everyone in a group sees every gadget you publish to it. Gadgets are stored in your account, not encrypted: whoever runs your account's server could read them.")
+            Text("Everyone in a group sees every gadget you publish to it. Gadgets and their data are stored in your account, not encrypted: whoever runs your account's server could read them.")
         }
         if let error = account.error {
             Section { Text(error).foregroundStyle(.red).font(.footnote) }

@@ -122,7 +122,7 @@ struct AgentEval {
             steps: agent.turns.last?.steps ?? 0, seconds: seconds,
             inputTokens: agent.usage.input, outputTokens: agent.usage.output,
             cacheReadTokens: agent.usage.cacheRead, cacheWriteTokens: agent.usage.cacheWrite,
-            cost: agent.usage.cost(model.prices), files: session.app.sources,
+            cost: agent.usage.cost(model.prices), files: session.app.sources.merging(["manifest.json": (try? String(decoding: JSONEncoder().encode(session.app.manifest), as: UTF8.self)) ?? ""]) { a, _ in a },
             transcript: agent.transcript.map { "\($0.kind)" })
     }
 

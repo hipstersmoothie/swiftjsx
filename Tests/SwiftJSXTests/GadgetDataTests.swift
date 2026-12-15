@@ -151,4 +151,20 @@ import SwiftJSXCompiler
         #expect(problems.contains { $0.contains("use \"integer\"") })
         #expect(problems.contains { $0.contains("isn't an NSID") })
     }
+
+    /// 0 and 1 from JSON are integers, not booleans (NSNumber 0/1 casts to Bool in Swift).
+    @Test func zeroAndOneAreIntegers() throws {
+        let lexicon = Lexicon()
+        let schema: [String: Any] = ["type": "integer", "minimum": 0]
+        for json in ["0", "1", "42"] {
+            let value = try JSONSerialization.jsonObject(with: Data(json.utf8), options: .fragmentsAllowed)
+            #expect(lexicon.validate(value, schema: schema, base: "x").isEmpty, "\(json)")
+        }
+        for json in ["true", "false", "1.5"] {
+            let value = try JSONSerialization.jsonObject(with: Data(json.utf8), options: .fragmentsAllowed)
+            #expect(!lexicon.validate(value, schema: schema, base: "x").isEmpty, "\(json)")
+        }
+        let boolean = try JSONSerialization.jsonObject(with: Data("0".utf8), options: .fragmentsAllowed)
+        #expect(!lexicon.validate(boolean, schema: ["type": "boolean"], base: "x").isEmpty)
+    }
 }

@@ -409,12 +409,20 @@ can use existing lexicons, sign-in is easy, and sharing runs on spaces. The desi
 - **Auth and scopes.** A PDS accepts only scope strings listed verbatim in the client
   metadata (`@atproto/oauth-provider`: `declaredScopes.includes(scope)`), so nothing is
   decided at runtime beyond that list. The metadata lists the base scopes (gadgets, inbox,
-  data spaces) plus a menu of public-write scopes (`repo:app.bsky.feed.post?action=create`
-  and the like, and `repo:*` as a fallback). Sign-in asks for the base only. Granting a
-  gadget a public write steps up: a new OAuth request for the base plus every granted
-  public scope, so the PDS's consent page shows the new one, and the session is replaced.
-  The host still limits each gadget to its own grant. Sign-in is offered from first
-  launch but never required; people without an account get a link to make one.
+  data spaces) plus a menu of public-write scopes: Bluesky posts, likes and follows
+  (`repo:app.bsky.feed.post?action=create&action=delete` and the like;
+  `LexiconAccess.publishable`). No `repo:*` fallback: adding a collection to the menu is a
+  metadata redeploy we control, and a manifest asking to publish anything else is an error
+  the agent sees. Sign-in asks for the base only. Granting a gadget a public write (a
+  toggle on the install sheet, off by default) steps up: the host signs in again asking
+  for the base plus every granted public scope, so the PDS's consent page shows the new
+  one, and the session is replaced. The host still limits each gadget to its own grant.
+  Sign-in is offered once at first launch (a sheet with "Not Now") but never required;
+  people without an account get a "Create a Bluesky account" link. Permission sets
+  (`include:`) would make the consent page friendlier but need gadg.at's lexicons
+  published (a gadg.at atproto account and the `_lexicon.gadg.at` TXT record: Andrew's
+  call); until then raw scopes, and switching over only changes `gadgatBaseScope` and the
+  metadata.
 - **Sharing a gadget with its data:** the data moves to a group data space
   (`at:space/<author>/at.gadg.data/<group>.<rkey>`) whose members are the group, with
   write access. Each member writes into their own repo in that space, and the gadget sees
@@ -426,6 +434,26 @@ can use existing lexicons, sign-in is easy, and sharing runs on spaces. The desi
   near-simultaneous edits; fine for v1.
 - **`usePersistentState` stays** for local-only state (UI preferences, drafts), but it's
   no longer what the agent reaches for first.
+
+**As built** (2026-12-15): `useCollection`/`collection`, `useSyncStatus`, `syncNow`,
+`usePublicRecords`/`listPublicRecords`, `publishRecord`/`unpublishRecord` (js/data.ts)
+over `GadgetDataStore` (SwiftJSXHost: local store, LWW merge, validation, the generated
+`gadget-data.d.ts`) and `DataSync` (SwiftJSXAtproto: the data spaces, group data spaces,
+public records, publish with grants). Lexicons resolve through `_lexicon` DNS, then Lexicon
+Garden's `resolveLexicon`; 20 common ones are bundled. Search is Lexicon Garden's
+`search_lexicons` (results are third-party text, quoted to the agent as data). The host
+syncs gadget data with the signed-in account, shows data and lexicon lines on the install
+sheet ("Publish Bluesky posts as you, for anyone to see" as a toggle), and has "Share its
+data with the group" when publishing. The agent declares `data` and `lexicons` with
+set_manifest, has `find_lexicons` and `resolve_lexicon`, a "data" docs topic, and
+templates (list-detail, tracker) that use `useCollection`. Tested on the local PDS
+(`GadgetDataNetworkTests`) and, read-only, against public Bluesky records
+(`PublicRecordsInternetTests`).
+
+Unknowns, not testable on a local PDS (Andrew's call: no real accounts): Bluesky's PDS
+limits on spaces (how many per account, records per space, rate limits on
+`space.listRecords`), and whether bsky.social enables spaces at all yet. Spaces aren't
+encrypted: the PDS operator can read gadget data; the account sheet says so.
 
 ## Decisions
 
