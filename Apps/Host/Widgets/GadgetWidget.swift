@@ -164,6 +164,7 @@ struct GadgetWidget: Widget {
 struct GadgetWidgets: WidgetBundle {
     var body: some Widget {
         GadgetWidget()
+        GadgetControl()
     }
 }
 

@@ -15,6 +15,10 @@ struct HostApp: App {
     init() {
         // Widget buttons run here: the system may launch the app in the
         // background just for one, before any scene (or view) exists.
+        // Control Center's controls run gadgets' actions here too.
+        RunControlActionIntent.handler = { appID, action in
+            _ = try await Library.shared.runAction(appID: appID, action: action, input: nil)
+        }
         WidgetButtonIntent.handler = { appID, widget, action, argsJSON in
             let library = Library.shared
             guard let app = library.allApps.first(where: { $0.id == appID }) else {

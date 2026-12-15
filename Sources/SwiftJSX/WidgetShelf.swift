@@ -83,6 +83,37 @@ public struct WidgetShelf: Sendable {
         try JSONEncoder().encode(items).write(to: root.appendingPathComponent("index.json"), options: .atomic)
     }
 
+    /// A Shortcuts action a gadget offers, for Control Center's settings
+    /// ("Todos: What's Due Today"). Only actions that need no input can be controls.
+    public struct ActionItem: Codable, Sendable, Hashable, Identifiable {
+        public var appID: String
+        public var appName: String
+        public var action: String
+        public var title: String
+        public var symbol: String?
+        public var color: String?
+        public var id: String { "\(appID)/\(action)" }
+
+        public init(appID: String, appName: String, action: String, title: String, symbol: String?, color: String?) {
+            self.appID = appID
+            self.appName = appName
+            self.action = action
+            self.title = title
+            self.symbol = symbol
+            self.color = color
+        }
+    }
+
+    public func actions() -> [ActionItem] {
+        (try? Data(contentsOf: root.appendingPathComponent("actions.json")))
+            .flatMap { try? JSONDecoder().decode([ActionItem].self, from: $0) } ?? []
+    }
+
+    public func setActions(_ actions: [ActionItem]) throws {
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try JSONEncoder().encode(actions).write(to: root.appendingPathComponent("actions.json"), options: .atomic)
+    }
+
     /// When to render again: when the first timeline runs out (its last entry
     /// is due), at least `minimum` and at most `maximum` from `now` (data a
     /// widget shows may change without a date in its timeline).

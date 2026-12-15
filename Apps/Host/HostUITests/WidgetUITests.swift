@@ -80,3 +80,55 @@ import XCTest
         // What the extension reported (it can't be read from here): see the README.
     }
 }
+
+/// Control Center lists the gadg.at control, and its settings offer Todos'
+/// "What's Due Today" (actions with no input). Leaving Control Center's edit
+/// mode isn't reliable from a UI test, so tapping the control (which runs the
+/// same app-side path as a widget button) is tried by hand.
+/// Run with TEST_RUNNER_GADGAT_WIDGET_TEST=1 (it adds a control).
+@MainActor final class ControlUITests: XCTestCase {
+    func testTheControlOffersGadgetActions() throws {
+        guard ProcessInfo.processInfo.environment["GADGAT_WIDGET_TEST"] != nil else {
+            throw XCTSkip("Set TEST_RUNNER_GADGAT_WIDGET_TEST=1 (it edits Control Center)")
+        }
+        let app = XCUIApplication()
+        app.launch()
+        sleep(6)
+        app.terminate()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        XCUIDevice.shared.press(.home)
+        sleep(1)
+        // Control Center: swipe down from the top right.
+        let start = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.01))
+        start.press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.6)))
+        sleep(2)
+        springboard.buttons["Add Controls"].tap()
+        sleep(2)
+        let addControl = springboard.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Add a Control'")).firstMatch
+        XCTAssertTrue(addControl.waitForExistence(timeout: 5))
+        addControl.tap()
+        sleep(2)
+        let ours = springboard.buttons["GadgetControl"]
+        if !ours.isHittable {
+            let search = springboard.searchFields["Search Controls"]
+            search.tap()
+            search.typeText("gadg.at")
+            sleep(2)
+        }
+        XCTAssertTrue(ours.waitForExistence(timeout: 5), springboard.debugDescription)
+        ours.tap()
+        sleep(3)
+        // promptsForUserConfiguration: pick the action.
+        let pick = springboard.buttons["Action"]
+        XCTAssertTrue(pick.waitForExistence(timeout: 5), springboard.debugDescription)
+        pick.tap()
+        sleep(2)
+        let choice = springboard.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "What's Due Today")).firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 5), springboard.debugDescription)
+        // Only actions without input are offered.
+        XCTAssertFalse(springboard.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Add a Todo")).firstMatch.exists)
+        choice.tap()
+        sleep(1)
+        XCUIDevice.shared.press(.home)
+    }
+}

@@ -40,6 +40,14 @@ final class WidgetPublisher {
             }
         }
         try? shelf.setItems(items)
+        // Control Center lists gadgets' actions that need no input.
+        try? shelf.setActions(apps.flatMap { app in
+            app.manifest.actions.filter { $0.input == nil }.map {
+                WidgetShelf.ActionItem(appID: app.id, appName: app.manifest.name, action: $0.id, title: $0.title,
+                                       symbol: app.manifest.icon.symbol, color: app.manifest.icon.color)
+            }
+        })
+        ControlCenter.shared.reloadAllControls()
         shelf.prune(keeping: Set(withWidgets.map(\.id)))
         let toRender = withWidgets.filter { only?.contains($0.id) ?? true }
         guard !toRender.isEmpty else { WidgetCenter.shared.reloadAllTimelines(); return }
