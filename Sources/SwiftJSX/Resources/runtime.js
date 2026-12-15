@@ -35061,6 +35061,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     configureToasts: () => configureToasts,
     createNavigationRef: () => createNavigationRef,
     defineActions: () => defineActions,
+    defineBackground: () => defineBackground,
     defineLiveActivities: () => defineLiveActivities,
     defineNativeClass: () => defineNativeClass,
     defineShareTarget: () => defineShareTarget,
@@ -40266,6 +40267,11 @@ ${error.stack}` : String(error));
   // js/toggles.ts
   function defineToggles(toggles) {
     return toggles;
+  }
+
+  // js/background.ts
+  function defineBackground(handler) {
+    return handler;
   }
 
   // cli/libraries.mjs

@@ -48,3 +48,4 @@ export {
 export { setSearchableItems, useSearchableItems, useOpenedItem, type SearchableItem } from "./spotlight";
 export { defineShareTarget, type SharedItem, type ShareHandler } from "./share";
 export { defineToggles, type ToggleDefinition } from "./toggles";
+export { defineBackground, type BackgroundHandler } from "./background";

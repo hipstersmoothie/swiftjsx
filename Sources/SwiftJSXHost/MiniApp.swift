@@ -58,6 +58,8 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
     public var toggles: [ToggleDeclaration]
     /// What it takes from the share sheet, if anything (its `shareTarget` export handles it).
     public var shareTarget: ShareDeclaration?
+    /// How often its `background` export runs while gadg.at isn't open, if at all.
+    public var background: BackgroundDeclaration?
     /// Its own record types (`useCollection("todo")`): name → a lexicon object def
     /// (`{ "type": "object", "required": [...], "properties": {...} }`).
     public var data: [String: JSONValue]
@@ -70,7 +72,7 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
                 sdkVersion: Int = MiniAppManifest.currentSDKVersion, icon: Icon = Icon(symbol: "app", color: "blue"),
                 main: String = "App.tsx", permissions: [GuestCapability] = [], network: [String] = [],
                 openURL: String? = nil, forkedFrom: String? = nil, widgets: [WidgetDeclaration] = [],
-                actions: [ActionDeclaration] = [], liveActivities: [LiveActivityDeclaration] = [], shareTarget: ShareDeclaration? = nil, toggles: [ToggleDeclaration] = [],
+                actions: [ActionDeclaration] = [], liveActivities: [LiveActivityDeclaration] = [], shareTarget: ShareDeclaration? = nil, toggles: [ToggleDeclaration] = [], background: BackgroundDeclaration? = nil,
                 data: [String: JSONValue] = [:], lexicons: [String: LexiconAccess] = [:]) {
         self.id = id
         self.name = name
@@ -88,6 +90,7 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
         self.liveActivities = liveActivities
         self.shareTarget = shareTarget
         self.toggles = toggles
+        self.background = background
         self.data = data
         self.lexicons = lexicons
     }
@@ -113,6 +116,7 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
         liveActivities = try c.decodeIfPresent([LiveActivityDeclaration].self, forKey: .liveActivities) ?? []
         shareTarget = try c.decodeIfPresent(ShareDeclaration.self, forKey: .shareTarget)
         toggles = try c.decodeIfPresent([ToggleDeclaration].self, forKey: .toggles) ?? []
+        background = try c.decodeIfPresent(BackgroundDeclaration.self, forKey: .background)
         data = try c.decodeIfPresent([String: JSONValue].self, forKey: .data) ?? [:]
         let access = try c.decodeIfPresent([String: String].self, forKey: .lexicons) ?? [:]
         lexicons = access.compactMapValues(LexiconAccess.init(rawValue:))
@@ -137,12 +141,13 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
         if !liveActivities.isEmpty { try c.encode(liveActivities, forKey: .liveActivities) }
         try c.encodeIfPresent(shareTarget, forKey: .shareTarget)
         if !toggles.isEmpty { try c.encode(toggles, forKey: .toggles) }
+        try c.encodeIfPresent(background, forKey: .background)
         if !data.isEmpty { try c.encode(data, forKey: .data) }
         if !lexicons.isEmpty { try c.encode(lexicons.mapValues(\.rawValue), forKey: .lexicons) }
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, version, description, sdkVersion, icon, main, permissions, network, openURL, forkedFrom, widgets, actions, liveActivities, shareTarget, toggles, data, lexicons
+        case id, name, version, description, sdkVersion, icon, main, permissions, network, openURL, forkedFrom, widgets, actions, liveActivities, shareTarget, toggles, background, data, lexicons
     }
 
     private var unknownPermissions: [String] = []
@@ -168,6 +173,7 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
         out += LiveActivityDeclaration.problems(liveActivities)
         out += ShareDeclaration.problems(shareTarget)
         out += ToggleDeclaration.problems(toggles)
+        out += BackgroundDeclaration.problems(background)
         for (name, value) in unknownLexiconAccess.sorted(by: { $0.key < $1.key }) {
             out.append("lexicons.\(name): \"\(value)\" must be \"read\", \"write\" or \"publish\"")
         }

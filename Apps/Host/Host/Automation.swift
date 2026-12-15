@@ -81,7 +81,7 @@ enum Automation {
         }
         guard args.contains(where: { ["--open", "--create-demo", "--cycle", "--agent-demo", "--agent", "--agent-eval", "--settings",
                                       "--atproto-dev", "--publish", "--request-access", "--approve-requests", "--install-shared", "--widgets",
-                                      "--background-refresh", "--run-action", "--spotlight", "--gallery", "--live-activity", "--share", "--share-sheet", "--toggle"].contains($0) }) else { return }
+                                      "--background-refresh", "--run-action", "--spotlight", "--gallery", "--live-activity", "--share", "--share-sheet", "--toggle", "--background"].contains($0) }) else { return }
         try? FileManager.default.removeItem(at: logURL)
         // A locked phone suspends the app mid-run.
         UIApplication.shared.isIdleTimerDisabled = true
@@ -137,6 +137,11 @@ enum Automation {
                 let item = library.widgets.shelf?.toggles().first { $0.id == "\(toggle[0])/\(toggle[1])" }
                 log("toggle: Control Center now shows \(item.map { "\($0.title) \($0.isOn ? "on" : "off")" } ?? "nothing")")
             } catch { log("toggle failed: \(error)") }
+        }
+        // A gadget's background handler now, as a background refresh would run it: --background <id>
+        if let id = values(after: "--background").first {
+            let ran = await library.runBackgroundHandlers(budget: .seconds(20), force: [id])
+            log("background: ran \(ran) handler(s)")
         }
         // The system share sheet with a link, for the share extension's UI test: --share-sheet <url>
         if let link = values(after: "--share-sheet").first.flatMap(URL.init(string:)) {

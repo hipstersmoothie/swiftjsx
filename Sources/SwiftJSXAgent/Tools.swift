@@ -59,7 +59,7 @@ public final class Toolbox {
             ToolSpec(name: "delete_file", description: "Deletes a file.",
                      parameters: ["type": "object", "properties": ["path": ["type": "string"]], "required": ["path"]]),
             ToolSpec(name: "set_manifest",
-                     description: "Changes the app's name, description, icon, permissions, network hosts, data types, lexicons, Home Screen widgets, Shortcuts actions, Live Activities, share target or Control Center toggles. Only the fields you pass change.",
+                     description: "Changes the app's name, description, icon, permissions, network hosts, data types, lexicons, Home Screen widgets, Shortcuts actions, Live Activities, share target, Control Center toggles or background work. Only the fields you pass change.",
                      parameters: ["type": "object", "properties": [
                         "name": ["type": "string", "description": "Short, like a home screen name"],
                         "description": ["type": "string"],
@@ -95,6 +95,7 @@ public final class Toolbox {
                             "title": ["type": "string", "description": "What the share sheet's list says, like \"Add to Todos\""],
                             "accepts": ["type": "array", "items": ["type": "string", "enum": ["text", "url"]]],
                         ], "description": "What the app takes from the share sheet (docs \"share\"); {} removes it"],
+                        "background_minutes": ["type": "integer", "description": "Run the `background` export of App.tsx at most this often (15–1440 minutes; docs \"background\"); 0 removes it"],
                         "toggles": ["type": "array", "items": ["type": "object", "properties": [
                             "id": ["type": "string", "description": "Its key in the `toggles` export of App.tsx"],
                             "title": ["type": "string", "description": "What the control says, like \"Drank Water Today\""],
@@ -245,6 +246,9 @@ public final class Toolbox {
                     let title = share.object?["title"]?.string ?? ""
                     manifest.shareTarget = accepts.isEmpty && title.isEmpty ? nil : ShareDeclaration(title: title, accepts: accepts)
                 }
+                if let minutes = args["background_minutes"]?.number {
+                    manifest.background = minutes <= 0 ? nil : BackgroundDeclaration(minutes: Int(minutes))
+                }
                 if let toggles = args["toggles"]?.array {
                     manifest.toggles = toggles.compactMap { item in
                         guard let id = item.object?["id"]?.string else { return nil }
@@ -259,7 +263,7 @@ public final class Toolbox {
                     }
                 }
             }
-            for key in ["name", "description", "icon_symbol", "icon_color", "permissions", "network", "data", "lexicons", "widgets", "actions", "live_activities", "share_target", "toggles"] where args[key] != nil { changes.append(key) }
+            for key in ["name", "description", "icon_symbol", "icon_color", "permissions", "network", "data", "lexicons", "widgets", "actions", "live_activities", "share_target", "toggles", "background_minutes"] where args[key] != nil { changes.append(key) }
             if args["data"] != nil, args["data"]?.object == nil { return .failure(Message(text: "\"data\" must be an object: type name → object schema.")) }
             if args["lexicons"] != nil, args["lexicons"]?.object == nil { return .failure(Message(text: "\"lexicons\" must be an object: NSID → \"read\", \"write\" or \"publish\".")) }
             if let bad = args["lexicons"]?.object?.filter({ $0.value != .null && $0.value.string.flatMap(LexiconAccess.init(rawValue:)) == nil }), !bad.isEmpty {
@@ -289,7 +293,7 @@ public final class Toolbox {
         switch call.name {
         case "list_files":
             let m = session.app.manifest
-            var lines = ["Manifest: name \"\(m.name)\", main \(m.main), icon \(m.icon.symbol ?? "-") on \(m.icon.color ?? "-"), permissions [\(m.permissions.map(\.rawValue).joined(separator: ", "))], network [\(m.network.joined(separator: ", "))], data [\(m.data.keys.sorted().joined(separator: ", "))], lexicons [\(m.lexicons.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value.rawValue)" }.joined(separator: ", "))], widgets [\(m.widgets.map { "\($0.id) (\($0.families.joined(separator: "/")))" }.joined(separator: ", "))], actions [\(m.actions.map { $0.id + ($0.input.map { "(\($0.type))" } ?? "") }.joined(separator: ", "))], live activities [\(m.liveActivities.map(\.id).joined(separator: ", "))], share target \(m.shareTarget.map { "\"\($0.title)\" (\($0.accepts.joined(separator: "/")))" } ?? "none"), toggles [\(m.toggles.map(\.id).joined(separator: ", "))]", "Files:"]
+            var lines = ["Manifest: name \"\(m.name)\", main \(m.main), icon \(m.icon.symbol ?? "-") on \(m.icon.color ?? "-"), permissions [\(m.permissions.map(\.rawValue).joined(separator: ", "))], network [\(m.network.joined(separator: ", "))], data [\(m.data.keys.sorted().joined(separator: ", "))], lexicons [\(m.lexicons.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value.rawValue)" }.joined(separator: ", "))], widgets [\(m.widgets.map { "\($0.id) (\($0.families.joined(separator: "/")))" }.joined(separator: ", "))], actions [\(m.actions.map { $0.id + ($0.input.map { "(\($0.type))" } ?? "") }.joined(separator: ", "))], live activities [\(m.liveActivities.map(\.id).joined(separator: ", "))], share target \(m.shareTarget.map { "\"\($0.title)\" (\($0.accepts.joined(separator: "/")))" } ?? "none"), toggles [\(m.toggles.map(\.id).joined(separator: ", "))], background \(m.background.map { "every \($0.minutes) min" } ?? "none")", "Files:"]
             for path in session.app.sources.keys.sorted() {
                 lines.append("- \(path) (\(session.app.sources[path]!.split(separator: "\n", omittingEmptySubsequences: false).count) lines)")
             }

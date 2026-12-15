@@ -183,10 +183,12 @@ final class WidgetPublisher {
 
     /// Asks iOS to wake the app when the first timeline runs out (within
     /// 15 min to an hour; iOS picks the time, and may wait longer).
-    func scheduleRefresh() {
-        guard let shelf, !shelf.items().isEmpty else { return }
+    /// `backgroundDue`: when a gadget's background handler is next due, if any.
+    func scheduleRefresh(backgroundDue: Date? = nil) {
+        let widgetsDue = shelf.flatMap { $0.items().isEmpty ? nil : $0.nextRefresh(after: Date()) }
+        guard let earliest = [widgetsDue, backgroundDue].compactMap({ $0 }).min() else { return }
         let request = BGAppRefreshTaskRequest(identifier: Self.refreshTask)
-        request.earliestBeginDate = shelf.nextRefresh(after: Date())
+        request.earliestBeginDate = earliest
         do {
             try BGTaskScheduler.shared.submit(request)
             nextRefresh = request.earliestBeginDate

@@ -481,6 +481,9 @@ struct GadgetSheet: View {
             if let share = manifest.shareTarget {
                 Label("Take \(share.accepts.joined(separator: " and ")) you share to it (“\(share.title)”)", systemImage: "square.and.arrow.down")
             }
+            if let background = manifest.background {
+                Label("Run in the background, at most every \(background.minutes < 60 ? "\(background.minutes) minutes" : background.minutes == 60 ? "hour" : "\(background.minutes / 60) hours")", systemImage: "arrow.clockwise")
+            }
             ForEach(manifest.liveActivities, id: \.id) { activity in
                 Label("Show “\(activity.title)” on the Lock Screen while it's going on", systemImage: "platter.filled.top.iphone")
             }

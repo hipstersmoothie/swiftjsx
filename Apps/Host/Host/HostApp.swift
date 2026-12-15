@@ -59,7 +59,7 @@ struct HostApp: App {
                 }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background { library.widgets.scheduleRefresh() }
+            if phase == .background { library.scheduleBackgroundRefresh() }
             // Things shared to gadgets while the app was away.
             if phase == .active { Task { await library.deliverShared() } }
         }
@@ -130,14 +130,58 @@ final class Library {
         widgets.refresh(apps: allApps)
     }
 
-    /// The background refresh: every gadget's widgets again, then the next refresh.
+    /// The background refresh: things shared to gadgets, the gadgets'
+    /// background handlers that are due, every gadget's widgets again, then the next refresh.
     func refreshWidgetsInBackground() async {
         let start = ContinuousClock.now
         await deliverShared()
+        let ran = await runBackgroundHandlers(budget: .seconds(20))
         widgets.refresh(apps: allApps)
         await widgets.finish()
-        widgets.scheduleRefresh()
-        Automation.log("widgets: background refresh took \(ContinuousClock.now - start); next \(widgets.nextRefresh.map { "\($0)" } ?? "not scheduled")")
+        scheduleBackgroundRefresh()
+        Automation.log("widgets: background refresh took \(ContinuousClock.now - start) (\(ran) background handlers); next \(widgets.nextRefresh.map { "\($0)" } ?? "not scheduled")")
+    }
+
+    /// Asks iOS for the next wake-up: when a widget timeline runs out or a
+    /// gadget's background handler is due, whichever is first.
+    func scheduleBackgroundRefresh() {
+        widgets.scheduleRefresh(backgroundDue: BackgroundRunner.nextDue(allApps, lastRun: backgroundRuns))
+    }
+
+    /// When each gadget's background handler last ran (gadget id → date).
+    var backgroundRuns: [String: Date] {
+        get { (UserDefaults.standard.dictionary(forKey: "gadgat.backgroundRuns") as? [String: Date]) ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: "gadgat.backgroundRuns") }
+    }
+
+    /// Runs the background handlers that are due, longest-waiting first, until
+    /// `budget` is used up (iOS gives a refresh about 30 s). Returns how many ran.
+    @discardableResult
+    func runBackgroundHandlers(budget: Duration, force: Set<String> = []) async -> Int {
+        let start = ContinuousClock.now
+        let due = BackgroundRunner.due(allApps, lastRun: backgroundRuns) + allApps.filter { force.contains($0.id) }
+        guard !due.isEmpty else { return 0 }
+        let compiler = GuestCompiler(mode: .production, cacheDirectory: storage.buildCache)
+        defer { compiler.close() }
+        var ran = 0
+        var changed: Set<String> = []
+        for app in due {
+            let left = budget - (ContinuousClock.now - start)
+            guard left > .seconds(2) else { break }
+            let began = ContinuousClock.now
+            // Counted as run even if it fails, so a broken handler doesn't eat every refresh.
+            backgroundRuns[app.id] = Date()
+            do {
+                let said = try await BackgroundRunner.run(app, compiler: compiler, storage: storage, timeout: min(BackgroundRunner.timeLimit, left))
+                Automation.log("background: \(app.id) → \(said) in \(ContinuousClock.now - began)")
+                changed.insert(app.id)
+            } catch {
+                Automation.log("background: \(app.id) failed: \(error)")
+            }
+            ran += 1
+        }
+        if let open = running?.app, changed.contains(open.id) { Task { await self.open(open) } }
+        return ran
     }
 
     /// Runs a gadget's Shortcuts action (manifest.json → actions) in the
