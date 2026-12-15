@@ -166,7 +166,7 @@
     /* Sections */
     section { padding: 78px 0; }
     .kicker { font: 500 15px/1 var(--display); color: var(--muted); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 14px; }
-    h2 { font-size: clamp(34px, 4.6vw, 58px); max-width: 16em; }
+    h2 { font-size: clamp(34px, 4.6vw, 58px); max-width: 16em; text-wrap: balance; }
     .sub { color: var(--muted); font-size: 19px; max-width: 36em; margin-top: 16px; }
     .js .reveal { opacity: 0; transform: translateY(22px); transition: opacity .6s, transform .6s cubic-bezier(.2, .9, .3, 1.2); transition-delay: var(--delay, 0s); }
     .js .reveal.in { opacity: 1; transform: none; }
@@ -199,6 +199,27 @@
     .caps { display: flex; flex-wrap: wrap; gap: 9px; }
     .cap { display: inline-flex; gap: 7px; align-items: center; padding: 8px 13px; border: 2.5px solid var(--line); border-radius: 999px; font: 500 15px/1 var(--display); background: var(--c); color: var(--on); transition: transform .25s cubic-bezier(.3, 1.8, .5, 1); }
     .cap:hover { transform: rotate(-4deg) scale(1.08); }
+    .b-offline { grid-column: span 6; flex-direction: row; align-items: center; gap: 30px; }
+    .b-offline > * { flex: 1; min-width: 0; }
+    .b-offline .art { flex: 1.15; background: var(--teal); display: block; padding: 18px; color: var(--on); }
+    .b-offline .tryit { margin-top: 14px; font: 500 15px/1.3 var(--display); color: var(--ink); }
+    .air { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .air label { display: inline-flex; align-items: center; gap: 10px; font: 600 16px/1 var(--display); cursor: pointer; }
+    .switch { position: relative; flex: none; width: 52px; height: 31px; border-radius: 999px; border: 2.5px solid #17141F; background: #fff; padding: 0; transition: background .2s; }
+    .switch::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #17141F; transition: transform .25s cubic-bezier(.3, 1.5, .5, 1); }
+    .switch[aria-checked="true"] { background: var(--orange); } .switch[aria-checked="true"]::after { transform: translateX(21px); }
+    .sync { font: 600 13.5px/1 var(--display); padding: 8px 12px; border-radius: 999px; background: #17141F; color: #fff; white-space: nowrap; }
+    .sync.wait { background: #fff; color: #17141F; }
+    .lists { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px; }
+    .lists small { display: block; font: 600 13px/1 var(--display); margin: 0 0 7px 4px; }
+    .mini { list-style: none; margin: 0; padding: 4px 0; background: #fff; color: #000; border-radius: 14px; box-shadow: 0 8px 18px rgba(0, 0, 0, .18); font: 14px/1.2 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
+    .mini li + li { border-top: 1px solid rgba(0, 0, 0, .09); }
+    .mini button, .mini span { display: flex; align-items: center; gap: 9px; width: 100%; padding: 9px 11px; border: 0; background: none; text-align: left; color: #000; font: inherit; }
+    .mini i { flex: none; width: 19px; height: 19px; border-radius: 50%; border: 2px solid #C7C7CC; display: grid; place-items: center; font-style: normal; font-size: 12px; color: #fff; transition: background .15s, border-color .15s; }
+    .mini .done i { background: #34C759; border-color: #34C759; } .mini .done i::before { content: "✓"; }
+    .mini .done b { color: #8E8E93; text-decoration: line-through; } .mini b { font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mini .flash { animation: flash .7s ease-out; }
+    @keyframes flash { from { background: rgba(52, 199, 89, .28); } }
     .more { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
     .more li { display: grid; grid-template-columns: 30px 1fr; gap: 10px; color: var(--muted); font-size: 15.5px; line-height: 1.4; }
     .more b { color: var(--ink); display: block; font-family: var(--display); font-weight: 600; font-size: 17px; }
@@ -224,6 +245,27 @@
     .points i { font-style: normal; width: 44px; height: 44px; display: grid; place-items: center; font-size: 21px; border: 2.5px solid var(--line); border-radius: 14px; background: var(--c); box-shadow: 3px 3px 0 var(--shadow); }
     .points b { font: 600 19px/1.2 var(--display); display: block; } .points span { color: var(--muted); }
 
+    .race { margin-top: 46px; padding: 26px 26px 30px; background: var(--yellow); color: var(--on); border-radius: 34px; position: relative; overflow: hidden; }
+    .invite { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; font: 500 16px/1.3 var(--display); margin-bottom: 22px; text-align: center; }
+    .invite code { font: 600 13px/1 ui-monospace, SFMono-Regular, Menlo, monospace; background: #fff; border: 2.5px solid #17141F; border-radius: 999px; padding: 7px 12px; }
+    .rphones { display: grid; grid-template-columns: 1fr 1.14fr 1fr; gap: 24px; align-items: end; max-width: 840px; margin: 0 auto; }
+    .rlabel { display: block; text-align: center; font: 600 15px/1 var(--display); margin-bottom: 9px; }
+    .rscreen { display: flex; flex-direction: column; gap: 10px; background: #fff; color: #000; border: 7px solid #17141F; border-radius: 32px; padding: 15px 13px 18px; font: 13.5px/1.2 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; box-shadow: 6px 6px 0 rgba(23, 20, 31, .28); }
+    .rtop { display: flex; align-items: center; justify-content: space-between; } .rtop b { font-size: 17px; letter-spacing: -.01em; }
+    .rtime { font-weight: 700; font-size: 12.5px; font-variant-numeric: tabular-nums; background: #F2F2F7; border-radius: 999px; padding: 4px 9px; }
+    .rrow { display: grid; grid-template-columns: 19px 40px 1fr 24px; gap: 6px; align-items: center; padding: 5px 6px; border-radius: 9px; }
+    .rrow.own { background: #F2F2F7; font-weight: 600; } .rrow.win > span:first-child { font-size: 0; } .rrow.win > span:first-child::before { content: "👑"; font-size: 14px; }
+    .rname { white-space: nowrap; }
+    .rbar { height: 9px; border-radius: 9px; background: #E5E5EA; overflow: hidden; } .rrow.own .rbar { background: #dcdce2; }
+    .rbar i { display: block; height: 100%; width: 0; border-radius: 9px; background: var(--c); transition: width .12s linear; }
+    .rscore { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .rmsg { text-align: center; font-weight: 600; min-height: 34px; display: grid; place-items: center; color: #3c3c43; }
+    .rmsg.big { font-size: 28px; color: #000; }
+    .rtap { align-self: center; width: 104px; height: 104px; border-radius: 50%; border: 0; background: #FF5C8A; color: #17141F; font: 600 21px/1 var(--display); box-shadow: 0 6px 0 #c53662; touch-action: manipulation; user-select: none; -webkit-user-select: none; transition: transform .05s, box-shadow .05s, opacity .2s; }
+    .rtap:active { transform: translateY(5px); box-shadow: 0 1px 0 #c53662; } .rtap.wait { opacity: .45; }
+    .rghost { align-self: center; width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center; font-size: 28px; background: var(--c); box-shadow: 0 4px 0 rgba(0, 0, 0, .18); margin: 4px 0; }
+    .wish { text-align: center; color: var(--muted); font-size: 15.5px; margin: 26px auto 0; max-width: 40em; }
+    .together .caps { justify-content: center; margin-top: 18px; }
     .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; margin-top: 46px; }
     .fact { padding: 26px; } .fact .big { font: 600 50px/1 var(--display); letter-spacing: -.03em; margin-bottom: 16px; display: flex; align-items: baseline; gap: 10px; }
     .fact .big small { font-size: 16px; letter-spacing: 0; color: var(--muted); font-weight: 500; }
@@ -249,18 +291,22 @@
     @media (max-width: 940px) {
       .hero { grid-template-columns: 1fr; gap: 44px; padding-bottom: 50px; }
       .steps, .facts { grid-template-columns: 1fr; } .step:nth-child(2) { margin-top: 0; }
-      .bento { grid-template-columns: 1fr 1fr; } .b-widget, .b-siri { grid-column: span 1; } .b-live, .b-native, .b-more { grid-column: span 2; }
+      .bento { grid-template-columns: 1fr 1fr; } .b-widget, .b-siri { grid-column: span 1; } .b-live, .b-native, .b-more, .b-offline { grid-column: span 2; } .b-offline { flex-direction: column; align-items: stretch; gap: 22px; }
       .share { grid-template-columns: 1fr; gap: 40px; } .share .knock { order: 2; } section { padding: 56px 0; }
+      .rphones { gap: 14px; } .rscreen { border-width: 6px; border-radius: 28px; padding: 13px 10px 15px; }
     }
     @media (max-width: 600px) {
       body { font-size: 16px; } .wrap { width: calc(100% - 32px); }
-      .bento { grid-template-columns: 1fr; } .b-widget, .b-siri, .b-live, .b-native, .b-more { grid-column: span 1; }
+      .bento { grid-template-columns: 1fr; } .b-widget, .b-siri, .b-live, .b-native, .b-more, .b-offline { grid-column: span 1; }
       .stage { padding-inline: 14px; } .tile { width: 50px; height: 50px; font-size: 24px; border-radius: 15px; }
       .tile.t1 { left: -6px; top: -14px; } .tile.t2 { right: -6px; } .tile.t3 { left: -10px; } .tile.t4 { right: -8px; } .tile.t5 { display: none; }
       .phone { width: 314px; margin-inline: auto; transform: rotate(1deg); box-shadow: 8px 8px 0 var(--pink), 8px 8px 0 2.5px var(--line); }
       .cta .star { font-size: 26px; } .cta .s1 { left: 3%; top: 1.5%; } .cta .s2 { right: 6%; bottom: 2.5%; font-size: 26px; }
       .soon { font-size: 13px; padding: 8px 12px; } .logo { font-size: 21px; } .logo svg { width: 32px; height: 32px; }
       .sticker { box-shadow: 5px 5px 0 var(--shadow); }
+      .race { padding: 20px 14px 24px; } .rphones { grid-template-columns: 1fr 1fr; gap: 16px 12px; } .rphone.me { grid-column: span 2; order: -1; width: min(250px, 100%); justify-self: center; }
+      .rphone:not(.me) .rscreen { font-size: 11.5px; padding: 11px 7px 12px; gap: 7px; border-radius: 24px; } .rphone:not(.me) .rtop b { font-size: 14px; } .rphone:not(.me) .rrow { grid-template-columns: 15px 32px 1fr 19px; gap: 4px; padding: 4px; }
+      .rphone:not(.me) .rmsg { min-height: 28px; } .rphone:not(.me) .rmsg.big { font-size: 22px; } .rghost { width: 48px; height: 48px; font-size: 22px; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -351,7 +397,7 @@
           <div class="tile-b sticker b-native reveal">
             <div><h3>Real apps. Just tiny.</h3><p>Gadgets are made from the same native parts as the apps that came with your phone. No web page in a costume. Which means they can do things like these:</p></div>
             <div class="caps">
-              <span class="cap" style="--c: var(--pink)">🎮 Games</span><span class="cap" style="--c: var(--teal)">🧊 3D and AR</span><span class="cap" style="--c: var(--yellow)">🎹 Sound and music</span><span class="cap" style="--c: var(--blue)">📷 Camera and photos</span><span class="cap" style="--c: var(--lime)">🏃 Health</span><span class="cap" style="--c: var(--orange)">🗺️ Maps</span><span class="cap" style="--c: var(--purple)">📊 Charts</span><span class="cap" style="--c: var(--teal)">🧠 On-device AI</span><span class="cap" style="--c: var(--pink)">✏️ Drawing</span><span class="cap" style="--c: var(--yellow)">📳 Haptics</span><span class="cap" style="--c: var(--blue)">🔔 Notifications</span>
+              <span class="cap" style="--c: var(--pink)">🎮 Games</span><span class="cap" style="--c: var(--teal)">🧊 3D and AR</span><span class="cap" style="--c: var(--yellow)">🎹 Sound and music</span><span class="cap" style="--c: var(--blue)">📷 Camera and photos</span><span class="cap" style="--c: var(--lime)">🏃 Health</span><span class="cap" style="--c: var(--orange)">🗺️ Maps</span><span class="cap" style="--c: var(--purple)">📊 Charts</span><span class="cap" style="--c: var(--teal)">🧠 On-device AI</span><span class="cap" style="--c: var(--pink)">✏️ Drawing</span><span class="cap" style="--c: var(--yellow)">📳 Haptics</span><span class="cap" style="--c: var(--blue)">🔔 Notifications</span><span class="cap" style="--c: var(--lime)">✈️ Works offline</span><span class="cap" style="--c: var(--orange)">🤝 Multiplayer</span>
             </div>
           </div>
           <div class="tile-b sticker b-more reveal" style="--delay: .08s">
@@ -360,6 +406,19 @@
               <li><span>📤</span><span><b>Share sheet</b>Send links and text straight into a gadget.</span></li>
               <li><span>🔎</span><span><b>Spotlight</b>Find a gadget by name from search.</span></li>
             </ul>
+          </div>
+          <div class="tile-b sticker b-offline reveal">
+            <div class="art">
+              <div class="air">
+                <label><button type="button" class="switch" id="air" role="switch" aria-checked="false" aria-label="Airplane mode"></button>✈️ Airplane mode</label>
+                <span class="sync" id="sync" aria-live="polite">Everything's in sync</span>
+              </div>
+              <div class="lists">
+                <div><small>Your phone</small><ul class="mini" id="list-me" aria-label="Shopping list on your phone"></ul></div>
+                <div><small>Sam's phone</small><ul class="mini" id="list-sam" aria-label="The same shopping list on Sam's phone"></ul></div>
+              </div>
+            </div>
+            <div><h3>They even go where there's no signal.</h3><p>A gadget keeps what you add right on your phone, so it opens and works on a plane, in the subway or halfway up a mountain. When you're back online, your lists and streaks catch up on their own, on your other devices and with the people you share with.</p><p class="tryit">Try it: flip on airplane mode, then tick something off.</p></div>
           </div>
         </div>
       </section>
@@ -383,6 +442,20 @@
               <li class="reveal"><i style="--c: var(--purple)">🦋</i><div><b>Kept in your account</b><span>Sign in with your Bluesky (AT Protocol) account. Your gadgets are stored there, not with us.</span></div></li>
             </ul>
           </div>
+        </div>
+      </section>
+
+      <section class="together">
+        <p class="kicker reveal">Play together</p>
+        <h2 class="display reveal">One gadget. Everybody's phone.</h2>
+        <p class="sub reveal">Ask for a game, a quiz or a scoreboard, and it can be multiplayer. Send an invite link, and everyone joins in live, each on their own phone, all seeing the same thing at the same moment.</p>
+        <div class="race sticker reveal" id="race">
+          <p class="invite"><span>📨 You sent the invite</span><code>gadg.at/join/tap-race</code><span>and Sam and Riley tapped it.</span></p>
+          <div class="rphones" id="rphones"></div>
+        </div>
+        <p class="wish reveal">The wish behind this one: “A tap race to play with friends on their own phones. Everyone taps as fast as they can, and we all see the same live scores.”</p>
+        <div class="caps reveal">
+          <span class="cap" style="--c: var(--pink)">🎉 Party games</span><span class="cap" style="--c: var(--teal)">🧠 Quiz night</span><span class="cap" style="--c: var(--blue)">🏓 Live scoreboards</span><span class="cap" style="--c: var(--lime)">🗳️ Group votes</span><span class="cap" style="--c: var(--purple)">🏁 Races</span>
         </div>
       </section>
 
@@ -667,6 +740,80 @@
     const live = $('#live-time'); let left = 7 * 60 + 42;
     if (!reduced) setInterval(() => { left = left > 0 ? left - 1 : 7 * 60 + 42; live.textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'); }, 1000);
 
+    // ---- Offline: a shared list that keeps working in airplane mode, then catches up ----
+    const air = $('#air'), sync = $('#sync'), listMe = $('#list-me'), listSam = $('#list-sam');
+    const things = ['Oat milk', 'Tomatoes', 'Candles', 'Coffee'];
+    let mine = [false, true, false, false], sams = mine.slice(), offline = false, catching;
+    const waiting = () => mine.filter((v, i) => v !== sams[i]).length;
+    function drawLists(changed = []) {
+      listMe.innerHTML = things.map((t, i) => `<li><button type="button" role="checkbox" aria-checked="${mine[i]}" data-i="${i}" class="${mine[i] ? 'done' : ''}"><i></i><b>${t}</b></button></li>`).join('');
+      listSam.innerHTML = things.map((t, i) => `<li><span class="${(sams[i] ? 'done' : '') + (changed.includes(i) ? ' flash' : '')}"><i></i><b>${t}</b></span></li>`).join('');
+      const n = waiting();
+      sync.className = 'sync' + (offline || n ? ' wait' : '');
+      sync.textContent = offline ? (n ? `${n} ${n === 1 ? 'change' : 'changes'} saved on your phone` : 'No signal. Still works.') : n ? 'Catching up…' : "Everything's in sync";
+    }
+    function catchUp() {
+      clearTimeout(catching);
+      if (offline || !waiting()) return;
+      catching = setTimeout(() => { const changed = things.map((_, i) => i).filter(i => mine[i] !== sams[i]); sams = mine.slice(); drawLists(changed); }, reduced ? 0 : 900);
+    }
+    listMe.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      const i = +b.dataset.i; mine[i] = !mine[i]; drawLists(); catchUp();
+      listMe.querySelector(`[data-i="${i}"]`).focus({ preventScroll: true });
+    });
+    air.addEventListener('click', () => { offline = !offline; air.setAttribute('aria-checked', offline); clearTimeout(catching); drawLists(); catchUp(); });
+    drawLists();
+
+    // ---- Playing together: one tap race on three phones, all showing the same live scores ----
+    const raceCard = $('#race'), rphones = $('#rphones'), RACE = 6;
+    const PLAYERS = [{ id: 'sam', name: 'Sam', e: '🐙', c: '#2EC4B6', rate: 5.3 }, { id: 'you', name: 'You', e: '🐻', c: '#FF5C8A' }, { id: 'riley', name: 'Riley', e: '🦉', c: '#A78BFA', rate: 4.2 }];
+    rphones.innerHTML = PLAYERS.map(o => `<div class="rphone${o.id === 'you' ? ' me' : ''}">
+      <small class="rlabel">${o.id === 'you' ? 'Your phone' : o.name + "'s phone"}</small>
+      <div class="rscreen">
+        <div class="rtop"><b>Tap Race</b><span class="rtime"></span></div>
+        <div>${PLAYERS.map(p => `<div class="rrow${p.id === o.id ? ' own' : ''}" data-p="${p.id}" style="--c: ${p.c}"><span>${p.e}</span><span class="rname">${p.name}</span><span class="rbar"><i></i></span><span class="rscore">0</span></div>`).join('')}</div>
+        <div class="rmsg"${o.id === 'you' ? ' aria-live="polite"' : ''}></div>
+        ${o.id === 'you' ? '<button type="button" class="rtap">Start</button>' : `<div class="rghost" data-p="${o.id}" style="--c: ${o.c}" aria-hidden="true">${o.e}</div>`}
+      </div></div>`).join('');
+    const tapBtn = $('.rtap', rphones), every = sel => rphones.querySelectorAll(sel);
+    const taps = { you: 0, sam: 0, riley: 0 };
+    let phase = 'lobby', ends = 0, frame, botTimers = [];
+    const say = (t, big) => every('.rmsg').forEach(m => { m.textContent = t; m.classList.toggle('big', !!big); });
+    const showClock = t => every('.rtime').forEach(x => x.textContent = t.toFixed(1) + 's');
+    function showScores() {
+      const top = Math.max(30, taps.you, taps.sam, taps.riley);
+      PLAYERS.forEach(p => every(`.rrow[data-p="${p.id}"]`).forEach(r => { r.querySelector('i').style.width = taps[p.id] / top * 100 + '%'; r.querySelector('.rscore').textContent = taps[p.id]; }));
+    }
+    function botTap(p) {
+      if (phase !== 'race' || performance.now() >= ends) return;
+      taps[p.id]++; showScores(); pop($(`.rghost[data-p="${p.id}"]`, rphones));
+      botTimers.push(setTimeout(() => botTap(p), 1000 / p.rate * (.55 + Math.random() * .9)));
+    }
+    function finish() {
+      phase = 'done'; botTimers.forEach(clearTimeout); botTimers = []; cancelAnimationFrame(frame); showClock(0);
+      const best = Math.max(taps.you, taps.sam, taps.riley), winners = PLAYERS.filter(p => taps[p.id] === best);
+      winners.forEach(w => every(`.rrow[data-p="${w.id}"]`).forEach(r => r.classList.add('win')));
+      const youWon = winners.some(w => w.id === 'you');
+      say(winners.length > 1 ? "It's a tie!" : youWon ? '🏆 You win!' : `🏆 ${winners[0].name} wins!`);
+      if (youWon) { const r = tapBtn.getBoundingClientRect(), a = raceCard.getBoundingClientRect(); burst(raceCard, r.left - a.left + r.width / 2, r.top - a.top, ['🏆', '🎉', '✦', '🐻'], 24); }
+      tapBtn.textContent = 'Again'; tapBtn.classList.add('wait'); setTimeout(() => tapBtn.classList.remove('wait'), 1000);
+    }
+    function raceClock() { const left = Math.max(0, (ends - performance.now()) / 1000); showClock(left); if (left <= 0) finish(); else frame = requestAnimationFrame(raceClock); }
+    async function startRace() {
+      phase = 'count'; taps.you = taps.sam = taps.riley = 0; showScores(); showClock(RACE);
+      every('.rrow.win').forEach(r => r.classList.remove('win')); tapBtn.classList.add('wait'); tapBtn.textContent = 'TAP!';
+      if (!reduced) for (const n of ['3', '2', '1']) { say(n, true); await sleep(600); }
+      phase = 'race'; say('Tap, tap, tap!'); tapBtn.classList.remove('wait'); ends = performance.now() + RACE * 1000;
+      PLAYERS.filter(p => p.rate).forEach(p => botTimers.push(setTimeout(() => botTap(p), 150 + Math.random() * 250)));
+      raceClock();
+    }
+    tapBtn.addEventListener('click', () => {
+      if (phase === 'race') { taps.you++; showScores(); }
+      else if (phase !== 'count' && !tapBtn.classList.contains('wait')) startRace();
+    });
+    showClock(RACE); say("Everyone's here. Start when you're ready.");
+
     // ---- Sharing: let people in ----
     const knock = $('#knock'), req = $('#req'), group = $('#group'), groupN = $('#group-n');
     const knockers = [['Sam', '🐙', 'var(--teal)'], ['Riley', '🦉', 'var(--purple)'], ['Jo', '🐸', 'var(--lime)']];
@@ -690,7 +837,7 @@
     // ---- Ideas ----
     const IDEAS = [
       ['🍅', 'A pomodoro timer'], ['🇪🇸', 'Flashcards to learn Spanish'], ['💸', 'An expense tracker with a chart'], ['🎲', 'A 3D dice roller with real physics'], ['🪴', 'An AR plant I can water'], ['🛒', 'A shopping list Siri can add to'], ['🔥', 'Habit streaks with confetti'], ['📸', 'A photo journal'], ['🐦', 'A game where I flap through pipes'],
-      ['🌦️', 'The weather where my sister lives'], ['👟', 'My steps this week, as a chart'], ['🎨', 'A sketchpad'], ['🍳', 'Dinner from what’s in my fridge'], ['📏', 'Kilometers to miles, fast'], ['🃏', 'A shiny trading card of my profile'], ['🧮', 'A scientific calculator'], ['☄️', 'An arcade game with comets'], ['✅', 'A to-do list with a widget']
+      ['🌦️', 'The weather where my sister lives'], ['👟', 'My steps this week, as a chart'], ['🎨', 'A sketchpad'], ['🍳', 'Dinner from what’s in my fridge'], ['📏', 'Kilometers to miles, fast'], ['🃏', 'A shiny trading card of my profile'], ['🧮', 'A scientific calculator'], ['☄️', 'An arcade game with comets'], ['✅', 'A to-do list with a widget'], ['🏁', 'A tap race against my friends']
     ];
     const pills = list => list.map(([e, t]) => `<span class="idea"><span>${e}</span>${t}</span>`).join('');
     const fill = (id, list) => { $(id).innerHTML = pills(list) + (reduced ? '' : `<span aria-hidden="true" style="display: contents">${pills(list)}</span>`); };
