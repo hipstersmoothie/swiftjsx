@@ -182,7 +182,9 @@ import SwiftJSXCompiler
         #expect(error.contains("App.tsx:26:"), "\(error)")
     }
 
-    @Test(arguments: ["hacker-news", "recipes", "calculator"])
+    // Mini-apps that keep data with useCollection need the gadg.at host
+    // (MiniAppTests runs them); these use zustand and TanStack Query alone.
+    @Test(arguments: ["shop", "bluesky", "calculator"])
     func exampleAppsRunAsGuests(_ name: String) async throws {
         let compiler = GuestCompiler()
         let build = try await compiler.build(files: Self.example(name), entry: "main.tsx")

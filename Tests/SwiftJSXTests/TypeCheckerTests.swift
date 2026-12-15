@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import SwiftJSXCompiler
+import SwiftJSXHost
 
 /// The on-device type checker: guest types only, re-checks what an edit can
 /// affect, and reports errors at `file:line`.
@@ -76,7 +77,11 @@ import SwiftJSXCompiler
     @Test(arguments: ["hacker-news", "recipes", "calculator"])
     func exampleAppsTypeCheck(_ name: String) async throws {
         let checker = TypeChecker()
-        let result = try await checker.check(files: GuestCompilerTests.example(name))
+        var files = try GuestCompilerTests.example(name)
+        // With the types its manifest's data declarations generate, as in the editor.
+        let app = try MiniApp.load(from: GuestCompilerTests.repo.appendingPathComponent("miniapps/\(name)"))
+        files[MiniAppManifest.dataTypesFile] = DataSchema(types: app.manifest.data).typeScript()
+        let result = try await checker.check(files: files)
         #expect(result.errors.isEmpty, "\(result.errors)")
     }
 }
