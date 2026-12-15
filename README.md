@@ -322,6 +322,14 @@ agent). `Apps/Host` is the iOS app around them: a library grid that opens each a
 own runtime, and a create screen with a live preview, problems, the view tree and
 the agent. See `Apps/Host/README.md`.
 
+A mini-app keeps its data with `useCollection(type)` over record types its manifest
+declares (`data`, in lexicon syntax), or over existing atproto lexicons (`lexicons`:
+`read`, `write` or `publish`). The host validates each write, generates
+`gadget-data.d.ts` so the checker knows the shapes, keeps the data locally, and (with
+`SwiftJSXAtproto`'s `DataSync`) syncs it to a space in the user's PDS when they're signed
+in. `usePublicRecords` reads anyone's public records (a Bluesky feed); `publishRecord`
+posts publicly, only with the user's grant. See VISION.md §8.
+
 ### The agent
 
 `SwiftJSXAgent` is the agent that builds mini-apps on the phone, on any model the user
@@ -333,7 +341,7 @@ has a key for:
   - `AnthropicProvider` adds prompt caching, effort and refusal fallbacks.
   - `TextToolProvider` handles models without native tool calls.
 - **Presets:** each model's vision, tool calls, context, caching and prices (`ModelPreset`, `OpenRouterCatalog`).
-- **Tools over an `EditSession`:** files, `set_manifest`, templates, `check`, `view_tree`, `screenshot`, `logs`, `docs`, `ask_user`.
+- **Tools over an `EditSession`:** files, `set_manifest` (including data types and lexicons), templates, `check`, `view_tree`, `screenshot`, `render_widget`, `run_action`, `find_lexicons`, `resolve_lexicon`, `logs`, `docs`, `ask_user`.
 - **Help:** a compact reference in the system prompt (`Resources/agent/reference.md`), topic pages and six starter templates.
 - **Tests:**
   - `swift test` type-checks every example and template.
@@ -347,7 +355,7 @@ ANTHROPIC_API_KEY=… swift run AgentEval --model claude-opus-5-5 --budget 5
 OPENROUTER_API_KEY=… swift run AgentEval --openrouter deepseek/deepseek-v4.1-flash
 ```
 
-It runs `evals/agent/prompts.json` (ten apps) and reports pass/fail, calls, tokens and
+It runs `evals/agent/prompts.json` (thirteen apps) and reports pass/fail, calls, tokens and
 cost per app; see `evals/agent/README.md` for the latest numbers.
 
 ## How it works

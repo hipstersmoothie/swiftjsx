@@ -35,7 +35,13 @@ through the client metadata at `https://gadg.at/oauth/client-metadata.json`. The
   get a notice and the gadget shows under **Shared with You**. The share link
   (`https://gadg.at/<did>/<group>/<rkey>`) lets anyone else ask for access.
 - **Account:** requests to let in, who's in each group, sign out.
-- Installing shows what a gadget may do first; an update (a new record CID) gets the same
+- **Gadget data** syncs to a space per gadget in your PDS once you're signed in (before
+  that it stays on the phone, and moves up on sign-in). Publishing with **Share its data
+  with the group** moves it to a group space everyone in the group writes.
+- **First launch** offers sign-in once ("Not Now" skips it; a link makes a Bluesky account).
+- Installing shows what a gadget may do first, including its data and lexicons; a gadget
+  that publishes (Bluesky posts, likes, follows) gets a toggle, off by default, and turning
+  it on signs in again to add that scope; an update (a new record CID) gets the same
   sheet and a badge, never a silent change. **Remix** copies it into a new gadget of yours.
 
 **Without real accounts**, against two local PDSes (`spikes/atproto`, `node dev-network.mjs 2585`),

@@ -640,31 +640,18 @@ export default function App() {
         // The docs' widget example, as the agent would write it.
         let page = try #require(Docs.topics["widgets"])
         let widgetsFile = try #require(page.firstMatch(of: /```tsx\n([\s\S]*?)```/)).output.1
-        let store = """
-        import { create } from "zustand";
-        import { persist, createJSONStorage } from "zustand/middleware";
-        import { startOfToday } from "date-fns";
-        type Water = { byDay: Record<number, number> };
-        export const useWater = create<Water>()(persist(() => ({ byDay: {} as Record<number, number> }),
-          { name: "water", storage: createJSONStorage(() => localStorage) }));
-        export function addGlass() {
-          const day = startOfToday().getTime();
-          useWater.setState((s) => ({ byDay: { ...s.byDay, [day]: (s.byDay[day] ?? 0) + 1 } }));
-        }
-        """
         let app = """
-        import { VStack, Text, Button } from "swiftjsx";
-        import { startOfToday } from "date-fns";
-        import { useWater, addGlass } from "./store";
+        import { VStack, Text, Button, useCollection } from "swiftjsx";
+        import { addGlass, dayId } from "./Widgets";
         export { widgets } from "./Widgets";
         export default function App() {
-          const glasses = useWater((s) => s.byDay[startOfToday().getTime()] ?? 0);
+          const glasses = useCollection("day").get(dayId(new Date()))?.value.glasses ?? 0;
           return <VStack><Text>{`${glasses} glasses`}</Text><Button title="Add" onPress={addGlass} /></VStack>;
         }
         """
+        let day: JSON = ["type": "object", "required": ["glasses"], "properties": ["glasses": ["type": "integer", "minimum": 0]]]
         let provider = ScriptedProvider([
-            calls([("set_manifest", ["widgets": [["id": "today", "title": "Water today", "families": ["small", "medium"]]]]),
-                   ("write_file", ["path": "store.ts", "content": .string(store)]),
+            calls([("set_manifest", ["widgets": [["id": "today", "title": "Water today", "families": ["small", "medium"]]], "data": ["day": day]]),
                    ("write_file", ["path": "Widgets.tsx", "content": .string(String(widgetsFile))]),
                    ("write_file", ["path": "App.tsx", "content": .string(app)])]),
             { request in
