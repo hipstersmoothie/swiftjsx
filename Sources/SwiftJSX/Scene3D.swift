@@ -37,6 +37,11 @@ final class SceneModelBox: NSObject {
     init(_ model: SceneModel) { self.model = model }
 }
 
+/// Scene models alive, for leak checks (the host's gallery logs it).
+public enum SceneStats {
+    nonisolated(unsafe) public static var alive = 0
+}
+
 /// How the scene's nodes become entities, kept between updates.
 @MainActor
 final class SceneModel {
@@ -96,7 +101,10 @@ final class SceneModel {
     init() {
         root.name = "scene"
         root.addChild(lighting)
+        SceneStats.alive += 1
     }
+
+    deinit { SceneStats.alive -= 1 }
 
     /// Starts following `node`'s children (call once the scene shows).
     func attach(_ node: Node, runtime: JSXRuntime?) {
@@ -333,6 +341,13 @@ final class SceneModel {
     private func applyMaterial(_ entry: Entry, _ node: Node) {
         guard let model = entry.model, model.model != nil else { return }
         let spec = node.dict("material") ?? [:]
+        // Opacity 0: not drawn at all (a transparent material still shows reflections), still solid
+        // for physics: invisible walls.
+        if let opacity = float(spec["opacity"]), opacity <= 0.001 {
+            model.components.set(OpacityComponent(opacity: 0))
+        } else {
+            model.components.remove(OpacityComponent.self)
+        }
         let base = platformColor(spec["color"]) ?? PlatformColor(white: 0.85, alpha: 1)
         if spec["unlit"] as? Bool == true {
             model.model?.materials = [UnlitMaterial(color: base)]
@@ -688,19 +703,33 @@ struct Scene3DHost: View {
     @State private var dragStart: Float?
     @State private var orbitStart: (Float, Float, Float)?
     @State private var zoomStart: Float?
-    /// Bumped when the environment loads, so the sky updates.
-    @State private var environmentVersion = 0
+    /// Bumped when the environment loads, so the sky updates. (A class held
+    /// weakly by the model: a closure over this view's state would keep the model alive.)
+    @State private var environmentLoaded = Tick()
+
+    @Observable final class Tick { var count = 0 }
 
     var body: some View {
         let controls = node.string("controls") ?? "orbit"
         let ar = node.bool("ar")
+        let _ = environmentLoaded.count
         if runtime == nil || runtime?.stillScenes[node.id] != nil {
             // A widget (no RealityKit there) or an offscreen render: the picture taken for it.
             snapshot
         } else if ar && !(runtime?.guest.map { $0.capabilities.contains(.camera) } ?? true) {
             unavailable("AR needs the \"camera\" permission in manifest.json.")
         } else {
-            scene(controls: controls, ar: ar)
+            if ar && !Self.arAvailable {
+                // The simulator or a Mac: the scene in 3D, framed around what's in it.
+                scene(controls: controls == "none" ? "orbit" : controls, ar: false)
+                    .overlay(alignment: .top) {
+                        Label("AR runs on a phone", systemImage: "arkit")
+                            .font(.caption).padding(.horizontal, 10).padding(.vertical, 5)
+                            .background(.ultraThinMaterial, in: Capsule()).padding(8)
+                    }
+            } else {
+                scene(controls: controls, ar: ar)
+            }
         }
     }
 
@@ -734,7 +763,6 @@ struct Scene3DHost: View {
         let reality = RealityView { content in
             await setUp(&content, ar: ar)
         } update: { content in
-            _ = environmentVersion
             content.environment = background()
         }
         .gesture(SpatialTapGesture().targetedToAnyEntity().onEnded { value in
@@ -757,6 +785,15 @@ struct Scene3DHost: View {
         return .default
     }
 
+    /// Whether `ar` can show the camera (a real iPhone or iPad).
+    static var arAvailable: Bool {
+        #if os(iOS) && !targetEnvironment(simulator)
+        true
+        #else
+        false
+        #endif
+    }
+
     private func setUp(_ content: inout RealityViewCameraContent, ar: Bool) async {
         #if os(iOS)
         if ar {
@@ -770,7 +807,7 @@ struct Scene3DHost: View {
         }
         #endif
         content.camera = .virtual
-        model.onEnvironment = { environmentVersion += 1 }
+        model.onEnvironment = { [weak tick = environmentLoaded] in tick?.count += 1 }
         let spec = node.dict("camera") ?? [:]
         let camera = model.camera
         camera.camera.fieldOfViewInDegrees = float(spec["fov"]) ?? 50
@@ -784,15 +821,27 @@ struct Scene3DHost: View {
         content.add(pivot)
         content.cameraTarget = pivot
         // Turntable spin.
-        model.subscription = content.subscribe(to: SceneEvents.Update.self, on: nil, componentType: nil) { [model] event in
+        // Weak: the model keeps the subscription.
+        model.subscription = content.subscribe(to: SceneEvents.Update.self, on: nil, componentType: nil) { [weak model] event in
             MainActor.assumeIsolated {
-                guard model.autoRotate != 0 else { return }
+                guard let model, model.autoRotate != 0 else { return }
                 model.turn += model.autoRotate * .pi / 180 * Float(event.deltaTime)
                 model.root.orientation = simd_quatf(angle: model.turn, axis: [0, 1, 0])
             }
         }
         model.attach(node, runtime: runtime)
         model.finishSync()
+        // An AR scene shown without AR, with no camera of its own: frame what's in it
+        // (it's sized for a desk, so the default camera would be far away).
+        if node.bool("ar"), node.dict("camera") == nil {
+            let bounds = model.root.visualBounds(relativeTo: nil)
+            let size = max(bounds.extents.x, bounds.extents.y, bounds.extents.z)
+            if size > 0, size.isFinite {
+                model.orbitTarget = bounds.center
+                pivot.position = bounds.center
+                model.setOrbit(from: bounds.center + SIMD3<Float>(0, size * 0.8, size * 2.2))
+            }
+        }
     }
 
     /// Orbit: dragging circles the camera around its target.

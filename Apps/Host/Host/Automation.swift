@@ -239,7 +239,7 @@ enum Automation {
                 await galleryShot(app, name + "-seeded", library, to: out)
             }
         }
-        log("gallery: done (\(names.count) apps)")
+        log("gallery: done (\(names.count) apps), 3D scenes alive after closing: \(SceneStats.alive), footprint \(footprint())")
     }
 
     private static func galleryShot(_ app: MiniApp, _ name: String, _ library: Library, to out: URL) async {
@@ -256,6 +256,7 @@ enum Automation {
         }
         log("gallery: \(name) error: \(running.runtime.error ?? "none")")
         log("gallery: \(name) \(frames), footprint \(footprint())")
+        if SceneStats.alive > 0 { log("  3D scenes alive with it open: \(SceneStats.alive)") }
         library.closeRunning()
         try? await Task.sleep(for: .seconds(1.2))
     }
