@@ -566,10 +566,13 @@ final class SceneModel {
         lighting.components.set(ImageBasedLightComponent(source: .single(resource), intensityExponent: 0.4))
         applyLightReceivers()
         self.environment = resource
+        onEnvironment?()
     }
 
     /// The scene's environment, for the skybox (when `background` is "environment").
     private(set) var environment: EnvironmentResource?
+    /// Called when the environment has loaded (the view shows it as the sky).
+    var onEnvironment: (() -> Void)?
 
     /// Every model receives the environment's light.
     private func applyLightReceivers() {
@@ -685,6 +688,8 @@ struct Scene3DHost: View {
     @State private var dragStart: Float?
     @State private var orbitStart: (Float, Float, Float)?
     @State private var zoomStart: Float?
+    /// Bumped when the environment loads, so the sky updates.
+    @State private var environmentVersion = 0
 
     var body: some View {
         let controls = node.string("controls") ?? "orbit"
@@ -729,6 +734,7 @@ struct Scene3DHost: View {
         let reality = RealityView { content in
             await setUp(&content, ar: ar)
         } update: { content in
+            _ = environmentVersion
             content.environment = background()
         }
         .gesture(SpatialTapGesture().targetedToAnyEntity().onEnded { value in
@@ -764,6 +770,7 @@ struct Scene3DHost: View {
         }
         #endif
         content.camera = .virtual
+        model.onEnvironment = { environmentVersion += 1 }
         let spec = node.dict("camera") ?? [:]
         let camera = model.camera
         camera.camera.fieldOfViewInDegrees = float(spec["fov"]) ?? 50

@@ -23,10 +23,15 @@ function Body({ thing }: { thing: Thing }) {
     : <Sphere {...common} radius={0.11} physics={{ mode: "dynamic", restitution: 0.75, mass: 0.6 }} />;
 }
 
+// A few to start with, dropped from above.
+const start: Thing[] = [-0.5, -0.2, 0.1, 0.4, -0.35, 0.25].map((x, i) => ({
+  id: i, kind: i % 2 === 0 ? "box" : "ball", x, z: (i % 3 - 1) * 0.25, color: colors[i % colors.length],
+}));
+
 export default function App() {
-  const [things, setThings] = useState<Thing[]>([]);
+  const [things, setThings] = useState<Thing[]>(start);
   const [party, setParty] = useState(0);
-  const [dropped, setDropped] = useState(0);
+  const [dropped, setDropped] = useState(start.length);
   const drop = (kind: Thing["kind"]) => {
     haptic("soft");
     const thing = { id: dropped, kind, x: (Math.random() - 0.5) * 0.8, z: (Math.random() - 0.5) * 0.6, color: colors[dropped % colors.length] };
@@ -35,9 +40,9 @@ export default function App() {
   };
   return (
     <VStack spacing={0} background="#0b1020">
-      <Scene3D camera={{ position: [0, 1.6, 2.4], target: [0, 0.2, 0] }} controls="none" environment="studio"
+      <Scene3D camera={{ position: [0, 2.2, 2.6], target: [0, 0.1, 0] }} controls="none" environment="studio"
         frame={{ maxWidth: Infinity, maxHeight: Infinity }}>
-        <Plane size={[2.4, 1.8]} cornerRadius={0.08} material={{ color: "#475569", roughness: 0.8 }} physics="static" />
+        <Plane size={[1.8, 1.3]} cornerRadius={0.08} material={{ color: "#475569", roughness: 0.8 }} physics="static" />
         {things.map((t) => <Body key={t.id} thing={t} />)}
         <Light type="directional" position={[1.5, 3, 2]} intensity={3000} castsShadow />
         <Particles preset="confetti" position={[0, 1.8, 0]} emitting={false} burst={party * 80} />
