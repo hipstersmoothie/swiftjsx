@@ -1,0 +1,14 @@
+{
+  "id": "dev.swiftjsx.lens",
+  "name": "Lens",
+  "version": "1.0.0",
+  "description": "Point it at anything: Vision finds what's in a photo and reads its text, Apple's on-device model describes it and answers questions, and subjects lift into stickers. Works offline; falls back gracefully without Apple Intelligence",
+  "sdkVersion": 1,
+  "icon": {
+    "symbol": "camera.viewfinder",
+    "color": "teal"
+  },
+  "main": "App.tsx",
+  "permissions": ["camera", "photos"],
+  "network": ["images.unsplash.com", "upload.wikimedia.org"]
+}
