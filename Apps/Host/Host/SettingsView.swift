@@ -95,8 +95,9 @@ struct SettingsView: View {
                 models
                 helperSection
                 usage
+                about
             }
-            .navigationTitle("Agent")
+            .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
@@ -107,6 +108,22 @@ struct SettingsView: View {
             }
             .task(id: provider.id) { await loadCatalog() }
         }
+    }
+
+    /// The privacy policy and support pages (App Review wants the policy in the app).
+    private var about: some View {
+        Section {
+            Button("Privacy Policy") { keyPage = URL(string: "https://gadg.at/privacy") }
+            Button("Support") { keyPage = URL(string: "https://gadg.at/support") }
+            LabeledContent("Version", value: Self.version)
+        } header: {
+            Text("About")
+        }
+    }
+
+    static var version: String {
+        let info = Bundle.main.infoDictionary ?? [:]
+        return "\(info["CFBundleShortVersionString"] as? String ?? "?") (\(info["CFBundleVersion"] as? String ?? "?"))"
     }
 
     /// What the agent has cost so far, per app, most expensive first (UsageLog, this phone only).

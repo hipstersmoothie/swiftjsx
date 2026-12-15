@@ -5,6 +5,7 @@ import SwiftUI
 
 struct LibraryView: View {
     @Bindable var library: Library
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         NavigationStack {
@@ -30,7 +31,7 @@ struct LibraryView: View {
                     Button("New Gadget", systemImage: "plus") { library.create() }
                 }
                 ToolbarItemGroup(placement: .topBarLeading) {
-                    Button("Agent Settings", systemImage: "gearshape") { library.showSettings = true }
+                    Button("Settings", systemImage: "gearshape") { library.showSettings = true }
                     Button("Account", systemImage: library.account.isSignedIn ? "person.crop.circle.fill" : "person.crop.circle") {
                         library.showAccount = true
                     }
@@ -100,6 +101,7 @@ struct LibraryView: View {
                             Button(liked ? "Unlike" : "Like", systemImage: liked ? "heart.slash" : "heart") {
                                 Task { await library.account.toggleLike(link) }
                             }
+                            Button("Report…", systemImage: "exclamationmark.bubble") { openURL(Report.mail(name: app.manifest.name, url: link.url)) }
                         }
                         if isMine, case let count = library.account.likeCount(app), count > 0 {
                             Label(count == 1 ? "1 person likes this" : "\(count) people like this", systemImage: "heart.fill")
@@ -150,6 +152,7 @@ extension LibraryView {
                     .accessibilityIdentifier("shared-\(gadget.link.rkey)")
                     .contextMenu {
                         Button("Hide", systemImage: "eye.slash") { library.account.hide(gadget) }
+                        Button("Report…", systemImage: "exclamationmark.bubble") { openURL(Report.mail(name: gadget.manifest.name, url: gadget.link.url)) }
                         Button("Block \(library.account.name(gadget.link.did))", systemImage: "hand.raised", role: .destructive) {
                             Task { await library.account.block(gadget.link.did) }
                         }
@@ -236,5 +239,22 @@ extension Color {
         } else {
             self = .blue
         }
+    }
+}
+
+/// Reporting a shared gadget: an email to support@gadg.at with its link (gadg.at's
+/// takedown list is how a report becomes a takedown, site/README.md).
+enum Report {
+    static let address = "support@gadg.at"
+
+    static func mail(name: String, url: URL) -> URL {
+        var parts = URLComponents()
+        parts.scheme = "mailto"
+        parts.path = address
+        parts.queryItems = [
+            URLQueryItem(name: "subject", value: "Report: \(name)"),
+            URLQueryItem(name: "body", value: "Gadget: \(url.absoluteString)\n\nWhat's wrong with it:\n"),
+        ]
+        return parts.url ?? URL(string: "mailto:\(address)")!
     }
 }
