@@ -681,6 +681,7 @@ Next:
    - Run `ai.generate` on a phone with Apple Intelligence (an iPhone 15 Pro or later), and `removeBackground` on a photo.
    - Draw with a finger (and Apple Pencil on an iPad) in `<DrawingCanvas>`.
    - **Multiplayer on two phones:** open the `play-together` template, share the invite by Messages, tap it on the other phone, play a game. Try it on the same Wi-Fi and with one phone on cellular (then traffic may go through n0's relays).
+   - **Beat Pad's frame rate.** In the simulator it runs at 13–16 fps; every other example runs at 60. It is the animated `<MeshGradient>` behind the 96-cell step grid: either alone runs at 60. The app's main thread is idle more than half the time and waits on the simulator's GPU forwarding (`RB::SurfacePool::wait_image_queue`). Capping the gradient at 30 fps, giving it its own layer, dropping materials, shadows, animations or text in the cells changed nothing. Measure it with `--gallery` on the phone; if it's slow there too, the fix is in the runtime, not in Beat Pad.
 7. **M7 so far:** privacy manifests for the app and both extensions (required-reason
    APIs audited from the Release binaries, `Apps/Host/README.md`) and the Local Network
    usage string (multiplayer on the same Wi-Fi); bounded inbox reads (Risks). Release builds still refuse plain http
