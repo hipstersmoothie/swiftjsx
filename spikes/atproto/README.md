@@ -59,3 +59,24 @@ That carries both access requests and "shared with you" notices (VISION.md §6).
 Also learned: `space.getRecord` with a credential requires a MAC request (`Accept-Signature`,
 keyed to the repo host's `#atproto_kem` key); `space.listRecords` and `space.getBlob` don't.
 Blobs are checked against their CID by the reader anyway.
+
+## The dev network for the Swift tests
+
+`dev-network.mjs` runs the same two local PDSes with three accounts (alice.test and carol.test
+on one, bob.test2 on the other) and a small HTTP helper on 127.0.0.1:2585:
+
+- `GET /config`: the PLC and PDS URLs and the accounts.
+- `POST /authorize {url, identifier, password}`: plays the person at the PDS's sign-in page
+  (cookies, CSRF, sign-in with "remember this device", consent) and returns where the PDS
+  redirects, so the Swift OAuth client can finish the login with no browser.
+
+```sh
+cd spikes/atproto && npm install && node dev-network.mjs 2585
+GADGAT_DEV_NETWORK=http://127.0.0.1:2585 swift test --filter AtprotoNetworkTests
+```
+
+Without `GADGAT_DEV_NETWORK` those tests are skipped, so a plain `swift test` needs no network.
+
+Found on the way: the sign-in page looks up the lexicon of every space type a `space:` scope
+names without a `collection=`, and refuses the login if it can't resolve it. Every gadg.at
+space scope names its collection, so login works without the at.gadg lexicons being published.

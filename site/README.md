@@ -48,4 +48,8 @@ curl -s https://gadg.at/did:plc:abc/3n4o4/3n4o5 | grep -c "shared a gadget"     
 
 - **Lexicon resolution:** the `at.gadg.*` lexicons are in `lexicons/at/gadg/`. To publish them
   the atproto way, add a DNS TXT record `_lexicon.gadg.at` with `did=<the DID of an account
-  that holds them as com.atproto.lexicon.schema records>`. Nothing depends on it yet.
+  that holds them as com.atproto.lexicon.schema records>`. Login doesn't need it, as long as
+  every `space:` scope in the client metadata names a `collection=`. A space scope without one
+  makes the PDS's sign-in page look the space type's lexicon up, and refuse the login
+  ("Unable to retrieve space declarations") if it can't. Published lexicons would let the
+  sign-in page show the space's title; that's the only thing they'd add today.

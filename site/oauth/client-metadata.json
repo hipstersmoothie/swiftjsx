@@ -6,7 +6,7 @@
   "grant_types": ["authorization_code", "refresh_token"],
   "response_types": ["code"],
   "redirect_uris": ["at.gadg:/oauth/callback"],
-  "scope": "atproto blob:*/* space:at.gadg.space?authority=self&collection=at.gadg.gadget&action=read&action=create&action=update&action=delete&manage=create&manage=update&manage=delete space:at.gadg.space?authority=*&action=read space:at.gadg.inbox?authority=self&collection=at.gadg.notice&action=read&action=delete&manage=create&manage=update space:at.gadg.inbox?authority=*&collection=at.gadg.notice&action=create&action=delete",
+  "scope": "atproto blob:*/* space:at.gadg.space?authority=self&collection=at.gadg.gadget&action=read&action=create&action=update&action=delete&manage=create&manage=update&manage=delete space:at.gadg.space?authority=*&collection=at.gadg.gadget&action=read space:at.gadg.inbox?authority=self&collection=at.gadg.notice&action=read&action=delete&manage=create&manage=update space:at.gadg.inbox?authority=*&collection=at.gadg.notice&action=create&action=delete",
   "token_endpoint_auth_method": "none",
   "dpop_bound_access_tokens": true
 }
