@@ -143,6 +143,37 @@ export class HostInstance {
       __native.command(this.id, "getState2D", null, cb);
     });
   }
+  /** `<DrawingCanvas>` only: the drawing as a PNG (transparent unless `background`; `crop` trims to the strokes). */
+  exportDrawing(options: { background?: string; crop?: boolean } = {}): Promise<{ uri: string; width: number; height: number } | null> {
+    return this._ask("drawingExport", options) as Promise<any>;
+  }
+  /** `<DrawingCanvas>` only: erases everything. */
+  clearDrawing(): Promise<void> {
+    return this._ask("drawingClear", {}) as Promise<void>;
+  }
+  /** `<DrawingCanvas>` only. */
+  undo(): Promise<void> {
+    return this._ask("drawingUndo", {}) as Promise<void>;
+  }
+  /** `<DrawingCanvas>` only. */
+  redo(): Promise<void> {
+    return this._ask("drawingRedo", {}) as Promise<void>;
+  }
+  /** `<DrawingCanvas>` only: the drawing as a string to save (give it back as `drawing`). */
+  getDrawing(): Promise<string> {
+    return this._ask("drawingData", {}) as Promise<string>;
+  }
+  /** @internal */ _ask(command: string, args: unknown): Promise<unknown> {
+    return new Promise((resolve, reject) => {
+      const cb = nextCallback++;
+      callbacks.set(cb, (value) => {
+        const denied = (value as { __swiftjsxDenied?: string } | null)?.__swiftjsxDenied;
+        if (typeof denied === "string") reject(new Error(denied));
+        else resolve(value);
+      });
+      __native.command(this.id, command, args, cb);
+    });
+  }
   /** @internal */ _measureInWindow(): Promise<Frame> {
     return new Promise((resolve) => {
       const cb = nextCallback++;

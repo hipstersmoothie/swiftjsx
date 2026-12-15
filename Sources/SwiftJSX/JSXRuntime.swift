@@ -174,6 +174,7 @@ public final class JSXRuntime {
         audio = nil
         models?.close()
         models = nil
+        files.close()
         locator?.close()
         locator = nil
         KeepAwake.release(self)
@@ -255,6 +256,9 @@ public final class JSXRuntime {
     @ObservationIgnored private var haptics: HapticPlayer?
     @ObservationIgnored private var audio: AudioDriver?
     @ObservationIgnored private var models: LanguageModels?
+    @ObservationIgnored private lazy var files = FileServices()
+    /// `<DrawingCanvas>`s showing, for their refs.
+    @ObservationIgnored lazy var drawings = DrawingRegistry()
     /// `<CameraView>`s that are showing, for `capturePhoto` on their refs.
     @ObservationIgnored lazy var cameras = CameraRegistry()
     /// `<Scene3D>`s that are showing, for entity refs (`applyImpulse`, `getTransform`).
@@ -494,6 +498,28 @@ public final class JSXRuntime {
                 } catch {
                     engine?.resolve(callback: callback, value: ["__swiftjsxDenied": (error as? VisionServices.VisionError)?.message ?? error.localizedDescription])
                 }
+            }
+        case "filterImage":
+            Task { [weak self, engine] in
+                do {
+                    let value = try await ImageFilters.apply(args) { self?.loadRefusal($0) }
+                    engine?.resolve(callback: callback, value: value)
+                } catch {
+                    engine?.resolve(callback: callback, value: ["__swiftjsxDenied": (error as? ImageFilters.FilterError)?.message ?? error.localizedDescription])
+                }
+            }
+        case "pickFile", "exportFile":
+            let finish: (Result<Any, FileServices.FileError>) -> Void = { [engine] result in
+                switch result {
+                case .success(let value): engine?.resolve(callback: callback, value: value)
+                case .failure(let error): engine?.resolve(callback: callback, value: ["__swiftjsxDenied": error.message])
+                }
+            }
+            if name == "pickFile" { files.pick(args, done: finish) } else { files.export(args, done: finish) }
+        case "drawingExport", "drawingClear", "drawingUndo", "drawingRedo", "drawingData":
+            switch drawings.handle(node.id, name, args) {
+            case .success(let value): engine.resolve(callback: callback, value: value)
+            case .failure(let error): engine.resolve(callback: callback, value: ["__swiftjsxDenied": error.message])
             }
         case "aiAvailability":
             engine.resolve(callback: callback, value: LanguageModels.availability())

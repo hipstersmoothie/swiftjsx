@@ -15803,7 +15803,7 @@
                 if (hook == null) {
                   return;
                 }
-                var _ref = options || {}, _ref$host = _ref.host, host6 = _ref$host === void 0 ? "localhost" : _ref$host, nativeStyleEditorValidAttributes = _ref.nativeStyleEditorValidAttributes, _ref$path = _ref.path, path = _ref$path === void 0 ? "" : _ref$path, _ref$useHttps = _ref.useHttps, useHttps = _ref$useHttps === void 0 ? false : _ref$useHttps, _ref$port = _ref.port, port = _ref$port === void 0 ? 8097 : _ref$port, websocket = _ref.websocket, _ref$resolveRNStyle = _ref.resolveRNStyle, resolveRNStyle = _ref$resolveRNStyle === void 0 ? null : _ref$resolveRNStyle, _ref$retryConnectionD = _ref.retryConnectionDelay, retryConnectionDelay = _ref$retryConnectionD === void 0 ? 2e3 : _ref$retryConnectionD, _ref$isAppActive = _ref.isAppActive, isAppActive = _ref$isAppActive === void 0 ? function() {
+                var _ref = options || {}, _ref$host = _ref.host, host7 = _ref$host === void 0 ? "localhost" : _ref$host, nativeStyleEditorValidAttributes = _ref.nativeStyleEditorValidAttributes, _ref$path = _ref.path, path = _ref$path === void 0 ? "" : _ref$path, _ref$useHttps = _ref.useHttps, useHttps = _ref$useHttps === void 0 ? false : _ref$useHttps, _ref$port = _ref.port, port = _ref$port === void 0 ? 8097 : _ref$port, websocket = _ref.websocket, _ref$resolveRNStyle = _ref.resolveRNStyle, resolveRNStyle = _ref$resolveRNStyle === void 0 ? null : _ref$resolveRNStyle, _ref$retryConnectionD = _ref.retryConnectionDelay, retryConnectionDelay = _ref$retryConnectionD === void 0 ? 2e3 : _ref$retryConnectionD, _ref$isAppActive = _ref.isAppActive, isAppActive = _ref$isAppActive === void 0 ? function() {
                   return true;
                 } : _ref$isAppActive, onSettingsUpdated = _ref.onSettingsUpdated, _ref$isReloadAndProfi = _ref.isReloadAndProfileSupported, isReloadAndProfileSupported = _ref$isReloadAndProfi === void 0 ? getIsReloadAndProfileSupported() : _ref$isReloadAndProfi, isProfiling = _ref.isProfiling, onReloadAndProfile2 = _ref.onReloadAndProfile, onReloadAndProfileFlagsReset2 = _ref.onReloadAndProfileFlagsReset;
                 var protocol = useHttps ? "wss" : "ws";
@@ -15829,7 +15829,7 @@
                   }
                 }
                 var messageListeners = [];
-                var uri = protocol + "://" + host6 + ":" + port + prefixedPath;
+                var uri = protocol + "://" + host7 + ":" + port + prefixedPath;
                 var ws = websocket ? websocket : new window.WebSocket(uri);
                 ws.onclose = handleClose;
                 ws.onerror = handleFailed;
@@ -34922,11 +34922,11 @@ Content-Type: ${value.type || "application/octet-stream"}\r
   var import_react_devtools_core = __toESM(require_backend(), 1);
   (0, import_react_devtools_core.initialize)();
   var connected = false;
-  globalThis.__swiftjsx_connectDevTools = (host6, port = 8097) => {
+  globalThis.__swiftjsx_connectDevTools = (host7, port = 8097) => {
     if (connected) return;
     connected = true;
     (0, import_react_devtools_core.connectToDevTools)({
-      host: host6,
+      host: host7,
       port,
       retryConnectionDelay: 3e3
     });
@@ -34982,6 +34982,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     Cylinder: () => Cylinder,
     DatePicker: () => DatePicker,
     Divider: () => Divider,
+    DrawingCanvas: () => DrawingCanvas,
     EditButton: () => EditButton,
     Ellipse: () => Ellipse,
     Flow: () => Flow,
@@ -35091,6 +35092,8 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     defineWidgets: () => defineWidgets,
     detectFaces: () => detectFaces,
     endLiveActivity: () => endLiveActivity,
+    exportFile: () => exportFile,
+    filterImage: () => filterImage,
     format: () => format,
     geolocation: () => geolocation,
     getContacts: () => getContacts,
@@ -35114,6 +35117,8 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     onMain: () => onMain,
     openURL: () => openURL,
     pickContact: () => pickContact,
+    pickFile: () => pickFile,
+    pickFiles: () => pickFiles,
     pickPhoto: () => pickPhoto,
     pickPhotos: () => pickPhotos,
     playHaptics: () => playHaptics,
@@ -35648,6 +35653,38 @@ Content-Type: ${value.type || "application/octet-stream"}\r
         const cb = nextCallback++;
         callbacks.set(cb, resolve);
         __native.command(this.id, "getState2D", null, cb);
+      });
+    }
+    /** `<DrawingCanvas>` only: the drawing as a PNG (transparent unless `background`; `crop` trims to the strokes). */
+    exportDrawing(options = {}) {
+      return this._ask("drawingExport", options);
+    }
+    /** `<DrawingCanvas>` only: erases everything. */
+    clearDrawing() {
+      return this._ask("drawingClear", {});
+    }
+    /** `<DrawingCanvas>` only. */
+    undo() {
+      return this._ask("drawingUndo", {});
+    }
+    /** `<DrawingCanvas>` only. */
+    redo() {
+      return this._ask("drawingRedo", {});
+    }
+    /** `<DrawingCanvas>` only: the drawing as a string to save (give it back as `drawing`). */
+    getDrawing() {
+      return this._ask("drawingData", {});
+    }
+    /** @internal */
+    _ask(command, args) {
+      return new Promise((resolve, reject) => {
+        const cb = nextCallback++;
+        callbacks.set(cb, (value) => {
+          const denied = value?.__swiftjsxDenied;
+          if (typeof denied === "string") reject(new Error(denied));
+          else resolve(value);
+        });
+        __native.command(this.id, command, args, cb);
       });
     }
     /** @internal */
@@ -41021,6 +41058,29 @@ ${error.stack}` : String(error));
   var Label2D = host5("Label2D");
   var Particles2D = host5("Particles2D");
   var Group2D = host5("Group2D");
+
+  // js/creative.ts
+  var host6 = (tag) => tag;
+  function filterImage(uri, filters, options = {}) {
+    return nativeCall("filterImage", {
+      ...options,
+      uri,
+      filters
+    });
+  }
+  function pickFiles(options = {}) {
+    return nativeCall("pickFile", options);
+  }
+  async function pickFile(options = {}) {
+    return (await pickFiles({
+      ...options,
+      multiple: false
+    }))[0] ?? null;
+  }
+  function exportFile(file) {
+    return nativeCall("exportFile", file);
+  }
+  var DrawingCanvas = host6("DrawingCanvas");
 
   // cli/libraries.mjs
   var LIBRARIES = [

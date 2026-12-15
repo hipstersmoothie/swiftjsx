@@ -146,13 +146,13 @@ final class Scene2DModel {
         scene.physicsWorld.gravity = gravity
         scene.physicsWorld.speed = CGFloat(node.double("speed") ?? 1)
         scene.isPaused = node.bool("paused")
-        scene.bounds = node.string("bounds") ?? "none"
+        scene.edges = node.string("bounds") ?? "none"
         let camera = node.dict("camera") ?? [:]
         scene.follow = camera["follow"] as? String
         scene.zoom = CGFloat(max(float(camera["zoom"]) ?? 1, 0.05))
         scene.cameraPoint = Self.point(camera["position"])
         scene.wantsContacts = true
-        let key = Self.key(scene.bounds, scene.zoom, camera["position"])
+        let key = Self.key(scene.edges, scene.zoom, camera["position"])
         if key != sceneKey { sceneKey = key; scene.layout() }
     }
 
@@ -560,7 +560,7 @@ final class GameScene: SKScene, @preconcurrency SKPhysicsContactDelegate {
     weak var model: Scene2DModel?
     let world = SKNode()
     let cameraNode = SKCameraNode()
-    var bounds = "none"
+    var edges = "none"
     var follow: String?
     var zoom: CGFloat = 1
     var cameraPoint: CGPoint?
@@ -591,7 +591,7 @@ final class GameScene: SKScene, @preconcurrency SKPhysicsContactDelegate {
     func layout() {
         walls.physicsBody = nil
         let rect = CGRect(x: 0, y: -size.height, width: size.width, height: size.height)
-        switch bounds {
+        switch edges {
         case "walls": walls.physicsBody = SKPhysicsBody(edgeLoopFrom: rect)
         case "floor": walls.physicsBody = SKPhysicsBody(edgeFrom: CGPoint(x: -10_000, y: -size.height), to: CGPoint(x: 10_000, y: -size.height))
         case "box": // floor and sides, open top
