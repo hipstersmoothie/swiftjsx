@@ -2,7 +2,7 @@ import Foundation
 
 /// atproto OAuth for a public native client: PAR, PKCE (S256) and DPoP (ES256), from the
 /// phone, with no server of ours. The client id is a URL serving the client metadata
-/// (`site/oauth/client-metadata.json` for gadg.at), or a loopback client in development.
+/// (`site/public/oauth/client-metadata.json` for gadg.at), or a loopback client in development.
 public struct OAuthClient: Sendable {
     public var clientID: String
     public var redirectURI: String

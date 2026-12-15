@@ -1,46 +1,52 @@
 # gadg.at: the static site
 
-Everything gadg.at needs to serve. There's no server: these are static files, and none
-of them say anything about anyone's gadgets.
+Everything gadg.at serves: static files, none of which say anything about anyone's gadgets.
+No app logic runs there.
+
+Served from `public/` by Caddy (`Caddyfile`, `Dockerfile`) on Railway.
 
 | URL | File | Why |
 |---|---|---|
-| `https://gadg.at/oauth/client-metadata.json` | `oauth/client-metadata.json` | The app's atproto OAuth client id. Every PDS fetches it when someone logs in, so **login on real accounts doesn't work until it's live.** |
-| `https://gadg.at/.well-known/apple-app-site-association` | `.well-known/apple-app-site-association` | Universal links: share links open the app. |
-| `https://gadg.at/did:…/<space key>/<record key>` | `share.html` (a rewrite, not a redirect) | A share link opened without the app: "open this on an iPhone with gadg.at". It never shows anything about the gadget. |
-| `https://gadg.at/` | `index.html` | A placeholder home page. |
+| `https://gadg.at/oauth/client-metadata.json` | `public/oauth/client-metadata.json` | The app's atproto OAuth client id. Every PDS fetches it when someone logs in. |
+| `https://gadg.at/.well-known/apple-app-site-association` | `public/.well-known/apple-app-site-association` | Universal links: share links open the app. |
+| `https://gadg.at/did:…/<group>/<record key>` | `public/share.html` (a rewrite, not a redirect) | A share link opened without the app: "open this on an iPhone with gadg.at". It never shows anything about the gadget. |
+| `https://gadg.at/` | `public/index.html` | A placeholder home page. |
+
+## Hosting
+
+- **Railway:** project "gadg.at" (`c30c39d0-4552-4f83-9dde-619e9ac7d3d2`) in Andrew's
+  personal workspace, service `site`, environment `production`, port 8080. The image is
+  `Dockerfile`: Caddy serving `public/` with `Caddyfile`, which sets `application/json` on
+  both JSON files, CORS on the client metadata, and the `/did:` rewrite. No redirects.
+- **DNS** (at marque.at): `@` CNAME `6v90vvrv.up.railway.app` (flattened), plus Railway's
+  `_railway-verify` TXT.
+- Apple's CDN caches the association file
+  (`https://app-site-association.cdn-apple.com/a/v1/gadg.at`); a change can take a while
+  to reach phones.
 
 ## Deploying
 
-Any static host works if it can do these four things:
-
-1. Serve on `https://gadg.at` itself, not only `www.gadg.at`, with no redirects for the two
-   files above. Apple fetches the association file from `https://gadg.at/.well-known/...`
-   and doesn't follow redirects.
-2. Serve both JSON files (the association file has no extension) with
-   `Content-Type: application/json`.
-3. Rewrite every path that starts with `/did:` to `share.html`, keeping the URL.
-4. Include the dot-folder `.well-known/` (some tools skip dotfiles by default).
-
-Deploy this folder as it is; it carries what each host needs:
-
-- **Netlify, Cloudflare Pages:** `_headers` covers 2, `_redirects` covers 3 (a rewrite, so
-  share links keep their URL; it only touches `/did:` paths, never the two files).
-- **GitHub Pages:** `.nojekyll` makes it serve `.well-known/` (4). It can't rewrite, so
-  share links get `404.html`, the same page as `share.html`, with status 404: fine for a
-  person, and universal links don't depend on it. It can't set headers either: the
-  association file goes out as `application/octet-stream`. Apple's docs ask for
-  `application/json`, so prefer the other hosts, or check that links open the app.
-- **Any other static server** (gadg.at runs on Railway today): set the two content types
-  and the `/did:` rewrite in its own config.
-
-To check after deploying:
+From this folder:
 
 ```sh
-curl -sI https://gadg.at/.well-known/apple-app-site-association | grep -i content-type   # application/json
-curl -s https://gadg.at/oauth/client-metadata.json | jq .client_id                       # "https://gadg.at/oauth/client-metadata.json"
-curl -s https://gadg.at/did:plc:abc/3n4o4/3n4o5 | grep -c "shared a gadget"              # 1
+railway link --project c30c39d0-4552-4f83-9dde-619e9ac7d3d2 --service site --environment production   # once
+railway up --service site --detach
 ```
+
+To try the image first: `docker build -t gadgat-site . && docker run --rm -p 8080:8080 gadgat-site`.
+
+After deploying:
+
+```sh
+curl -sI https://gadg.at/.well-known/apple-app-site-association | grep -iE "^HTTP|content-type"   # 200, application/json
+curl -sI https://gadg.at/oauth/client-metadata.json | grep -iE "^HTTP|content-type|access-control" # 200, application/json, *
+curl -s https://gadg.at/oauth/client-metadata.json | jq .client_id                               # "https://gadg.at/oauth/client-metadata.json"
+curl -s https://gadg.at/did:plc:abc123/friends/3kxyz | grep -c "shared a gadget"                 # 1
+```
+
+Anywhere else, the server needs the same three things: `application/json` for both JSON
+files (the association file has no extension), the `/did:` rewrite keeping the URL, and no
+redirects on `https://gadg.at` itself (Apple doesn't follow them).
 
 ## What's in them
 
@@ -48,7 +54,8 @@ curl -s https://gadg.at/did:plc:abc/3n4o4/3n4o5 | grep -c "shared a gadget"     
   `at.gadg:/oauth/callback` (the client id's domain reversed, as atproto requires). Scopes:
   `blob:*/*` to upload; `at.gadg.space` spaces: everything in the user's own, read in
   others'; `at.gadg.inbox`: read and manage the user's own, leave notices in others'.
-  Changing the scopes later makes everyone approve again.
+  Changing the scopes later makes everyone approve again. The scope in
+  `public/oauth/client-metadata.json` must match `OAuthClient.gadgatScope` in `Sources/SwiftJSXAtproto/OAuth.swift`.
 - **App ID** in the association file: `PP9G8NL7E7.at.gadg.app` (team ID and the host app's
   bundle ID). Only `/did:*/*/*` paths open the app.
 

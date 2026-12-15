@@ -17,6 +17,20 @@ import SwiftJSXHost
         }
     }
 
+    /// What gadg.at serves must match what the app asks for, or every login fails.
+    @Test func publishedClientMetadataMatchesTheApp() throws {
+        let site = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("site/public")
+        let metadata = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: site.appendingPathComponent("oauth/client-metadata.json"))) as? [String: Any])
+        let client = OAuthClient.gadgat()
+        #expect(metadata["client_id"] as? String == client.clientID)
+        #expect(metadata["scope"] as? String == client.scope)
+        #expect(metadata["redirect_uris"] as? [String] == [client.redirectURI])
+        #expect(metadata["dpop_bound_access_tokens"] as? Bool == true)
+        let association = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: site.appendingPathComponent(".well-known/apple-app-site-association"))) as? [String: Any])
+        #expect(String(describing: association).contains("PP9G8NL7E7.at.gadg.app"))
+    }
+
     @Test func audienceNamesBecomeSpaceKeys() {
         #expect(Gadgets.slug("Friends") == "friends")
         #expect(Gadgets.slug("  Family & Café!! ") == "family-cafe")
