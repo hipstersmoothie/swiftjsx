@@ -242,7 +242,7 @@
                       });
                       return value;
                     },
-                    useEffect: function useEffect9(create) {
+                    useEffect: function useEffect10(create) {
                       nextHook();
                       hookLog.push({
                         displayName: null,
@@ -35010,6 +35010,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     Marker: () => Marker,
     Menu: () => Menu,
     MenuLabel: () => MenuLabel,
+    MeshGradient: () => MeshGradient,
     Model: () => Model,
     NativeView: () => NativeView,
     NavigationPage: () => NavigationPage,
@@ -35105,6 +35106,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     pickContact: () => pickContact,
     pickPhoto: () => pickPhoto,
     pickPhotos: () => pickPhotos,
+    playHaptics: () => playHaptics,
     prefetchImage: () => prefetchImage,
     publishRecord: () => publishRecord,
     render: () => render,
@@ -35129,6 +35131,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     useDebouncedCallback: () => useDebouncedCallback,
     useDebouncedValue: () => useDebouncedValue,
     useDerivedValue: () => useDerivedValue,
+    useDeviceMotion: () => useDeviceMotion,
     useEnvironment: () => useEnvironment,
     useGeolocation: () => useGeolocation,
     useKeepAwake: () => useKeepAwake,
@@ -35207,11 +35210,11 @@ Content-Type: ${value.type || "application/octet-stream"}\r
   }
   function useSharedValue(initial) {
     const $ = (0, import_compiler_runtime.c)(6);
-    if ($[0] !== "db8a4f82b9bbbbafc3b0b2e32665a107c5b64e16e052a4237c50e8ebae95c55f") {
+    if ($[0] !== "0169407c717fecedaab9fa0a1f1a3409328ac65e657b0eb842d2813024b23acf") {
       for (let $i = 0; $i < 6; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "db8a4f82b9bbbbafc3b0b2e32665a107c5b64e16e052a4237c50e8ebae95c55f";
+      $[0] = "0169407c717fecedaab9fa0a1f1a3409328ac65e657b0eb842d2813024b23acf";
     }
     let t0;
     if ($[1] !== initial) {
@@ -35350,11 +35353,11 @@ Content-Type: ${value.type || "application/octet-stream"}\r
   var newReactionId = () => nextReaction++;
   function useDerivedValue(fn) {
     const $ = (0, import_compiler_runtime.c)(7);
-    if ($[0] !== "db8a4f82b9bbbbafc3b0b2e32665a107c5b64e16e052a4237c50e8ebae95c55f") {
+    if ($[0] !== "0169407c717fecedaab9fa0a1f1a3409328ac65e657b0eb842d2813024b23acf") {
       for (let $i = 0; $i < 7; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "db8a4f82b9bbbbafc3b0b2e32665a107c5b64e16e052a4237c50e8ebae95c55f";
+      $[0] = "0169407c717fecedaab9fa0a1f1a3409328ac65e657b0eb842d2813024b23acf";
     }
     const shared = useSharedValue(void 0);
     const worklet = fn;
@@ -35390,11 +35393,11 @@ Content-Type: ${value.type || "application/octet-stream"}\r
   }
   function useAnimatedReaction(prepare, react) {
     const $ = (0, import_compiler_runtime.c)(6);
-    if ($[0] !== "db8a4f82b9bbbbafc3b0b2e32665a107c5b64e16e052a4237c50e8ebae95c55f") {
+    if ($[0] !== "0169407c717fecedaab9fa0a1f1a3409328ac65e657b0eb842d2813024b23acf") {
       for (let $i = 0; $i < 6; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "db8a4f82b9bbbbafc3b0b2e32665a107c5b64e16e052a4237c50e8ebae95c55f";
+      $[0] = "0169407c717fecedaab9fa0a1f1a3409328ac65e657b0eb842d2813024b23acf";
     }
     const [id] = (0, import_react.useState)(newReactionId);
     if (!prepare.__worklet || !react.__worklet) {
@@ -36049,6 +36052,7 @@ ${e.stack}` : String(e);
   var Path = host("Path");
   var ContentUnavailable = host("ContentUnavailable");
   var Canvas = host("Canvas");
+  var MeshGradient = host("MeshGradient");
   var Polyline = host("Polyline");
   var Rectangle = host("Rectangle");
   var RoundedRectangle = host("RoundedRectangle");
@@ -38531,7 +38535,7 @@ ${e.stack}` : String(e);
     let keyExtractor;
     let onEndReached;
     let renderItem;
-    let rest;
+    let rest2;
     let stickyHeader;
     let t1;
     let t2;
@@ -38549,7 +38553,7 @@ ${e.stack}` : String(e);
         stickyHeader,
         footer,
         children,
-        ...rest
+        ...rest2
       } = t0);
       $[1] = t0;
       $[2] = children;
@@ -38559,7 +38563,7 @@ ${e.stack}` : String(e);
       $[6] = keyExtractor;
       $[7] = onEndReached;
       $[8] = renderItem;
-      $[9] = rest;
+      $[9] = rest2;
       $[10] = stickyHeader;
       $[11] = t1;
       $[12] = t2;
@@ -38572,7 +38576,7 @@ ${e.stack}` : String(e);
       keyExtractor = $[6];
       onEndReached = $[7];
       renderItem = $[8];
-      rest = $[9];
+      rest2 = $[9];
       stickyHeader = $[10];
       t1 = $[11];
       t2 = $[12];
@@ -38654,11 +38658,11 @@ ${e.stack}` : String(e);
       rows = $[26];
     }
     let t7;
-    if ($[27] !== data || $[28] !== keyExtractor || $[29] !== rest.maintainVisibleContentPosition) {
-      t7 = rest.maintainVisibleContentPosition && keyExtractor ? data.map((item, i_0) => String(keyExtractor(item, i_0))) : void 0;
+    if ($[27] !== data || $[28] !== keyExtractor || $[29] !== rest2.maintainVisibleContentPosition) {
+      t7 = rest2.maintainVisibleContentPosition && keyExtractor ? data.map((item, i_0) => String(keyExtractor(item, i_0))) : void 0;
       $[27] = data;
       $[28] = keyExtractor;
-      $[29] = rest.maintainVisibleContentPosition;
+      $[29] = rest2.maintainVisibleContentPosition;
       $[30] = t7;
     } else {
       t7 = $[30];
@@ -38688,8 +38692,8 @@ ${e.stack}` : String(e);
       t10 = $[36];
     }
     let t11;
-    if ($[37] !== children || $[38] !== data.length || $[39] !== estimatedItemHeight || $[40] !== onRangeChange || $[41] !== rest || $[42] !== rows || $[43] !== t10 || $[44] !== t7 || $[45] !== t8 || $[46] !== t9) {
-      t11 = /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(VirtualListHost, { ...rest, count: data.length, estimatedItemHeight, onRangeChange, anchorKeys: t7, children: [
+    if ($[37] !== children || $[38] !== data.length || $[39] !== estimatedItemHeight || $[40] !== onRangeChange || $[41] !== rest2 || $[42] !== rows || $[43] !== t10 || $[44] !== t7 || $[45] !== t8 || $[46] !== t9) {
+      t11 = /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(VirtualListHost, { ...rest2, count: data.length, estimatedItemHeight, onRangeChange, anchorKeys: t7, children: [
         children,
         t8,
         t9,
@@ -38700,7 +38704,7 @@ ${e.stack}` : String(e);
       $[38] = data.length;
       $[39] = estimatedItemHeight;
       $[40] = onRangeChange;
-      $[41] = rest;
+      $[41] = rest2;
       $[42] = rows;
       $[43] = t10;
       $[44] = t7;
@@ -39564,9 +39568,85 @@ ${e.stack}` : String(e);
     }) === true
   };
 
-  // js/services.ts
+  // js/motion.ts
   var import_compiler_runtime12 = __toESM(require_compiler_runtime(), 1);
   var import_react12 = __toESM(require_react(), 1);
+  var rest = {
+    tilt: {
+      x: 0,
+      y: 0
+    },
+    roll: 0,
+    pitch: 0,
+    yaw: 0,
+    gravity: {
+      x: 0,
+      y: -1,
+      z: 0
+    },
+    acceleration: {
+      x: 0,
+      y: 0,
+      z: 0
+    }
+  };
+  function useDeviceMotion(t0) {
+    const $ = (0, import_compiler_runtime12.c)(9);
+    if ($[0] !== "bb3223851d02c987e7b5e7998130859dd0774a2134d43f44a46f0c8c42f1989e") {
+      for (let $i = 0; $i < 9; $i += 1) {
+        $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
+      }
+      $[0] = "bb3223851d02c987e7b5e7998130859dd0774a2134d43f44a46f0c8c42f1989e";
+    }
+    let t1;
+    if ($[1] !== t0) {
+      t1 = t0 === void 0 ? {} : t0;
+      $[1] = t0;
+      $[2] = t1;
+    } else {
+      t1 = $[2];
+    }
+    const options = t1;
+    const motion = useSharedValue(rest);
+    const interval = options.interval ?? 0.016666666666666666;
+    let t2;
+    if ($[3] !== interval || $[4] !== motion.__shared) {
+      t2 = () => {
+        nativeCall("motionStart", {
+          id: motion.__shared,
+          interval
+        });
+        return () => void nativeCall("motionStop", {
+          id: motion.__shared
+        });
+      };
+      $[3] = interval;
+      $[4] = motion.__shared;
+      $[5] = t2;
+    } else {
+      t2 = $[5];
+    }
+    let t3;
+    if ($[6] !== interval || $[7] !== motion) {
+      t3 = [motion, interval];
+      $[6] = interval;
+      $[7] = motion;
+      $[8] = t3;
+    } else {
+      t3 = $[8];
+    }
+    (0, import_react12.useEffect)(t2, t3);
+    return motion;
+  }
+  function playHaptics(pattern) {
+    return nativeCall("playHaptics", {
+      pattern
+    });
+  }
+
+  // js/services.ts
+  var import_compiler_runtime13 = __toESM(require_compiler_runtime(), 1);
+  var import_react13 = __toESM(require_react(), 1);
   var listeners3 = /* @__PURE__ */ new Map();
   var heldResponses = [];
   globalThis.__swiftjsx_emit = (name, payload) => {
@@ -39596,10 +39676,10 @@ ${e.stack}` : String(e);
     async schedule(request) {
       const {
         at,
-        ...rest
+        ...rest2
       } = request;
       return await nativeCall("notificationsSchedule", {
-        ...rest,
+        ...rest2,
         at: at ? +at : void 0
       });
     },
@@ -39647,14 +39727,14 @@ ${e.stack}` : String(e);
     }
   };
   function useNotificationListener(type, listener) {
-    const $ = (0, import_compiler_runtime12.c)(6);
+    const $ = (0, import_compiler_runtime13.c)(6);
     if ($[0] !== "fc495a78aaf2fcfc5daf8d25aa84e50192d4d95872f2219c79aa077afeba2bf9") {
       for (let $i = 0; $i < 6; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
       $[0] = "fc495a78aaf2fcfc5daf8d25aa84e50192d4d95872f2219c79aa077afeba2bf9";
     }
-    const latest = (0, import_react12.useRef)(listener);
+    const latest = (0, import_react13.useRef)(listener);
     let t0;
     if ($[1] !== listener) {
       t0 = () => {
@@ -39665,7 +39745,7 @@ ${e.stack}` : String(e);
     } else {
       t0 = $[2];
     }
-    (0, import_react12.useEffect)(t0);
+    (0, import_react13.useEffect)(t0);
     let t1;
     let t2;
     if ($[3] !== type) {
@@ -39678,7 +39758,7 @@ ${e.stack}` : String(e);
       t1 = $[4];
       t2 = $[5];
     }
-    (0, import_react12.useEffect)(t1, t2);
+    (0, import_react13.useEffect)(t1, t2);
   }
   var nextUtterance = 1;
   var speech = {
@@ -39689,7 +39769,7 @@ ${e.stack}` : String(e);
     async speak(text, options = {}) {
       const {
         onWord,
-        ...rest
+        ...rest2
       } = options;
       const id = nextUtterance++;
       const remove = onWord ? listen("speechWord", (event) => {
@@ -39700,7 +39780,7 @@ ${e.stack}` : String(e);
       }) : void 0;
       try {
         return await nativeCall("speak", {
-          ...rest,
+          ...rest2,
           text,
           id
         });
@@ -39737,7 +39817,7 @@ ${e.stack}` : String(e);
     };
   }
   function useKeepAwake(t0) {
-    const $ = (0, import_compiler_runtime12.c)(4);
+    const $ = (0, import_compiler_runtime13.c)(4);
     if ($[0] !== "fc495a78aaf2fcfc5daf8d25aa84e50192d4d95872f2219c79aa077afeba2bf9") {
       for (let $i = 0; $i < 4; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
@@ -39757,7 +39837,7 @@ ${e.stack}` : String(e);
       t1 = $[2];
       t2 = $[3];
     }
-    (0, import_react12.useEffect)(t1, t2);
+    (0, import_react13.useEffect)(t1, t2);
   }
   function positionError(code, message) {
     return {
@@ -39815,7 +39895,7 @@ ${e.stack}` : String(e);
   };
   globalThis.navigator.geolocation = geolocation;
   function useGeolocation(t0) {
-    const $ = (0, import_compiler_runtime12.c)(8);
+    const $ = (0, import_compiler_runtime13.c)(8);
     if ($[0] !== "fc495a78aaf2fcfc5daf8d25aa84e50192d4d95872f2219c79aa077afeba2bf9") {
       for (let $i = 0; $i < 8; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
@@ -39841,7 +39921,7 @@ ${e.stack}` : String(e);
     } else {
       t2 = $[3];
     }
-    const [state2, setState] = (0, import_react12.useState)(t2);
+    const [state2, setState] = (0, import_react13.useState)(t2);
     const {
       enabled: t3,
       enableHighAccuracy
@@ -39874,13 +39954,13 @@ ${e.stack}` : String(e);
       t4 = $[6];
       t5 = $[7];
     }
-    (0, import_react12.useEffect)(t4, t5);
+    (0, import_react13.useEffect)(t4, t5);
     return state2;
   }
 
   // js/environment.ts
-  var import_compiler_runtime13 = __toESM(require_compiler_runtime(), 1);
-  var import_react13 = __toESM(require_react(), 1);
+  var import_compiler_runtime14 = __toESM(require_compiler_runtime(), 1);
+  var import_react14 = __toESM(require_react(), 1);
   var current2 = {
     horizontalSizeClass: "compact",
     verticalSizeClass: "regular",
@@ -39942,20 +40022,20 @@ ${e.stack}` : String(e);
     return () => listeners4.delete(listener);
   }
   function useEnvironment() {
-    const $ = (0, import_compiler_runtime13.c)(1);
+    const $ = (0, import_compiler_runtime14.c)(1);
     if ($[0] !== "5abc9fe4371e2dfbdb88f570de8960661ae8cdc8de51bc0209f17298bb20a56b") {
       for (let $i = 0; $i < 1; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
       $[0] = "5abc9fe4371e2dfbdb88f570de8960661ae8cdc8de51bc0209f17298bb20a56b";
     }
-    return (0, import_react13.useSyncExternalStore)(subscribe2, _temp15);
+    return (0, import_react14.useSyncExternalStore)(subscribe2, _temp15);
   }
   function _temp15() {
     return current2;
   }
   function useColorScheme() {
-    const $ = (0, import_compiler_runtime13.c)(1);
+    const $ = (0, import_compiler_runtime14.c)(1);
     if ($[0] !== "5abc9fe4371e2dfbdb88f570de8960661ae8cdc8de51bc0209f17298bb20a56b") {
       for (let $i = 0; $i < 1; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
@@ -40007,8 +40087,8 @@ ${error.stack}` : String(error));
   }
 
   // js/data.ts
-  var import_compiler_runtime14 = __toESM(require_compiler_runtime(), 1);
-  var import_react14 = __toESM(require_react(), 1);
+  var import_compiler_runtime15 = __toESM(require_compiler_runtime(), 1);
+  var import_react15 = __toESM(require_react(), 1);
   function host4(name, args) {
     if (typeof __host === "undefined") {
       throw new Error("Gadget data (useCollection) only works in a gadget run by the gadg.at host.");
@@ -40124,7 +40204,7 @@ ${error.stack}` : String(error));
     return made;
   }
   function useCollection(name) {
-    const $ = (0, import_compiler_runtime14.c)(7);
+    const $ = (0, import_compiler_runtime15.c)(7);
     if ($[0] !== "cd13e196340fb1f5a6024630f73143f2517a7b36ace88187377158f812b57888") {
       for (let $i = 0; $i < 7; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
@@ -40159,7 +40239,7 @@ ${error.stack}` : String(error));
     } else {
       t2 = $[6];
     }
-    (0, import_react14.useSyncExternalStore)(t1, t2);
+    (0, import_react15.useSyncExternalStore)(t1, t2);
     return e.collection;
   }
   function collection(name) {
@@ -40180,14 +40260,14 @@ ${error.stack}` : String(error));
     return status;
   }
   function useSyncStatus() {
-    const $ = (0, import_compiler_runtime14.c)(1);
+    const $ = (0, import_compiler_runtime15.c)(1);
     if ($[0] !== "cd13e196340fb1f5a6024630f73143f2517a7b36ace88187377158f812b57888") {
       for (let $i = 0; $i < 1; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
       $[0] = "cd13e196340fb1f5a6024630f73143f2517a7b36ace88187377158f812b57888";
     }
-    return (0, import_react14.useSyncExternalStore)(_temp16, currentStatus);
+    return (0, import_react15.useSyncExternalStore)(_temp16, currentStatus);
   }
   function _temp16(listener) {
     statusListeners.add(listener);
@@ -40205,7 +40285,7 @@ ${error.stack}` : String(error));
     });
   }
   function usePublicRecords(collection2, t0) {
-    const $ = (0, import_compiler_runtime14.c)(16);
+    const $ = (0, import_compiler_runtime15.c)(16);
     if ($[0] !== "cd13e196340fb1f5a6024630f73143f2517a7b36ace88187377158f812b57888") {
       for (let $i = 0; $i < 16; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
@@ -40232,8 +40312,8 @@ ${error.stack}` : String(error));
     } else {
       t2 = $[3];
     }
-    const [state2, setState] = (0, import_react14.useState)(t2);
-    const [generation, setGeneration] = (0, import_react14.useState)(0);
+    const [state2, setState] = (0, import_react15.useState)(t2);
+    const [generation, setGeneration] = (0, import_react15.useState)(0);
     const repo = options.repo ?? "self";
     const limit = options.limit ?? 50;
     let t3;
@@ -40275,7 +40355,7 @@ ${error.stack}` : String(error));
     } else {
       t4 = $[12];
     }
-    (0, import_react14.useEffect)(t3, t4);
+    (0, import_react15.useEffect)(t3, t4);
     let t5;
     if ($[13] === /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel")) {
       t5 = () => setGeneration(_temp34);
@@ -40345,15 +40425,15 @@ ${error.stack}` : String(error));
   }
 
   // js/spotlight.ts
-  var import_compiler_runtime15 = __toESM(require_compiler_runtime(), 1);
-  var import_react15 = __toESM(require_react(), 1);
+  var import_compiler_runtime16 = __toESM(require_compiler_runtime(), 1);
+  var import_react16 = __toESM(require_react(), 1);
   function setSearchableItems(items) {
     host4("spotlight.set", {
       items
     });
   }
   function useSearchableItems(items) {
-    const $ = (0, import_compiler_runtime15.c)(6);
+    const $ = (0, import_compiler_runtime16.c)(6);
     if ($[0] !== "23d0bb395478da5aa2a62e6fab802f37bc712e751002cdf8240324494d6525ac") {
       for (let $i = 0; $i < 6; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
@@ -40389,12 +40469,12 @@ ${error.stack}` : String(error));
       t1 = $[4];
       t2 = $[5];
     }
-    (0, import_react15.useEffect)(t1, t2);
+    (0, import_react16.useEffect)(t1, t2);
   }
   function useOpenedItem(onOpen) {
-    const handler = (0, import_react15.useRef)(onOpen);
+    const handler = (0, import_react16.useRef)(onOpen);
     handler.current = onOpen;
-    (0, import_react15.useEffect)(() => {
+    (0, import_react16.useEffect)(() => {
       const stop = listen("spotlightOpen", (payload) => handler.current(payload.id));
       try {
         const opened = host4("spotlight.opened", {});

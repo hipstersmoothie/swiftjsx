@@ -271,6 +271,7 @@ export type AnimatableProps = Partial<
     Modifiers,
     | "padding" | "frame" | "background" | "foregroundStyle" | "cornerRadius" | "border" | "shadow" | "opacity"
     | "offset" | "scale" | "rotation" | "disabled" | "blur"
+    | "rotateX" | "rotateY" | "perspective" | "rotation3D" | "effect"
   >
 >;
 

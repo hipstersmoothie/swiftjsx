@@ -84,7 +84,7 @@ public final class Node: Identifiable {
         case accessibility, accessibilityElement
         case refresh, swipeActions, contextMenu
         case overlay, backgroundView, contentShape, layout, relativeFrame, listRow
-        case tint, aspectRatio, safeAreaInset, keyPress, keyframes, appear, press
+        case tint, aspectRatio, safeAreaInset, keyPress, keyframes, appear, press, effect
     }
 
     /// Called after props or children change.
@@ -120,7 +120,8 @@ public final class Node: Identifiable {
     static let featureKeys: [(String, Feature)] = [
         ("foregroundStyle", .foreground), ("onTapGesture", .tap), ("__ref", .ref),
         ("offset", .transform), ("scale", .transform), ("rotation", .transform),
-        ("scaleX", .transform), ("scaleY", .transform), ("rotation3D", .transform), ("keyframes", .keyframes), ("initial", .appear),
+        ("scaleX", .transform), ("scaleY", .transform), ("rotation3D", .transform),
+        ("rotateX", .transform), ("rotateY", .transform), ("effect", .effect), ("keyframes", .keyframes), ("initial", .appear),
         ("onDoubleTap", .doubleTap), ("onLongPress", .longPress),
         ("onPressIn", .press), ("onPressOut", .press), ("pressedScale", .press), ("pressedOpacity", .press),
         ("onDrag", .drag), ("onDragEnd", .drag), ("onDragStart", .drag), ("onMagnify", .magnify), ("onMagnifyEnd", .magnify),

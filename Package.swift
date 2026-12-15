@@ -16,7 +16,10 @@ let package = Package(
         .library(name: "SwiftJSXAtproto", targets: ["SwiftJSXAtproto"]),
     ],
     targets: [
-        .target(name: "SwiftJSX", dependencies: ["SwiftJSXNodeAPI"], resources: [.copy("Resources/runtime.js"), .copy("Resources/runtime.production.js"), .copy("Resources/libraries")]),
+        .target(name: "SwiftJSX", dependencies: ["SwiftJSXNodeAPI"],
+                // Shaders/ is compiled ahead of time into Resources/shaders (scripts/build-shaders.sh).
+                exclude: ["Shaders"],
+                resources: [.copy("Resources/runtime.js"), .copy("Resources/runtime.production.js"), .copy("Resources/libraries"), .copy("Resources/shaders")]),
         // Node-API on JavaScriptCore (from NativeScript/napi-ios, patched) and the
         // glue that loads NativeScript for the optional `native` backend.
         .target(name: "SwiftJSXNodeAPI", linkerSettings: [.linkedFramework("JavaScriptCore")]),

@@ -140,6 +140,13 @@ final class WorkletRuntime {
         flush()
     }
 
+    /// A value written every frame from a native source (device motion) into a
+    /// shared value; like a scroll offset, the JS thread hears it ~10 times a second.
+    func stream(_ id: Int, value: [String: Any], final: Bool) {
+        api.invokeMethod("message", withArguments: [["type": "scroll", "id": id, "value": value, "final": final]])
+        flush()
+    }
+
     // MARK: Canvas
 
     /// The drawing commands of a `<Canvas draw>` worklet at this size (see

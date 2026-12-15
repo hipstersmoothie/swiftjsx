@@ -33,6 +33,7 @@ export {
   pickPhotos, pickPhoto, takePhoto, savePhoto, pickContact, getContacts, addEvent, getEvents, health,
   type Photo, type Contact, type CalendarEvent, type HealthType, type HealthSample, type Workout,
 } from "./device";
+export { useDeviceMotion, playHaptics, type DeviceMotion, type HapticEvent, type HapticPreset, type Vector3 } from "./motion";
 export {
   notifications, useNotificationListener, speech, keepAwake, useKeepAwake, geolocation, useGeolocation,
   type GeolocationPosition, type GeolocationPositionError, type PositionOptions,

@@ -166,6 +166,10 @@ public final class JSXRuntime {
         speaker = nil
         device.close()
         cameras.close()
+        motion?.close()
+        motion = nil
+        haptics?.close()
+        haptics = nil
         locator?.close()
         locator = nil
         KeepAwake.release(self)
@@ -243,6 +247,8 @@ public final class JSXRuntime {
     @ObservationIgnored private var speaker: Speaker?
     @ObservationIgnored private var locator: Locator?
     @ObservationIgnored private lazy var device = DeviceServices()
+    @ObservationIgnored private var motion: MotionDriver?
+    @ObservationIgnored private var haptics: HapticPlayer?
     /// `<CameraView>`s that are showing, for `capturePhoto` on their refs.
     @ObservationIgnored lazy var cameras = CameraRegistry()
     /// `<Scene3D>`s that are showing, for entity refs (`applyImpulse`, `getTransform`).
@@ -435,6 +441,31 @@ public final class JSXRuntime {
             }
         case "haptic":
             playHaptic(args["kind"] as? String)
+            engine.resolve(callback: callback, value: NSNull())
+        case "playHaptics":
+            switch HapticPlayer.events(args["pattern"]) {
+            case .failure(let error):
+                engine.resolve(callback: callback, value: ["__swiftjsxDenied": error.message])
+            case .success(let events):
+                if haptics == nil { haptics = HapticPlayer() }
+                do {
+                    try haptics?.play(events)
+                    engine.resolve(callback: callback, value: NSNull())
+                } catch {
+                    engine.resolve(callback: callback, value: ["__swiftjsxDenied": "Couldn't play the haptic pattern: \(error.localizedDescription)"])
+                }
+            }
+        case "motionStart":
+            guard let id = (args["id"] as? NSNumber)?.intValue else { return engine.resolve(callback: callback, value: false) }
+            if motion == nil {
+                let driver = MotionDriver()
+                driver.push = { [weak self] id, value in self?.worklets.stream(id, value: value, final: false) }
+                motion = driver
+            }
+            motion?.start(id, interval: (args["interval"] as? NSNumber)?.doubleValue ?? 1.0 / 60)
+            engine.resolve(callback: callback, value: motion?.isAvailable ?? false)
+        case "motionStop":
+            if let id = (args["id"] as? NSNumber)?.intValue { motion?.stop(id) }
             engine.resolve(callback: callback, value: NSNull())
         case "clipboardWrite":
             writeClipboard(args["text"] as? String ?? "")

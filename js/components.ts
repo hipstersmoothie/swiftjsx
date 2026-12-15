@@ -55,6 +55,25 @@ export type UnitPoint = { x: number; y: number };
  * style: "secondary" … "quinary" are dimmer versions of whatever color the
  * text would have, like in SwiftUI (gray on white, translucent white on blue).
  */
+/** A shader effect for the `effect` prop. Lengths in points; times in seconds. */
+export type Effect =
+  /** A ripple from `origin` (default the center) each time `trigger` changes (e.g. a tap count); without a trigger it repeats. */
+  | { type: "ripple"; trigger?: string | number | boolean; origin?: { x: number; y: number }; amplitude?: number; frequency?: number; decay?: number; speed?: number }
+  /** A flag-like wave moving along x. */
+  | { type: "wave"; amplitude?: number; wavelength?: number; speed?: number }
+  /** Film grain (amount 0…1, default 0.12), new every frame unless `animated: false`. */
+  | { type: "noise"; amount?: number; animated?: boolean }
+  /** Rainbow foil with glints; pass `tilt` (useDeviceMotion().value.tilt) so it shifts as the phone moves. */
+  | { type: "holographic"; intensity?: number; tilt?: { x: number; y: number }; animated?: boolean }
+  /** Blocky pixels `size` points wide (default 8). */
+  | { type: "pixelate"; size?: number }
+  /** Red and blue channels pulled apart by `offset` points (default 4); `animated` jitters. */
+  | { type: "chromatic"; offset?: number; animated?: boolean }
+  /** A highlight sweeping diagonally every `duration` seconds (default 2.5). */
+  | { type: "shine"; duration?: number; width?: number; intensity?: number }
+  /** A soft colored glow around the content (default white, radius 12); `pulse` breathes. */
+  | { type: "glow"; color?: ColorValue; radius?: number; intensity?: number; pulse?: boolean };
+
 export type Fill = ColorValue | Material | Gradient | "tertiary" | "quaternary" | "quinary";
 
 export type TextStyle =
@@ -207,6 +226,20 @@ export interface Modifiers {
   rotation?: number;
   /** Rotation around an axis in 3D (card flips: `{ degrees: 180, axis: { y: 1 } }`); `perspective` 0–1. */
   rotation3D?: { degrees: number; axis?: { x?: number; y?: number; z?: number }; perspective?: number };
+  /** Tilt in degrees around the horizontal axis, in perspective (positive: the top leans away). 2.5D cards; animate it with `useDeviceMotion`. */
+  rotateX?: number;
+  /** Tilt in degrees around the vertical axis (positive: the right edge leans away). */
+  rotateY?: number;
+  /** Perspective for `rotateX` / `rotateY`: 0 flat, 1 (default), 2 strong. */
+  perspective?: number;
+  /**
+   * Metal shader effects over the finished view, one or a list (each type
+   * once): `{ type: "holographic", tilt }`, `{ type: "ripple", trigger }`,
+   * `"wave"`, `"noise"`, `"pixelate"`, `"chromatic"`, `"shine"`, `"glow"`.
+   * Animate values from an animated style. To switch one off, set its
+   * intensity / amount to 0 (adding or removing a type rebuilds the view).
+   */
+  effect?: Effect | Effect[];
   /** The point scale and rotations happen around (default "center"). */
   transformAnchor?: "center" | "top" | "bottom" | "leading" | "trailing" | "topLeading" | "topTrailing" | "bottomLeading" | "bottomTrailing";
   /**
@@ -730,6 +763,16 @@ export const Canvas = host<
     continuous?: boolean;
   }
 >("Canvas");
+/**
+ * Colors blended smoothly between the points of a grid (iOS 18 mesh
+ * gradient): `columns` × `rows` points (default 3 × 3, at most 8 × 8), each
+ * `[x, y]` in 0…1 (default an even grid), with a color each (cycled if fewer).
+ * `animated` drifts the inner points (a living background; `speed`, default 1).
+ * Fills the space offered.
+ */
+export const MeshGradient = host<
+  Modifiers & { columns?: number; rows?: number; colors?: ColorValue[]; points?: [number, number][]; animated?: boolean; speed?: number }
+>("MeshGradient");
 /** Straight lines through `points` ([x, y] in the view box): sparklines; `closed` + `fill` for areas. */
 export const Polyline = host<ShapeProps & PathBox & { points: [number, number][]; closed?: boolean }>("Polyline");
 

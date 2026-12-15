@@ -181,6 +181,9 @@ struct NodeView: View {
         case "Canvas":
             CanvasHost(node: node)
 
+        case "MeshGradient":
+            MeshGradientHost(node: node)
+
         case "ContentUnavailable":
             // An empty / error / no-results state, as the system draws it.
             if let query = node.string("search"), node.string("description") == nil, !node.has("symbolColor") {

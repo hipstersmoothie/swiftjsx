@@ -25,6 +25,11 @@ struct TransformModifier: ViewModifier {
                 .rotation3DEffect(.degrees((flip?["degrees"] as? NSNumber)?.doubleValue ?? 0),
                                   axis: (x: cgFloat(axis?["x"]) ?? 0, y: cgFloat(axis?["y"]) ?? 1, z: cgFloat(axis?["z"]) ?? 0),
                                   anchor: anchor, perspective: cgFloat(flip?["perspective"]) ?? 1)
+                // Tilts for 2.5D cards (worklets animate plain numbers).
+                .rotation3DEffect(.degrees(node.double("rotateX") ?? 0), axis: (x: 1, y: 0, z: 0),
+                                  anchor: anchor, perspective: node.cgFloat("perspective") ?? 1)
+                .rotation3DEffect(.degrees(node.double("rotateY") ?? 0), axis: (x: 0, y: 1, z: 0),
+                                  anchor: anchor, perspective: node.cgFloat("perspective") ?? 1)
                 .offset(x: cgFloat(offset?["x"]) ?? 0, y: cgFloat(offset?["y"]) ?? 0)
         } else {
             content

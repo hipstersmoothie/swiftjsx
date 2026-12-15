@@ -85,6 +85,8 @@ struct Modifiers: ViewModifier {
             }
             .modifier(ViewAttachments(node: node))
             .ignoresSafeArea(.all, edges: safeAreaEdges(node.prop("ignoresSafeArea")))
+            // Before the shadow, so effects stay on the view (a foil doesn't shine on its shadow).
+            .modifier(EffectModifier(node: node))
             .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
             .opacity(node.bool("hidden") ? 0 : node.double("opacity") ?? 1)
             .modifier(BlurModifier(radius: node.cgFloat("blur")))
