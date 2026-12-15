@@ -8,7 +8,8 @@ import Testing
 struct CaptureTests {
     @Test func rendersHeadlessToASerializableTree() async throws {
         let policy = GuestPolicy(appID: "headless.test", storageDirectory: FileManager.default.temporaryDirectory.appendingPathComponent("SwiftJSXHeadless-\(UUID().uuidString)"))
-        let tree = try await JSXRuntime.renderHeadless(app: try fixtureSource("Hang"), guest: policy)
+        // A long timeout: in the full parallel suite other tests keep the main actor busy for seconds.
+        let tree = try await JSXRuntime.renderHeadless(app: try fixtureSource("Hang"), guest: policy, timeout: .seconds(20))
         #expect(tree.allText.contains("count 0"))
 
         let outline = tree.outline()
