@@ -2,18 +2,22 @@ SwiftJSX is React for native iOS: components from "swiftjsx" become SwiftUI view
 
 ## An app
 
+The app's data is records of types declared in the manifest (set_manifest `data`), kept with `useCollection`: saved on the phone, synced to the person's atproto account. Here the manifest has:
+
+```json
+{ "data": { "item": { "type": "object", "required": ["title", "done"], "properties": { "title": { "type": "string", "maxLength": 200 }, "done": { "type": "boolean" } } } } }
+```
+
 ```tsx
 import { useState } from "react";
-import { Navigator, Screen, List, Section, Text, Button, ToolbarItem, TextField, HStack, Image, Spacer, usePersistentState } from "swiftjsx";
-
-type Item = { id: string; title: string; done: boolean };
+import { Navigator, Screen, List, Section, Text, Button, ToolbarItem, TextField, HStack, Image, Spacer, useCollection } from "swiftjsx";
 
 export default function App() {
-  const [items, setItems] = usePersistentState<Item[]>("items", []);
+  const items = useCollection("item");
   const [draft, setDraft] = useState("");
   const add = () => {
     if (!draft.trim()) return;
-    setItems([...items, { id: crypto.randomUUID(), title: draft.trim(), done: false }]);
+    items.add({ title: draft.trim(), done: false });
     setDraft("");
   };
   return (
@@ -23,12 +27,12 @@ export default function App() {
           <Section>
             <TextField value={draft} onChange={setDraft} placeholder="Add an item" onSubmit={add} submitLabel="done" />
           </Section>
-          <Section header="To buy" onDelete={(indices) => setItems(items.filter((_, i) => !indices.includes(i)))}>
-            {items.map((item) => (
-              <Button key={item.id} onPress={() => setItems(items.map((x) => (x.id === item.id ? { ...x, done: !x.done } : x)))}>
+          <Section header="To buy" onDelete={(indices) => indices.forEach((i) => items.remove(items.items[i].id))}>
+            {items.items.map((item) => (
+              <Button key={item.id} onPress={() => items.update(item.id, { done: !item.value.done })}>
                 <HStack>
-                  <Image systemName={item.done ? "checkmark.circle.fill" : "circle"} foregroundStyle={item.done ? "green" : "secondary"} />
-                  <Text strikethrough={item.done}>{item.title}</Text>
+                  <Image systemName={item.value.done ? "checkmark.circle.fill" : "circle"} foregroundStyle={item.value.done ? "green" : "secondary"} />
+                  <Text strikethrough={item.value.done}>{item.value.title}</Text>
                   <Spacer />
                 </HStack>
               </Button>
@@ -36,7 +40,7 @@ export default function App() {
           </Section>
         </List>
         <ToolbarItem placement="primaryAction">
-          <Button title="Clear" systemImage="trash" onPress={() => setItems([])} />
+          <Button title="Clear" systemImage="trash" onPress={() => items.items.forEach((x) => items.remove(x.id))} />
         </ToolbarItem>
       </Screen>
     </Navigator>
@@ -76,7 +80,9 @@ export default function App() {
 
 ## State, data and time
 
-- Persistent state: `usePersistentState(key, initial)` (like useState, saved across launches), `localStorage`, `AsyncStorage`, or zustand with `persist` (`createJSONStorage(() => localStorage)`).
+- The app's data: `useCollection(type)` over types in the manifest's `data` (docs "data"): `items` (`{ id, value, mine, author }`), `add`, `put(id, value)`, `update(id, change)`, `remove(id)`. Schema field types are string (`format: "datetime"` for dates), integer (no floats: cents), boolean, array, object.
+- Data other atproto apps share (Bluesky posts, calendar events…): declare the lexicon in the manifest's `lexicons`, then `usePublicRecords(nsid, { repo })`, `useCollection(nsid)` or `publishRecord(nsid, value)`. find_lexicons and resolve_lexicon look them up (docs "data").
+- Small things only this phone needs (a view setting, a best score): `usePersistentState(key, initial)`, `localStorage`, or zustand with `persist`.
 - `fetch` (hosts must be in the manifest's network list), `AbortController`, `crypto.randomUUID()`, `setTimeout`/`setInterval`.
 - Time: `useNow("second")` re-renders every second (timers, clocks); `useToday()`; `<Text date={d} dateStyle="timer" | "relative" | "time" | "ago" />` updates itself. date-fns for date math.
 - `format.number(n)`, `format.currency(n, "USD")`, `format.percent(x)`, `format.duration(seconds)`, `format.relativeDay(date)`.

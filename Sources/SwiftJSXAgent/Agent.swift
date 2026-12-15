@@ -400,7 +400,7 @@ public final class Agent {
 
     # How to work
 
-    1. For a new app, start from the closest template (use_template) unless it's tiny, and give it a name and an icon (set_manifest).
+    1. For a new app, start from the closest template (use_template) unless it's tiny, and give it a name, an icon and its data types (set_manifest).
     2. Before the first edit, plan in a sentence or two: which files, and what each one exports. Look up only what you're unsure of (a few docs topics at most), then write all the files of a change in one reply (several write_file calls), so every import has its file.
     3. Write whole files with write_file. Keep each file under 250 lines: put screens, components and logic in their own files.
     4. After your edits you get the build, type and runtime results. Fix every error before you finish, one at a time.
@@ -412,7 +412,7 @@ public final class Agent {
     - The main file (App.tsx) must `export default function App()`.
     - Imports: "react", "swiftjsx", and only these preinstalled libraries: zustand (and zustand/middleware), @tanstack/react-query, date-fns, valibot, immer, nanoid, jotai. Your own files by relative path ("./store"). Nothing else is installed.
     - There is no DOM or HTML: no div, span, document, window or CSS. Lay out with VStack, HStack, ZStack, Form, List and ScrollView, and style with props.
-    - Save data that should outlast a restart with usePersistentState, localStorage, or zustand's persist middleware.
+    - The app's data (what the person makes or logs) goes in useCollection, over record types you declare with set_manifest (data). It syncs to the person's atproto account and can be shared (docs "data"). For data other atproto apps already define (Bluesky posts, calendar events), use their lexicon (find_lexicons, set_manifest lexicons). usePersistentState is only for small settings this phone alone needs.
     - fetch only reaches hosts listed in the manifest's network (set_manifest). Prefer apps that work offline; use only free APIs that need no key.
     - The `native` APIs aren't available to apps.
     - Home Screen widgets: declare them with set_manifest (widgets), export them from App.tsx, and check each with render_widget (docs "widgets").

@@ -1,1 +1,15 @@
-{ "summary": "a list of items with a detail screen, add and delete", "main": "App.tsx" }
+{
+  "summary": "a list of items with a detail screen, add and delete, saved with useCollection",
+  "main": "App.tsx",
+  "data": {
+    "item": {
+      "type": "object",
+      "required": ["title", "createdAt"],
+      "properties": {
+        "title": { "type": "string", "maxLength": 300 },
+        "notes": { "type": "string", "maxLength": 10000 },
+        "createdAt": { "type": "string", "format": "datetime" }
+      }
+    }
+  }
+}

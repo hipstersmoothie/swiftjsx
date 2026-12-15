@@ -555,14 +555,49 @@ export default function App() {
 
     // MARK: Help content
 
+    /// set_manifest declares data types and lexicons; the app is typed by them, and
+    /// resolve_lexicon shows a lexicon's type (a bundled one: no network).
+    @Test func declaresDataAndResolvesALexicon() async throws {
+        let session = await session()
+        defer { session.close() }
+        let toolbox = Toolbox(session: session, model: .claudeSonnet)
+        let manifest: JSON = ["data": ["note": ["type": "object", "required": ["text"], "properties": ["text": ["type": "string"]]]],
+                              "lexicons": ["community.lexicon.calendar.event": "write"]]
+        let app = """
+        import { useCollection, Text, VStack } from "swiftjsx";
+        export default function App() {
+          const notes = useCollection("note");
+          const events = useCollection("community.lexicon.calendar.event");
+          return <VStack><Text>{notes.items.map((n) => n.value.text).join(", ")}</Text><Text>{events.items.length}</Text></VStack>;
+        }
+        """
+        let results = await toolbox.run([
+            ToolCall(id: "a", name: "set_manifest", arguments: manifest.text),
+            ToolCall(id: "b", name: "write_file", arguments: (["path": "App.tsx", "content": .string(app)] as JSON).text),
+            ToolCall(id: "c", name: "resolve_lexicon", arguments: #"{"nsid": "community.lexicon.calendar.event"}"#),
+            ToolCall(id: "d", name: "set_manifest", arguments: #"{"lexicons": {"app.bsky.feed.post": "shout"}}"#),
+        ])
+        #expect(session.app.manifest.data.keys.sorted() == ["note"])
+        #expect(session.app.manifest.lexicons == ["community.lexicon.calendar.event": .write])
+        #expect(session.problems.isEmpty, "\(session.problems)")
+        #expect(results[2].text.contains("CommunityLexiconCalendarEvent"), "\(results[2].text.prefix(300))")
+        #expect(results[2].text.contains("startsAt"))
+        #expect(results[3].text.contains("must be \"read\""))
+
+        // A field the type doesn't have is a type error the agent sees.
+        _ = await toolbox.run([ToolCall(id: "e", name: "write_file", arguments: (["path": "App.tsx", "content": .string(app.replacingOccurrences(of: "n.value.text", with: "n.value.body"))] as JSON).text)])
+        #expect(session.problems.contains { $0.contains("body") }, "\(session.problems)")
+    }
+
     /// Every template builds, type-checks and runs without an error.
     @Test func everyTemplateBuildsAndTypeChecks() async throws {
         #expect(Templates.all.count >= 6)
         let session = await session()
         defer { session.close() }
         for template in Templates.all {
+            let data = template.data.mapValues { JSONValue(any: try? JSONSerialization.jsonObject(with: JSONEncoder().encode($0), options: .fragmentsAllowed)) }
             let edits: [Edit] = session.app.sources.keys.filter { template.files[$0] == nil }.map { .delete($0) }
-                + template.files.map { .write($0.key, $0.value) }
+                + template.files.map { .write($0.key, $0.value) } + [.manifest { $0.data = data; $0.lexicons = [:] }]
             let report = await session.apply(edits)
             await session.settle()
             #expect(report.errors.isEmpty, "\(template.name): \(report.summary)")
@@ -578,11 +613,22 @@ export default function App() {
         let session = await session()
         defer { session.close() }
         for (name, page) in pages.sorted(by: { $0.key < $1.key }) {
-            for block in page.matches(of: /```tsx\n([\s\S]*?)```/) {
-                let code = String(block.output.1)
+            // A ```json block before an example is its manifest's "data" and "lexicons".
+            var manifest: [String: Any] = [:]
+            for block in page.matches(of: /```(tsx|json)\n([\s\S]*?)```/) {
+                let code = String(block.output.2)
+                if block.output.1 == "json" {
+                    manifest = (try? JSONSerialization.jsonObject(with: Data(code.utf8))) as? [String: Any] ?? [:]
+                    continue
+                }
                 guard code.contains("export default function App") else { continue }
-                let report = await session.apply([.write("App.tsx", code)])
+                let data = (manifest["data"] as? [String: Any] ?? [:]).mapValues { JSONValue(any: $0) }
+                let lexicons = (manifest["lexicons"] as? [String: String] ?? [:]).compactMapValues(LexiconAccess.init(rawValue:))
+                manifest = [:]
+                let report = await session.apply([.write("App.tsx", code), .manifest { $0.data = data; $0.lexicons = lexicons }])
+                await session.settle()
                 #expect(report.errors.isEmpty, "\(name): \(report.summary)")
+                #expect(session.problems.isEmpty, "\(name): \(session.problems)")
             }
         }
     }

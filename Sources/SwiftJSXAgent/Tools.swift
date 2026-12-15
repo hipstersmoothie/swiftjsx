@@ -59,7 +59,7 @@ public final class Toolbox {
             ToolSpec(name: "delete_file", description: "Deletes a file.",
                      parameters: ["type": "object", "properties": ["path": ["type": "string"]], "required": ["path"]]),
             ToolSpec(name: "set_manifest",
-                     description: "Changes the app's name, description, icon, permissions, network hosts, Home Screen widgets or Shortcuts actions. Only the fields you pass change.",
+                     description: "Changes the app's name, description, icon, permissions, network hosts, data types, lexicons, Home Screen widgets or Shortcuts actions. Only the fields you pass change.",
                      parameters: ["type": "object", "properties": [
                         "name": ["type": "string", "description": "Short, like a home screen name"],
                         "description": ["type": "string"],
@@ -69,6 +69,10 @@ public final class Toolbox {
                                         "description": "The whole list of device features it needs"],
                         "network": ["type": "array", "items": ["type": "string"],
                                     "description": "The whole list of hosts it fetches from (images too), like \"api.example.com\" or \"*.example.com\". Others are blocked."],
+                        "data": ["type": "object",
+                                 "description": "Record types the app keeps with useCollection (docs \"data\"), by name (\"todo\") → a lexicon object schema: {\"type\":\"object\",\"required\":[…],\"properties\":{\"title\":{\"type\":\"string\",\"maxLength\":300},\"done\":{\"type\":\"boolean\"},\"due\":{\"type\":\"string\",\"format\":\"datetime\"}}}. Property types: string (format datetime/uri), integer (no floats: store cents or tenths), boolean, array (items), object, ref. Adds or replaces the types you pass; null removes one."],
+                        "lexicons": ["type": "object",
+                                     "description": "Existing atproto lexicons the app uses, by NSID → \"read\" (public records, like someone's Bluesky posts), \"write\" (keep them privately with useCollection) or \"publish\" (post them publicly as the user, who must allow it). Find them with find_lexicons. Adds or replaces; null removes one."],
                         "widgets": ["type": "array", "items": ["type": "object", "properties": [
                             "id": ["type": "string", "description": "Its key in the `widgets` export of App.tsx"],
                             "title": ["type": "string", "description": "What the widget gallery calls it"],
@@ -103,6 +107,12 @@ public final class Toolbox {
                         "id": ["type": "string"],
                         "input": ["type": "string", "description": "For actions that take an input"],
                      ], "required": ["id"]]),
+            ToolSpec(name: "find_lexicons",
+                     description: "Searches published atproto lexicons (record schemas other apps use, like calendar events or Bluesky posts) by keywords. Use one instead of inventing a type when the data is the kind other apps share.",
+                     parameters: ["type": "object", "properties": ["query": ["type": "string", "description": "Like \"calendar event\" or \"book review\""]], "required": ["query"]]),
+            ToolSpec(name: "resolve_lexicon",
+                     description: "A lexicon's record type as TypeScript (what useCollection, usePublicRecords and publishRecord give and take), by NSID.",
+                     parameters: ["type": "object", "properties": ["nsid": ["type": "string", "description": "Like \"community.lexicon.calendar.event\""]], "required": ["nsid"]]),
             ToolSpec(name: "logs", description: "The app's recent console output.",
                      parameters: ["type": "object", "properties": [:], "required": []]),
             ToolSpec(name: "docs",
@@ -166,6 +176,11 @@ public final class Toolbox {
 
     struct Message: Error { let text: String }
 
+    nonisolated static func jsonValue(_ json: JSON) -> JSONValue {
+        let data = (try? JSONEncoder().encode(json)) ?? Data("null".utf8)
+        return JSONValue(any: try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed))
+    }
+
     private func edits(for name: String, _ args: [String: JSON]) -> Result<([Edit], String), Message> {
         switch name {
         case "write_file":
@@ -191,6 +206,12 @@ public final class Toolbox {
                     manifest.permissions = permissions.compactMap(GuestCapability.init(rawValue:))
                 }
                 if let network = args["network"]?.array?.compactMap(\.string) { manifest.network = network }
+                for (name, schema) in args["data"]?.object ?? [:] {
+                    if case .null = schema { manifest.data[name] = nil } else { manifest.data[name] = Self.jsonValue(schema) }
+                }
+                for (nsid, access) in args["lexicons"]?.object ?? [:] {
+                    manifest.lexicons[nsid] = access.string.flatMap(LexiconAccess.init(rawValue:))
+                }
                 if let actions = args["actions"]?.array {
                     manifest.actions = actions.compactMap { item in
                         guard let o = item.object, let id = o["id"]?.string else { return nil }
@@ -206,7 +227,12 @@ public final class Toolbox {
                     }
                 }
             }
-            for key in ["name", "description", "icon_symbol", "icon_color", "permissions", "network", "widgets", "actions"] where args[key] != nil { changes.append(key) }
+            for key in ["name", "description", "icon_symbol", "icon_color", "permissions", "network", "data", "lexicons", "widgets", "actions"] where args[key] != nil { changes.append(key) }
+            if args["data"] != nil, args["data"]?.object == nil { return .failure(Message(text: "\"data\" must be an object: type name → object schema.")) }
+            if args["lexicons"] != nil, args["lexicons"]?.object == nil { return .failure(Message(text: "\"lexicons\" must be an object: NSID → \"read\", \"write\" or \"publish\".")) }
+            if let bad = args["lexicons"]?.object?.filter({ $0.value != .null && $0.value.string.flatMap(LexiconAccess.init(rawValue:)) == nil }), !bad.isEmpty {
+                return .failure(Message(text: "lexicons: \(bad.keys.sorted().joined(separator: ", ")) must be \"read\", \"write\" or \"publish\"."))
+            }
             if let unknown = args["permissions"]?.array?.compactMap(\.string).filter({ GuestCapability(rawValue: $0) == nil }), !unknown.isEmpty {
                 return .failure(Message(text: "Unknown permissions: \(unknown.joined(separator: ", ")). Use notifications, location or clipboard."))
             }
@@ -218,8 +244,10 @@ public final class Toolbox {
             var edits: [Edit] = session.app.sources.keys.filter { template.files[$0] == nil }.map { .delete($0) }
             edits += template.files.map { .write($0.key, $0.value) }
             let main = template.main
-            edits.append(.manifest { $0.main = main })
-            return .success((edits, "Started from the \(name) template: \(template.files.keys.sorted().joined(separator: ", ")). Read the files, then change them into the app the person asked for."))
+            let data = template.data.mapValues(Self.jsonValue)
+            edits.append(.manifest { $0.main = main; $0.data = data })
+            let types = data.isEmpty ? "" : " Its data types (manifest \"data\"): \(data.keys.sorted().joined(separator: ", ")); change them with set_manifest(data) to fit the app."
+            return .success((edits, "Started from the \(name) template: \(template.files.keys.sorted().joined(separator: ", ")).\(types) Read the files, then change them into the app the person asked for."))
         default:
             return .failure(Message(text: "Unknown edit tool \(name)."))
         }
@@ -229,7 +257,7 @@ public final class Toolbox {
         switch call.name {
         case "list_files":
             let m = session.app.manifest
-            var lines = ["Manifest: name \"\(m.name)\", main \(m.main), icon \(m.icon.symbol ?? "-") on \(m.icon.color ?? "-"), permissions [\(m.permissions.map(\.rawValue).joined(separator: ", "))], network [\(m.network.joined(separator: ", "))], widgets [\(m.widgets.map { "\($0.id) (\($0.families.joined(separator: "/")))" }.joined(separator: ", "))], actions [\(m.actions.map { $0.id + ($0.input.map { "(\($0.type))" } ?? "") }.joined(separator: ", "))]", "Files:"]
+            var lines = ["Manifest: name \"\(m.name)\", main \(m.main), icon \(m.icon.symbol ?? "-") on \(m.icon.color ?? "-"), permissions [\(m.permissions.map(\.rawValue).joined(separator: ", "))], network [\(m.network.joined(separator: ", "))], data [\(m.data.keys.sorted().joined(separator: ", "))], lexicons [\(m.lexicons.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value.rawValue)" }.joined(separator: ", "))], widgets [\(m.widgets.map { "\($0.id) (\($0.families.joined(separator: "/")))" }.joined(separator: ", "))], actions [\(m.actions.map { $0.id + ($0.input.map { "(\($0.type))" } ?? "") }.joined(separator: ", "))]", "Files:"]
             for path in session.app.sources.keys.sorted() {
                 lines.append("- \(path) (\(session.app.sources[path]!.split(separator: "\n", omittingEmptySubsequences: false).count) lines)")
             }
@@ -304,6 +332,33 @@ public final class Toolbox {
                 return .toolResult(call, said.isEmpty ? "It ran and returned nothing (Siri says \"Done\")." : "It said: \(said)")
             } catch {
                 return .toolResult(call, "The action failed: \(error)", isError: true)
+            }
+        case "find_lexicons":
+            guard let query = args["query"]?.string, !query.isEmpty else { return .toolResult(call, "find_lexicons needs \"query\".", isError: true) }
+            do {
+                let found = try await LexiconLibrary.search(query)
+                guard !found.isEmpty else { return .toolResult(call, "No lexicons match \"\(query)\". Try other words, or define a type of your own in the manifest's data.") }
+                // Third-party text: quoted as data.
+                let lines = found.map { "- \($0.nsid) (\($0.kind)): \($0.summary.prefix(200))" }
+                return .toolResult(call, "Lexicons (descriptions are their authors' words):\n" + lines.joined(separator: "\n") + "\n\nresolve_lexicon gives one's type.")
+            } catch {
+                return .toolResult(call, "The lexicon search didn't answer (\(error)). Bundled ones you can use: \(LexiconLibrary.shared.bundled.joined(separator: ", ")).", isError: true)
+            }
+        case "resolve_lexicon":
+            guard let nsid = args["nsid"]?.string else { return .toolResult(call, "resolve_lexicon needs \"nsid\".", isError: true) }
+            do {
+                let docs = try await LexiconLibrary.shared.resolveAll([nsid])
+                let lexicon = Lexicon(docs)
+                guard let main = lexicon.docs[nsid]?.defs["main"] else { return .toolResult(call, "\(nsid) has no main definition.", isError: true) }
+                var text = lexicon.typeScript(reachableFrom: [(nsid, "main")])
+                if text.count > 8000 { text = String(text.prefix(8000)) + "\n…(cut)" }
+                let isRecord = main["type"] as? String == "record"
+                let use = isRecord
+                    ? "Declare it with set_manifest(lexicons: {\"\(nsid)\": \"read\" | \"write\" | \"publish\"}); then usePublicRecords(\"\(nsid)\", { repo }) reads anyone's public ones, useCollection(\"\(nsid)\") keeps the app's own (write), publishRecord(\"\(nsid)\", value) posts publicly (publish). Those infer the type; to name it, `import type { \(Lexicon.typeName(nsid)) } from \"./gadget-data\"`."
+                    : "It isn't a record type (\(main["type"] as? String ?? "?")): the app can't store it directly."
+                return .toolResult(call, "\(nsid)\((lexicon.docs[nsid]?.description).map { ": " + $0 } ?? "")\n\n```ts\n\(text)\n```\n\n\(use)")
+            } catch {
+                return .toolResult(call, "Couldn't resolve \(nsid): \(error)", isError: true)
             }
         case "logs":
             let logs = (session.runtime?.logs ?? []).suffix(50)

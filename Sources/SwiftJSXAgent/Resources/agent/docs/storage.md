@@ -1,8 +1,10 @@
 # Saving data
 
-Three ways, all kept per app on the phone:
+The app's own data (what the person makes or logs) goes in `useCollection`: see docs "data". It syncs to their account and can be shared.
 
-1. `usePersistentState(key, initial)`: like useState, saved across launches. Best for small apps.
+For things that only matter on this phone (view settings, a game's best score, a cache), there are also:
+
+1. `usePersistentState(key, initial)`: like useState, saved across launches.
 2. zustand with `persist`: a store shared by many components.
 3. `localStorage` (synchronous strings) or `AsyncStorage` (promises).
 

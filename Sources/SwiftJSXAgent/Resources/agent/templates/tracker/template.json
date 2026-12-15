@@ -1,1 +1,12 @@
-{ "summary": "log something daily, with a streak and a chart", "main": "App.tsx" }
+{
+  "summary": "log something daily, with a streak and a chart, saved with useCollection",
+  "main": "App.tsx",
+  "data": {
+    "day": {
+      "type": "object",
+      "description": "How many were logged on one day; the item's id is the day (\"2026-12-14\").",
+      "required": ["count"],
+      "properties": { "count": { "type": "integer", "minimum": 0 } }
+    }
+  }
+}

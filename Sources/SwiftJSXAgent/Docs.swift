@@ -88,6 +88,8 @@ public struct Template: Sendable {
     public let main: String
     /// Path → source.
     public let files: [String: String]
+    /// Record types for manifest.json's "data" (useCollection).
+    public var data: [String: JSON] = [:]
 }
 
 public enum Templates {
@@ -104,7 +106,8 @@ public enum Templates {
                 let path = String(url.standardizedFileURL.path.dropFirst(dir.standardizedFileURL.path.count + 1))
                 files[path] = try? String(contentsOf: url, encoding: .utf8)
             }
-            return Template(name: name, summary: meta["summary"]?.string ?? "", main: meta["main"]?.string ?? "App.tsx", files: files)
+            return Template(name: name, summary: meta["summary"]?.string ?? "", main: meta["main"]?.string ?? "App.tsx", files: files,
+                            data: meta["data"]?.object ?? [:])
         }
     }()
 
