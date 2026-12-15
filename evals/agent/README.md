@@ -1,6 +1,6 @@
 # Agent eval
 
-Thirteen app prompts (`prompts.json`) that the agent builds from a blank app. The runner,
+Eighteen app prompts (`prompts.json`) that the agent builds from a blank app. The runner,
 `swift run AgentEval`, uses the same harness as the phone: `EditSession`, the compiler,
 the type checker and `Agent`. It runs on a Mac with a real model:
 
@@ -24,9 +24,45 @@ An app **passes** when all of these hold:
 - For `bluesky-posts`: `app.bsky.feed.post` is in the manifest's lexicons and posts load
   from the network (the runner is signed out, like a new user; public records need no
   account).
+- For the 3D and device prompts, the APIs the prompt implies:
+  - `dice-3d`: a `Scene3D` and physics.
+  - `ar-plant`: a `Scene3D` with an `ar` prop (a toggle that starts off counts) and the camera permission.
+  - `holo-card`: the holographic effect, `useDeviceMotion` and the Bluesky profile.
+  - `photo-journal`: `pickPhoto(s)` and data in `useCollection`.
+  - `steps`: `health.*` and the health permission.
 
 The checks are loose on purpose: they catch broken or missing apps, not ugly ones.
 Results, with each app's files and transcript, go to `results/` (not committed).
+
+## Results, 2026-12-15: 3D, 2.5D and device APIs
+
+Five new prompts after `<Scene3D>`, the effects and the device APIs landed (docs topics "3d",
+"effects", "device"; templates `object-viewer`, `physics-toy`). The gallery is in
+`gallery/out/3d/` when generated: `make_gallery.py` with the two runs below.
+
+| | Claude Opus 5.5 | DeepSeek V4.1 Flash |
+|---|---|---|
+| First run | **5/5**, $1.02 ($0.20 per app) | 2/5, $0.14 |
+| After the fixes (below) | | the 3 failures re-run: **3/3**, $0.05 |
+
+| Prompt | Opus calls / cost | DeepSeek calls / cost |
+|---|---|---|
+| dice-3d | 12 / $0.377 | 14 / $0.019 (re-run) |
+| ar-plant | 6 / $0.189 | 19 / $0.019 (re-run) |
+| holo-card | 11 / $0.215 | 9 / $0.009 (re-run) |
+| photo-journal | 9 / $0.174 | 10 / $0.005 |
+| steps | 6 / $0.061 | 12 / $0.005 |
+
+DeepSeek's first-run failures showed gaps in the harness, now fixed:
+- The Mac runner has no window, so RealityKit never ran in the preview. Physics didn't move, `getTransform()` resolved null (its app crashed on that) and `applyImpulse` never resolved. DeepSeek spent its 30 steps working that out.
+- Now `getTransform` falls back to the declared transform and `applyImpulse` resolves.
+- The windowless screenshot draws 3D scenes as stills, and says that physics doesn't run there.
+- The `ar-plant` check now counts an AR toggle that starts off.
+
+The 13 older prompts with DeepSeek after these changes: 12/13, $0.14. Its `water` app
+invented APIs (`useCollectionDays`, `notifications.request`) and never built; it passed in
+the run below, so cheap models are uneven there, as with `bluesky-posts` before. Opus
+wasn't re-run on the 13 (it was 13/13 just before; a re-run is about $1.20).
 
 ## Results, 2026-12-15: all 13 prompts, after the example mini-apps moved to `useCollection`
 
