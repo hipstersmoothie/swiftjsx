@@ -146,10 +146,15 @@ enum DNS {
         func start(name: String, timeout: Duration) {
             let context = Unmanaged.passRetained(self).toOpaque()
             var ref: DNSServiceRef?
-            let status = DNSServiceQueryRecord(&ref, 0, 0, name, UInt16(kDNSServiceType_TXT), UInt16(kDNSServiceClass_IN), { _, flags, _, error, _, _, _, length, data, _, context in
+            // ReturnIntermediates: "no such record" comes back as an answer (most handles have no
+            // _atproto TXT and resolve over HTTPS; without it each lookup waits out the timeout).
+            let flags = DNSServiceFlags(kDNSServiceFlagsReturnIntermediates)
+            let status = DNSServiceQueryRecord(&ref, flags, 0, name, UInt16(kDNSServiceType_TXT), UInt16(kDNSServiceClass_IN), { _, flags, _, error, _, type, _, length, data, _, context in
                 guard let context else { return }
                 let query = Unmanaged<TXTQuery>.fromOpaque(context).takeUnretainedValue()
-                if error == kDNSServiceErr_NoError, let data {
+                // Intermediates include CNAMEs on the way to the answer; keep going for those.
+                if error == kDNSServiceErr_NoError, type != UInt16(kDNSServiceType_TXT) { return }
+                if error == kDNSServiceErr_NoError, flags & UInt32(kDNSServiceFlagsAdd) != 0, let data {
                     query.add(TXTQuery.parse(Data(bytes: data, count: Int(length))))
                 }
                 if error != kDNSServiceErr_NoError || flags & UInt32(kDNSServiceFlagsMoreComing) == 0 {

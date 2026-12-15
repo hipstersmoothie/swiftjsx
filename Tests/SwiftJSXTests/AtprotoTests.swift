@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 import Testing
-import SwiftJSXAtproto
+@testable import SwiftJSXAtproto
 
 @Suite struct AtprotoCryptoTests {
     // Vectors from @atproto/crypto and multiformats.
@@ -216,5 +216,28 @@ extension Data {
             index = next
         }
         self.init(bytes)
+    }
+}
+
+@Suite struct HandleResolutionTests {
+    /// A name with no TXT record answers at once instead of waiting out the timeout (most
+    /// handles, *.bsky.social included, have none and resolve over HTTPS).
+    @Test func missingTXTRecordsAnswerQuickly() async {
+        let start = ContinuousClock.now
+        let records = await DNS.txt("_atproto.no-such-handle-\(UUID().uuidString.prefix(8)).test", timeout: .seconds(3))
+        #expect(records.isEmpty)
+        #expect(start.duration(to: .now) < .seconds(2))
+    }
+
+    /// On the internet (GADGAT_INTERNET=1): a real DNS handle and a real HTTPS one.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["GADGAT_INTERNET"] != nil))
+    func realHandlesResolve() async throws {
+        let resolver = IdentityResolver()
+        var start = ContinuousClock.now
+        #expect(try await resolver.resolveHandle("bsky.app") == "did:plc:z72i7hdynmk6r22z27h6tvur")
+        print("bsky.app (DNS): \(start.duration(to: .now))")
+        start = .now
+        #expect(try await resolver.resolveHandle("jay.bsky.team").hasPrefix("did:plc:"))
+        print("jay.bsky.team: \(start.duration(to: .now))")
     }
 }
