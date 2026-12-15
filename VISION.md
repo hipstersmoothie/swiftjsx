@@ -366,7 +366,7 @@ Every one of these is something the manifest asks for and the user grants per ap
 | Control Center | **Built (M5), buttons.** One configurable control ("Gadget Action", in the widget extension) that runs a gadget's Shortcuts action with no input, chosen when it's added (the app lists those actions in the App Group). Its intent runs in the app (a `LiveActivityIntent`, like widget buttons). A UI test adds it in the simulator and sees Todos' "What's Due Today" offered; tapping it is still to try on the phone. Toggles (a state a gadget reports) aren't done. |
 | Live Activities | ActivityKit, rendered from a headless tree; updated by the app. (Push updates would need a server: later, if ever.) |
 | Home Screen | No real icons for guests; widgets and Shortcuts are the way onto the Home Screen. |
-| Spotlight | Index installed apps (and content they declare) with Core Spotlight. |
+| Spotlight | **Built (M5), gadgets.** Every gadget in the library is indexed (`GadgetEntity` as an `IndexedEntity`, re-indexed when the library changes), found by name and description; opening a result runs "Open Gadget" (an `OpenIntent`). Checked in the simulator by querying the app's index (`--spotlight Hacker` finds Hacker News); opening one from Spotlight is still to try on the phone. Content inside gadgets (each todo, each recipe) would need a guest API to index items; not done. |
 | Share extension | "Send to…" any app that declares the types it accepts. |
 | Background | `BGTaskScheduler` refresh calling a guest's `background` handler, within iOS's limits. |
 | Camera, photos, contacts, calendar, health | New curated engine APIs as apps need them, each behind a permission. |
@@ -501,4 +501,4 @@ Next:
 4. **M5, next:** ~~widget buttons as App Intents calling the guest~~ (done), ~~background refresh of
    timelines (`BGTaskScheduler`)~~ (done; to check on the phone), ~~the agent knowing how to write widgets~~ (done: docs
    topic, `defineWidgets`, `render_widget`, an eval prompt; Opus and DeepSeek pass); then App Intents / Shortcuts, Control Center, Live
-   Activities, Spotlight, share extension. (App Intents / Shortcuts: done; Control Center buttons: done; both to try on the phone.)
+   Activities, Spotlight, share extension. (App Intents / Shortcuts, Control Center buttons, Spotlight for gadgets: done; to try on the phone.)

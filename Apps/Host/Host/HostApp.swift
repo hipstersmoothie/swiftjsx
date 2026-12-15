@@ -175,6 +175,7 @@ final class Library {
         installed = apps.filter { fromOthers.contains($0.id) }
         // Shortcuts' phrases name gadgets' actions.
         GadgetShortcuts.updateAppShortcutParameters()
+        GadgetSpotlight.index(allApps)
     }
 
     /// Builds the app (from the cache when it hasn't changed) and opens it.

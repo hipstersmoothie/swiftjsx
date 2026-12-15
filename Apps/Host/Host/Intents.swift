@@ -1,4 +1,5 @@
 import AppIntents
+import CoreSpotlight
 import SwiftJSXCompiler
 import SwiftJSXHost
 
@@ -7,7 +8,7 @@ import SwiftJSXHost
 // The entities come from the library, so new and installed gadgets show up
 // in Shortcuts (Library calls GadgetShortcuts.updateAppShortcutParameters()).
 
-struct GadgetEntity: AppEntity {
+struct GadgetEntity: AppEntity, IndexedEntity {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Gadget"
     static let defaultQuery = GadgetQuery()
 
@@ -19,10 +20,35 @@ struct GadgetEntity: AppEntity {
         DisplayRepresentation(title: "\(name)", image: .init(systemName: symbol))
     }
 
+    var summary: String?
+
     init(_ app: MiniApp) {
         id = app.id
         name = app.manifest.name
         symbol = app.manifest.icon.symbol ?? "app"
+        summary = app.manifest.description
+    }
+
+    /// Spotlight: found by name and description; opening it opens the gadget.
+    var attributeSet: CSSearchableItemAttributeSet {
+        let attributes = CSSearchableItemAttributeSet(contentType: .item)
+        attributes.displayName = name
+        attributes.contentDescription = summary
+        attributes.keywords = ["gadget", name]
+        return attributes
+    }
+}
+
+/// Spotlight indexes every gadget in the library (after it changes), so
+/// searching for one offers it; tapping it runs OpenGadgetIntent.
+enum GadgetSpotlight {
+    @MainActor static func index(_ apps: [MiniApp]) {
+        let entities = apps.map(GadgetEntity.init)
+        Task.detached {
+            let index = CSSearchableIndex.default()
+            try? await index.deleteAppEntities(ofType: GadgetEntity.self)
+            try? await index.indexAppEntities(entities)
+        }
     }
 }
 
@@ -82,18 +108,18 @@ struct GadgetActionQuery: EntityStringQuery {
     }
 }
 
-struct OpenGadgetIntent: AppIntent {
+struct OpenGadgetIntent: OpenIntent {
     static let title: LocalizedStringResource = "Open Gadget"
     static let description = IntentDescription("Opens one of your gadgets.")
     static let openAppWhenRun = true
 
-    @Parameter(title: "Gadget") var gadget: GadgetEntity
+    @Parameter(title: "Gadget") var target: GadgetEntity
 
-    static var parameterSummary: some ParameterSummary { Summary("Open \(\.$gadget)") }
+    static var parameterSummary: some ParameterSummary { Summary("Open \(\.$target)") }
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        if let url = URL(string: "at.gadg:/open/\(gadget.id)") { Library.shared.openLink(url) }
+        if let url = URL(string: "at.gadg:/open/\(target.id)") { Library.shared.openLink(url) }
         return .result()
     }
 }
@@ -134,7 +160,7 @@ struct GadgetShortcuts: AppShortcutsProvider {
             "\(\.$action) with \(.applicationName)",
         ], shortTitle: "Run a Gadget Action", systemImageName: "square.grid.2x2")
         AppShortcut(intent: OpenGadgetIntent(), phrases: [
-            "Open \(\.$gadget) in \(.applicationName)",
+            "Open \(\.$target) in \(.applicationName)",
         ], shortTitle: "Open a Gadget", systemImageName: "app")
     }
 }

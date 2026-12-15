@@ -127,6 +127,9 @@ xcrun devicectl device copy from --device <udid> --domain-type appDataContainer 
 - `--settings`: opens the agent settings at the end (for a screenshot).
 - `--widgets`: waits for the widget timelines, then logs their render time and the
   widget extension's memory (add the gadg.at widget first).
+- `--run-action <gadget id> <action> [input]`: runs a gadget's Shortcuts action the way
+  "Run Gadget Action" does, and logs what it said.
+- `--spotlight <words>`: logs which of the app's Spotlight items match.
 - `--background-refresh`: runs what the background refresh task runs (every widget
   again, then schedules the next) and logs how long it took. The simulator can't
   schedule the real task (`BGTaskSchedulerErrorDomain` 1); on the phone, background the

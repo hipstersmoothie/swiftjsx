@@ -1,3 +1,4 @@
+import CoreSpotlight
 import Darwin
 import SwiftJSX
 import SwiftJSXAgent
@@ -47,6 +48,23 @@ enum Automation {
         }
     }
 
+    /// The titles of this app's Spotlight items whose name contains `words`.
+    static func spotlight(_ words: String) async -> [String] {
+        let escaped = words.replacingOccurrences(of: "\"", with: "")
+        let context = CSSearchQueryContext()
+        context.fetchAttributes = ["displayName"]
+        let query = CSSearchQuery(queryString: "displayName == \"*\(escaped)*\"cd", queryContext: context)
+        var titles: [String] = []
+        do {
+            for try await result in query.results {
+                titles.append(result.item.attributeSet.displayName ?? result.item.uniqueIdentifier)
+            }
+        } catch {
+            titles.append("error: \(error)")
+        }
+        return titles
+    }
+
     static func runIfRequested(_ library: Library) async {
         let args = ProcessInfo.processInfo.arguments
         // The sign-in UI test: the local PDS, signed in through the browser sheet.
@@ -63,7 +81,7 @@ enum Automation {
         }
         guard args.contains(where: { ["--open", "--create-demo", "--cycle", "--agent-demo", "--agent", "--agent-eval", "--settings",
                                       "--atproto-dev", "--publish", "--request-access", "--approve-requests", "--install-shared", "--widgets",
-                                      "--background-refresh", "--run-action"].contains($0) }) else { return }
+                                      "--background-refresh", "--run-action", "--spotlight"].contains($0) }) else { return }
         try? FileManager.default.removeItem(at: logURL)
         // A locked phone suspends the app mid-run.
         UIApplication.shared.isIdleTimerDisabled = true
@@ -79,6 +97,12 @@ enum Automation {
                 let result = try await library.runAction(appID: action[0], action: action[1], input: action.count > 2 ? action[2...].joined(separator: " ") : nil)
                 log("run-action: \(result)")
             } catch { log("run-action failed: \(error)") }
+        }
+        // What Spotlight has of ours for a word: --spotlight <words>
+        if let words = values(after: "--spotlight").first {
+            try? await Task.sleep(for: .seconds(3))  // the library indexes after launch
+            let found = await spotlight(words)
+            log("spotlight \"\(words)\": \(found.isEmpty ? "nothing" : found.joined(separator: ", "))")
         }
         if args.contains("--background-refresh") { await library.widgets.finish(); await library.refreshWidgetsInBackground() }
         if args.contains("--open") { await open(values(after: "--open"), library) }
