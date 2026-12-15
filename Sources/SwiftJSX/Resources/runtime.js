@@ -242,7 +242,7 @@
                       });
                       return value;
                     },
-                    useEffect: function useEffect11(create) {
+                    useEffect: function useEffect12(create) {
                       nextHook();
                       hookLog.push({
                         displayName: null,
@@ -330,7 +330,7 @@
                       });
                       return initialValue;
                     },
-                    useState: function useState13(initialState) {
+                    useState: function useState14(initialState) {
                       var hook = nextHook();
                       initialState = null !== hook ? hook.memoizedState : "function" === typeof initialState ? initialState() : initialState;
                       hookLog.push({
@@ -35069,8 +35069,10 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     WidgetButton: () => WidgetButton,
     ZStack: () => ZStack,
     addEvent: () => addEvent,
+    ai: () => ai,
     canOpenURL: () => canOpenURL,
     cancelAnimation: () => cancelAnimation,
+    classifyImage: () => classifyImage,
     collection: () => collection,
     configureToasts: () => configureToasts,
     createNavigationRef: () => createNavigationRef,
@@ -35081,6 +35083,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     defineShareTarget: () => defineShareTarget,
     defineToggles: () => defineToggles,
     defineWidgets: () => defineWidgets,
+    detectFaces: () => detectFaces,
     endLiveActivity: () => endLiveActivity,
     format: () => format,
     geolocation: () => geolocation,
@@ -35114,10 +35117,13 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     prefetchImage: () => prefetchImage,
     preloadSounds: () => preloadSounds,
     publishRecord: () => publishRecord,
+    recognizeText: () => recognizeText,
+    removeBackground: () => removeBackground,
     render: () => render,
     runOnJS: () => runOnJS,
     runningLiveActivities: () => runningLiveActivities,
     savePhoto: () => savePhoto,
+    scanBarcodes: () => scanBarcodes,
     setSearchableItems: () => setSearchableItems,
     share: () => share,
     speech: () => speech,
@@ -35131,6 +35137,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     toast: () => toast,
     unpublishRecord: () => unpublishRecord,
     updateLiveActivity: () => updateLiveActivity,
+    useAIAvailability: () => useAIAvailability,
     useAnimatedReaction: () => useAnimatedReaction,
     useAnimatedStyle: () => useAnimatedStyle,
     useAppState: () => useAppState,
@@ -38249,16 +38256,16 @@ ${e.stack}` : String(e);
   function createNavigationRef() {
     let current3 = null;
     const queued = [];
-    const run2 = (fn) => current3 ? fn(current3) : queued.push(fn);
+    const run3 = (fn) => current3 ? fn(current3) : queued.push(fn);
     const ref = {
       get current() {
         return current3;
       },
       isReady: () => current3 !== null,
-      push: (screen) => run2((nav) => nav.push(screen)),
-      pop: () => run2((nav) => nav.pop()),
-      popToRoot: () => run2((nav) => nav.popToRoot()),
-      replace: (screen) => run2((nav) => nav.replace(screen)),
+      push: (screen) => run3((nav) => nav.push(screen)),
+      pop: () => run3((nav) => nav.pop()),
+      popToRoot: () => run3((nav) => nav.popToRoot()),
+      replace: (screen) => run3((nav) => nav.replace(screen)),
       get depth() {
         return current3?.depth ?? 0;
       }
@@ -40828,6 +40835,156 @@ ${error.stack}` : String(error));
       start,
       stop
     };
+  }
+
+  // js/intelligence.ts
+  var import_compiler_runtime18 = __toESM(require_compiler_runtime(), 1);
+  var import_react18 = __toESM(require_react(), 1);
+  var nextRequest = 1;
+  var nextSession = 1;
+  function ordered(schema) {
+    if (!schema || typeof schema !== "object") return schema;
+    if (schema.type === "object" && schema.properties) {
+      const properties = {};
+      for (const key of Object.keys(schema.properties)) properties[key] = ordered(schema.properties[key]);
+      return {
+        ...schema,
+        properties,
+        __order: Object.keys(schema.properties)
+      };
+    }
+    if (schema.type === "array") return {
+      ...schema,
+      items: ordered(schema.items)
+    };
+    return schema;
+  }
+  async function run2(args, onText) {
+    const request = nextRequest++;
+    const remove = onText ? listen("aiText", (event) => {
+      if (event.request === request) onText(event.text);
+    }) : void 0;
+    try {
+      return await nativeCall("aiGenerate", {
+        ...args,
+        request,
+        stream: !!onText
+      });
+    } finally {
+      remove?.();
+    }
+  }
+  var ai = {
+    /** Whether the on-device model can run here. Check before showing AI features, and show something else otherwise. */
+    availability() {
+      return nativeCall("aiAvailability", {});
+    },
+    /** One answer (no memory between calls). Rejects with a readable reason when the model isn't available or declines. */
+    generate(prompt, options = {}) {
+      const {
+        onText,
+        ...rest2
+      } = options;
+      return run2({
+        ...rest2,
+        prompt
+      }, onText);
+    },
+    /**
+     * A JSON value shaped by `schema` (the model can't produce anything else):
+     * `await ai.generateObject<{ title: string; tags: string[] }>("…", { type: "object", properties: { title: { type: "string" }, tags: { type: "array", items: { type: "string" } } } })`.
+     */
+    generateObject(prompt, schema, options = {}) {
+      return run2({
+        ...options,
+        prompt,
+        schema: ordered(schema)
+      });
+    },
+    /** A conversation that remembers what was said (about 4,000 words fit). */
+    chat(options = {}) {
+      const session2 = nextSession++;
+      return {
+        send: (message, more = {}) => {
+          const {
+            onText,
+            ...rest2
+          } = more;
+          return run2({
+            ...rest2,
+            prompt: message,
+            session: session2,
+            instructions: options.instructions
+          }, onText);
+        },
+        sendForObject: (message, schema) => run2({
+          prompt: message,
+          session: session2,
+          instructions: options.instructions,
+          schema: ordered(schema)
+        }),
+        close: () => void nativeCall("aiCloseSession", {
+          session: session2
+        })
+      };
+    }
+  };
+  function useAIAvailability() {
+    const $ = (0, import_compiler_runtime18.c)(3);
+    if ($[0] !== "2759f8e88ef4498a51007b82ce8ca8b3c1d51e5ecfcd6fa654593862f10f1ca9") {
+      for (let $i = 0; $i < 3; $i += 1) {
+        $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
+      }
+      $[0] = "2759f8e88ef4498a51007b82ce8ca8b3c1d51e5ecfcd6fa654593862f10f1ca9";
+    }
+    const [availability, setAvailability] = (0, import_react18.useState)(null);
+    let t0;
+    let t1;
+    if ($[1] === /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel")) {
+      t0 = () => {
+        let live2 = true;
+        ai.availability().then((value) => live2 && setAvailability(value));
+        return () => {
+          live2 = false;
+        };
+      };
+      t1 = [];
+      $[1] = t0;
+      $[2] = t1;
+    } else {
+      t0 = $[1];
+      t1 = $[2];
+    }
+    (0, import_react18.useEffect)(t0, t1);
+    return availability;
+  }
+  function recognizeText(uri, options = {}) {
+    return nativeCall("recognizeText", {
+      ...options,
+      uri
+    });
+  }
+  function scanBarcodes(uri) {
+    return nativeCall("scanBarcodes", {
+      uri
+    });
+  }
+  function classifyImage(uri, options = {}) {
+    return nativeCall("classifyImage", {
+      ...options,
+      uri
+    });
+  }
+  function detectFaces(uri) {
+    return nativeCall("detectFaces", {
+      uri
+    });
+  }
+  function removeBackground(uri, options = {}) {
+    return nativeCall("removeBackground", {
+      ...options,
+      uri
+    });
   }
 
   // cli/libraries.mjs

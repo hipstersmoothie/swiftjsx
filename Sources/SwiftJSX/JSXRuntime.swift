@@ -172,6 +172,8 @@ public final class JSXRuntime {
         haptics = nil
         audio?.close()
         audio = nil
+        models?.close()
+        models = nil
         locator?.close()
         locator = nil
         KeepAwake.release(self)
@@ -252,6 +254,7 @@ public final class JSXRuntime {
     @ObservationIgnored private var motion: MotionDriver?
     @ObservationIgnored private var haptics: HapticPlayer?
     @ObservationIgnored private var audio: AudioDriver?
+    @ObservationIgnored private var models: LanguageModels?
     /// `<CameraView>`s that are showing, for `capturePhoto` on their refs.
     @ObservationIgnored lazy var cameras = CameraRegistry()
     /// `<Scene3D>`s that are showing, for entity refs (`applyImpulse`, `getTransform`).
@@ -474,6 +477,35 @@ public final class JSXRuntime {
                     engine.resolve(callback: callback, value: ["__swiftjsxDenied": "Couldn't play the haptic pattern: \(error.localizedDescription)"])
                 }
             }
+        case _ where VisionServices.commands.contains(name):
+            Task { [weak self, engine] in
+                do {
+                    let value = try await VisionServices.run(name, args) { self?.loadRefusal($0) }
+                    engine?.resolve(callback: callback, value: value)
+                } catch {
+                    engine?.resolve(callback: callback, value: ["__swiftjsxDenied": (error as? VisionServices.VisionError)?.message ?? error.localizedDescription])
+                }
+            }
+        case "aiAvailability":
+            engine.resolve(callback: callback, value: LanguageModels.availability())
+        case "aiGenerate":
+            if models == nil {
+                let made = LanguageModels()
+                made.emit = { [weak self] name, payload in self?.emit(name, payload) }
+                models = made
+            }
+            models?.generate(args) { [engine] result in
+                switch result {
+                case .success(let value): engine?.resolve(callback: callback, value: value)
+                case .failure(let error): engine?.resolve(callback: callback, value: ["__swiftjsxDenied": error.message])
+                }
+            }
+        case "aiCancel":
+            models?.cancel((args["request"] as? NSNumber)?.intValue ?? 0)
+            engine.resolve(callback: callback, value: NSNull())
+        case "aiCloseSession":
+            models?.closeSession((args["session"] as? NSNumber)?.intValue ?? 0)
+            engine.resolve(callback: callback, value: NSNull())
         case _ where AudioCommands.all.keys.contains(name):
             handleAudioCommand(name, args) { [engine] value in engine?.resolve(callback: callback, value: value) }
         case "motionStart":

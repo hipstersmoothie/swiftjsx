@@ -60,3 +60,7 @@ export {
   useMicrophone, startRecording, stopRecording, useRecorder, useSpeechRecognition,
   type SoundEffect, type AmbientSound, type SoundSource, type Instrument, type PlayOptions, type Playing, type Note, type MicrophoneReading,
 } from "./audio";
+export {
+  ai, useAIAvailability, recognizeText, scanBarcodes, classifyImage, detectFaces, removeBackground,
+  type AIAvailability, type GenerateOptions, type Schema, type Chat, type ImageRegion,
+} from "./intelligence";
