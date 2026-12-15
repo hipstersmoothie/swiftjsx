@@ -19,5 +19,9 @@
 	@join path_regexp ^/join/[A-Za-z0-9._-]+$
 	rewrite @join /join.html
 
+	# The privacy policy and support pages, at /privacy and /support (App Store Connect links them).
+	@pages path /privacy /support
+	rewrite @pages {path}.html
+
 	file_server
 }

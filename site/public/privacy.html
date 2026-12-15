@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy · gadg.at</title>
+  <meta name="description" content="What gadg.at does with your data: it runs on your phone, and we don't collect it.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='3' y='3' width='58' height='58' rx='16' fill='%23FF5C8A' stroke='%2317141F' stroke-width='4'/%3E%3Cpath d='M32 12c2 12 8 18 20 20-12 2-18 8-20 20-2-12-8-18-20-20 12-2 18-8 20-20z' fill='%23FFD23F' stroke='%2317141F' stroke-width='3.5' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <style>
+    :root { color-scheme: light dark; --bg: #FDF6E9; --ink: #17141F; --card: #FFFFFF; --muted: #5F596B; --line: #17141F; --pink: #FF5C8A; --dot: rgba(23, 20, 31, .09); }
+    @media (prefers-color-scheme: dark) { :root { --bg: #1E1A2A; --ink: #F6EEDD; --card: #2C2740; --muted: #B5AEC4; --line: #F6EEDD; --dot: rgba(246, 238, 221, .08); } }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); background-image: radial-gradient(var(--dot) 1.5px, transparent 1.5px); background-size: 22px 22px; color: var(--ink); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .wrap { width: min(760px, 100% - 40px); margin: 0 auto; padding: 24px 0 64px; }
+    nav a { display: inline-flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; font: 600 22px/1 ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif; }
+    nav svg { width: 34px; height: 34px; }
+    main { margin-top: 28px; background: var(--card); border: 2.5px solid var(--line); border-radius: 26px; box-shadow: 6px 6px 0 var(--line); padding: clamp(22px, 5vw, 44px); }
+    h1 { font: 600 clamp(32px, 6vw, 44px)/1.05 ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif; margin: 0 0 6px; }
+    h2 { font: 600 22px/1.2 ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif; margin: 32px 0 8px; }
+    p, li { color: var(--ink); } .muted { color: var(--muted); }
+    ul { padding-left: 22px; } li { margin: 6px 0; }
+    a { color: inherit; text-decoration-color: var(--pink); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+    .lede { font-size: 19px; }
+    footer { margin-top: 22px; text-align: center; font-size: 15px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav><a href="/" aria-label="gadg.at home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="16" fill="#FF5C8A" stroke="#17141F" stroke-width="4"/><path d="M32 12c2 12 8 18 20 20-12 2-18 8-20 20-2-12-8-18-20-20 12-2 18-8 20-20z" fill="#FFD23F" stroke="#17141F" stroke-width="3.5" stroke-linejoin="round"/></svg>gadg.at</a></nav>
+    <main>
+      <h1>Privacy</h1>
+      <p class="muted">Last updated December 15, 2026</p>
+
+      <p class="lede" style="margin-top:18px">gadg.at runs on your iPhone. We don't have accounts, analytics, ads or tracking,
+        and we don't run servers that receive your gadgets or your data. This page says where
+        your data does go, and who it goes to when it leaves your phone.</p>
+
+      <h2>On your phone</h2>
+      <ul>
+        <li>Your gadgets, their code and what you keep in them.</li>
+        <li>API keys you add for AI providers, in the iOS Keychain.</li>
+        <li>A tally of what your AI use has cost, so Settings can show it.</li>
+        <li>Photos, contacts, calendar events, Health data, your location, the camera and
+          microphone, but only for the gadgets you allow, and only while you use them. iOS asks you first.</li>
+      </ul>
+
+      <h2>AI providers you choose</h2>
+      <p>When you ask gadg.at to make or change a gadget, your request, the gadget's code and any
+        pictures you attach go from your phone straight to the AI provider you picked in Settings
+        (Anthropic, OpenAI, Google, OpenRouter, or a server you set up), with your key, under that
+        provider's terms and privacy policy. They don't pass through us. Apple's on-device model,
+        which names your gadgets and suggests ideas, never sends anything off your phone.</p>
+
+      <h2>atproto (Bluesky accounts)</h2>
+      <p>Signing in is optional. If you sign in with an atproto account (a Bluesky account, for
+        example), gadg.at keeps your gadgets' data in private spaces on your own server (your PDS,
+        run by your provider), so it's on your other devices and backed up. When you share a gadget,
+        its code, and its data if you choose, go to the people you share it with, through your
+        server. Looking up accounts and data formats contacts public atproto services (the PLC
+        directory, Bluesky's public API and lexicon.garden). We never see your password: you sign in
+        on your provider's own page.</p>
+
+      <h2>Playing together</h2>
+      <p>Gadgets you play with other people connect phone to phone, encrypted end to end. When two
+        phones can't reach each other directly, the encrypted traffic passes through public relay
+        servers run by n0 (the makers of iroh), which can't read it.</p>
+
+      <h2>Gadgets</h2>
+      <p>A gadget can only reach the internet sites it lists, and only use what you allow. Both are
+        shown before you install it, and you can change permissions later. If you allow a gadget to
+        read something (your Health data, say) and it also lists internet sites, it could send what
+        it reads there, so only allow what a gadget needs.</p>
+
+      <h2>gadg.at, the website</h2>
+      <p>The app downloads a short list of gadgets taken down for everyone from gadg.at every few
+        hours. The website and that list are plain files, hosted on Railway, whose servers keep
+        ordinary request logs (IP address, page, time). We don't add anything to them or use them to
+        follow anyone.</p>
+
+      <h2>What we don't do</h2>
+      <ul>
+        <li>We don't sell or share your data, and we don't use it for advertising.</li>
+        <li>We don't use Health data for anything but showing it in the gadgets you allow, and we never
+          keep it on a server.</li>
+        <li>gadg.at isn't meant for children under 13.</li>
+      </ul>
+
+      <h2>Deleting your data</h2>
+      <p>Deleting a gadget deletes it and what it kept. Deleting the app deletes everything on your
+        phone. If you signed in, you can delete your gadgets' data from your server in the app, or
+        delete your atproto account with your provider. Your AI provider keeps your requests as its
+        own policy says.</p>
+
+      <h2>Changes and questions</h2>
+      <p>If this changes, we'll update this page and its date. Questions:
+        <a href="mailto:support@gadg.at">support@gadg.at</a>.</p>
+    </main>
+    <footer class="muted"><a href="/">gadg.at</a> · <a href="/support">Support</a></footer>
+  </div>
+</body>
+</html>
