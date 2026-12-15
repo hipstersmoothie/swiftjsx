@@ -238,20 +238,44 @@ enum Automation {
         }
         try? await Task.sleep(for: .seconds(2))
         let baseline = footprint()
+        log("  before: \(footprint()), \(heapSummary())")
         let start = ContinuousClock.now
+        // Closed runtimes should all go away: a leak keeps some alive.
+        final class Weak { weak var runtime: JSXRuntime? }
+        var closed: [Weak] = []
         for i in 0..<count {
             let app = apps[i % apps.count]
             guard let running = await library.open(app) else { continue }
             _ = await until { running.runtime.lastCommit != nil }
             try? await Task.sleep(for: .milliseconds(300))
+            let ref = Weak()
+            ref.runtime = running.runtime
+            closed.append(ref)
             library.closeRunning()
-            if (i + 1) % 10 == 0 { log("  after \(i + 1) cycles: \(footprint())") }
+            if (i + 1) % (count >= 100 ? 20 : 10) == 0 {
+                log("  after \(i + 1) cycles: \(footprint()), \(heapSummary()), runtimes alive \(closed.filter { $0.runtime != nil }.count)")
+            }
         }
         let elapsed = start.duration(to: .now)
         try? await Task.sleep(for: .seconds(2))
         log("cycle: \(count) open/close in \(ms(elapsed)), footprint \(baseline) → \(footprint())")
         try? await Task.sleep(for: .seconds(10))
-        log("  10 s later: \(footprint())")
+        log("  10 s later: \(footprint()), \(heapSummary()), runtimes alive \(closed.filter { $0.runtime != nil }.count)")
+    }
+
+    /// malloc's bytes in use and held (all zones), and the thread count: in-use
+    /// that keeps rising is a leak; held well above in-use is the allocator
+    /// keeping freed pages.
+    static func heapSummary() -> String {
+        var stats = malloc_statistics_t()
+        malloc_zone_statistics(nil, &stats)
+        var threads: thread_act_array_t?
+        var threadCount: mach_msg_type_number_t = 0
+        if task_threads(mach_task_self_, &threads, &threadCount) == KERN_SUCCESS, let threads {
+            for i in 0..<Int(threadCount) { mach_port_deallocate(mach_task_self_, threads[i]) }
+            vm_deallocate(mach_task_self_, vm_address_t(UInt(bitPattern: threads)), vm_size_t(Int(threadCount) * MemoryLayout<thread_t>.stride))
+        }
+        return "malloc in use \(stats.size_in_use >> 20) MB of \(stats.size_allocated >> 20) MB, threads \(threadCount)"
     }
 
     // MARK: gadg.at

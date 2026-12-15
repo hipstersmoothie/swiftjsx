@@ -420,11 +420,14 @@ Every one of these is something the manifest asks for and the user grants per ap
   newer language features, the options are a WebAssembly build (unmeasured, and JSC on
   iOS interprets WebAssembly) or living with the gap.
 - **Host memory after closing apps** stays ~50–65 MB above launch on the phone (27 MB at
-  launch, 92 MB right after opening and closing three apps, 79 MB 10 s later), and
-  doesn't keep growing over 40 open/close cycles (100 → 136 MB, 128 MB 10 s later, with
-  swings to 243 MB while JSC collects; rerun 2026-12-14). Per-guest image caches (M2) didn't
-  change it much, so it's likely JSC/malloc keeping freed pages; worth a closer look before
-  widgets and extensions share the budget.
+  launch, 92 MB right after opening and closing three apps, 79 MB 10 s later). **Not a
+  leak** (200-cycle rerun, 2026-12-14): every closed runtime is freed (at most the last
+  one or two are still alive when sampled), threads stay at 10, and footprint at the same
+  point of JSC's collection cycle is flat from cycle 40 to 180 (75 MB, or 179 MB just
+  before a collection). The earlier "100 → 136 MB" was two samples at different points
+  of that cycle. What remains is JSC/malloc keeping freed pages: malloc has 418 MB
+  allocated but only 40 MB in use after a collection. Worth trimming (a malloc pressure
+  relief after closing) before widgets and extensions share the budget.
 - **Widget extension memory: settled.** Widgets don't run JavaScript (the host renders
   them ahead of time); the extension links SwiftJSX only to draw trees. On the iPhone 15
   Pro Max (Release) it uses **10.6 MB, peak 12.5 MB**, drawing the Todos widget, against

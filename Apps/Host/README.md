@@ -127,3 +127,4 @@ iPhone 15 Pro Max (no JIT), first run:
 | Each scripted turn (build + hot update + type check) | 0.16–0.22 s (build 79–138 ms, check 71–80 ms) |
 | Memory | 25 MB at launch; 57–87 MB with a small app open, 262 MB with recipes (images); 164–198 MB in the create screen; ~90–100 MB after closing |
 | 40 open/close cycles | 25 s; 98 → 115 MB (no steady growth) |
+| 200 cycles (`--cycle 200`, logs malloc, threads, runtimes still alive) | flat: 75 MB after each collection, 179 MB before one; closed runtimes freed; 10 threads |
