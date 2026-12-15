@@ -174,8 +174,10 @@ extension JSXRuntime {
     /// rendered and gone quiet (no commit for `settle`), and returns what it
     /// rendered. For widgets, share previews and tests. Throws if the app
     /// reports an error or renders nothing within `timeout`.
+    /// `sceneSnapshots`: draw each `<Scene3D>` offscreen at its frame (or this
+    /// size) into its `snapshot` prop, for places that can't run RealityKit (widgets).
     public static func renderHeadless(app: String, guest: GuestPolicy? = nil, settle: Duration = .milliseconds(150),
-                                      timeout: Duration = .seconds(5)) async throws -> ViewTreeNode {
+                                      timeout: Duration = .seconds(5), sceneSnapshots: CGSize? = nil) async throws -> ViewTreeNode {
         let runtime = guest.map { JSXRuntime(guest: $0) } ?? JSXRuntime()
         defer { runtime.close() }
         runtime.load(app: app)
@@ -183,7 +185,8 @@ extension JSXRuntime {
         while ContinuousClock.now < deadline {
             if let error = runtime.error { throw HeadlessRenderError.appError(error) }
             if let last = runtime.lastCommit, last.duration(to: .now) >= settle {
-                return runtime.viewTree()
+                guard let size = sceneSnapshots else { return runtime.viewTree() }
+                return runtime.viewTree().withSnapshots(await runtime.sceneSnapshots(fallback: size))
             }
             try await Task.sleep(for: .milliseconds(10))
         }

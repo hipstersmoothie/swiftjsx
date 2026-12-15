@@ -164,7 +164,8 @@ public enum WidgetRenderer {
         let policy = app.manifest.policy(storageDirectory: storage.dataDirectory(for: app))
         let root: ViewTreeNode
         do {
-            root = try await JSXRuntime.renderHeadless(app: bundle, guest: policy, timeout: timeout)
+            root = try await JSXRuntime.renderHeadless(app: bundle, guest: policy, timeout: timeout,
+                                                        sceneSnapshots: CGSize(width: size.width, height: size.height))
         } catch {
             throw WidgetRenderError.render(String(describing: error))
         }

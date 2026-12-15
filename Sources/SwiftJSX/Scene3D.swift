@@ -73,6 +73,8 @@ final class SceneModel {
     /// Turntable angle in radians, and degrees per second it turns by itself.
     var turn: Float = 0
     var autoRotate: Float = 0
+    /// USDZ models still downloading.
+    private(set) var loadingModels = 0
     /// Syncs done, for tests and measuring.
     private(set) var syncs = 0
 
@@ -305,7 +307,9 @@ final class SceneModel {
         if let refusal = runtime?.loadRefusal(url) { return warn(node.id, refusal) }
         let fit = node.double("fit").map(Float.init)
         let id = node.id
+        loadingModels += 1
         Task { [weak self, weak entity = entry.entity] in
+            defer { self?.loadingModels -= 1 }
             do {
                 let (download, _) = try await URLSession.shared.download(from: url)
                 let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "." + (url.pathExtension.isEmpty ? "usdz" : url.pathExtension))
@@ -545,6 +549,12 @@ final class SceneModel {
 
     // MARK: Environment lighting
 
+    /// Sets the environment light and waits for it (snapshots).
+    func loadEnvironment(_ name: String) async {
+        environmentName = name
+        await setEnvironment(name)
+    }
+
     private func setEnvironment(_ name: String) async {
         guard name != "none" else {
             lighting.components.remove(ImageBasedLightComponent.self)
@@ -679,11 +689,32 @@ struct Scene3DHost: View {
     var body: some View {
         let controls = node.string("controls") ?? "orbit"
         let ar = node.bool("ar")
-        if ar && !(runtime?.guest.map { $0.capabilities.contains(.camera) } ?? true) {
+        if runtime == nil {
+            // A widget: no RealityKit there, so the picture taken when it was rendered.
+            snapshot
+        } else if ar && !(runtime?.guest.map { $0.capabilities.contains(.camera) } ?? true) {
             unavailable("AR needs the \"camera\" permission in manifest.json.")
         } else {
             scene(controls: controls, ar: ar)
         }
+    }
+
+    @ViewBuilder
+    private var snapshot: some View {
+        if let url = node.string("snapshot"), let comma = url.firstIndex(of: ","),
+           let data = Data(base64Encoded: String(url[url.index(after: comma)...])), let image = platformImage(data) {
+            image.resizable().scaledToFill()
+        } else {
+            Color.clear
+        }
+    }
+
+    private func platformImage(_ data: Data) -> Image? {
+        #if canImport(UIKit)
+        UIImage(data: data).map { Image(uiImage: $0) }
+        #else
+        NSImage(data: data).map { Image(nsImage: $0) }
+        #endif
     }
 
     private func unavailable(_ text: String) -> some View {
