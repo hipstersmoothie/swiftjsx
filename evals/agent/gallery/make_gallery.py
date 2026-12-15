@@ -3,8 +3,8 @@
 
     python3 evals/agent/gallery/make_gallery.py [left-results.json right-results.json]
 
-Exports each app from the results files as a mini-app (with sample data for the
-ones that start empty), runs the host app in the booted simulator with
+Exports each app from the results files as a mini-app (its own manifest, and
+sample records in its own data types for the ones that start empty), runs the host app in the booted simulator with
 --gallery (it opens each one and screenshots it, empty and seeded), then
 composes one PNG per prompt plus an overview (compose.swift). Needs the host
 app built for the simulator (/tmp/host-dd, see Apps/Host/README.md).
@@ -14,14 +14,15 @@ from datetime import date, datetime, timedelta, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RESULTS = os.path.join(HERE, "..", "results")
-LEFT = "claude-opus-5-5-2026-12-14T233842Z.json"
-RIGHT = "deepseek_deepseek-v4.1-flash-2026-12-14T233443Z.json"
+LEFT = "claude-opus-5-5-2026-12-15T054947Z.json"
+RIGHT = "deepseek_deepseek-v4.1-flash-2026-12-15T054403Z.json"
 WORK = "/tmp/gadgat-gallery"
 APP = "/tmp/host-dd/Build/Products/Debug-iphonesimulator/Host.app"
 BUNDLE = "at.gadg.app"
 
 def iso(days, hour=12):
-    d = datetime.now(timezone.utc).replace(hour=hour, minute=0, second=0, microsecond=0) + timedelta(days=days)
+    # Noon (local time) `days` from today, in UTC.
+    d = (datetime.now().astimezone().replace(hour=hour, minute=0, second=0, microsecond=0) + timedelta(days=days)).astimezone(timezone.utc)
     return d.strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
 def day(days):
@@ -35,50 +36,110 @@ EXPENSES = [(12.5, "Food", "Lunch", 0), (45.0, "Transport", "Train pass", -1), (
             (120.0, "Bills", "Electricity", -4), (18.0, "Fun", "Cinema", -6)]
 EVENTS = [("Mom's birthday", 9), ("Summer vacation", 58), ("Concert", 23)]
 
-def habit_days(n):
-    return [day(-i) for i in range(n)]
+HABITS = [("water", 6), ("reading", 3), ("exercise", 1)]
 
-# localStorage (key → JSON string) per model and prompt, in each app's own shape.
-def seeds(side):
-    opus = side == "left"
-    s = {}
-    s["todo"] = {"tasks": [{"id": uid(), "title": t, "done": d} for t, d in TODOS]}
-    if opus:
-        s["habit-streaks"] = {"habitLog": {"water": habit_days(6), "reading": habit_days(3), "exercise": habit_days(1)[1:] + [day(-2)]}}
-        s["expenses"] = {"expenses": {"state": {"expenses": [
-            {"id": uid(), "amount": a, "category": c, "note": n, "date": iso(o)} for a, c, n, o in EXPENSES]}, "version": 0}}
-        s["countdown"] = {"events": [{"id": uid(), "name": n, "date": iso(d)} for n, d in EVENTS]}
-    else:
-        log = {}
-        for habit, n in [("water", 6), ("reading", 3)]:
-            for d in habit_days(n): log[f"{habit}:{d}"] = True
-        log[f"exercise:{day(-1)}"] = True
-        s["habit-streaks"] = {"habits": log}
-        s["expenses"] = {"expenses-v1": {"state": {"expenses": [
-            {"id": uid(), "title": n, "amount": a, "categoryId": c.lower(), "date": iso(o)} for a, c, n, o in EXPENSES]}, "version": 0}}
-        colors = ["pink", "orange", "purple"]
-        symbols = ["gift.fill", "sun.max.fill", "music.note"]
-        s["countdown"] = {"countdowns": [{"id": uid(), "title": n, "date": iso(d), "color": colors[i], "symbol": symbols[i]}
-                                         for i, (n, d) in enumerate(EVENTS)]}
-    return {k: {key: json.dumps(v) for key, v in kv.items()} for k, kv in s.items()}
+def now_iso():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
+def default(schema):
+    t = schema.get("type")
+    if t == "string": return now_iso() if schema.get("format") == "datetime" else ""
+    if t == "integer": return schema.get("minimum", 0)
+    if t == "boolean": return False
+    if t == "array": return []
+    if t == "object": return {}
+    return None
+
+def complete(value, schema):
+    """`value` plus defaults for required fields it lacks, minus fields the type doesn't have."""
+    props = schema.get("properties", {})
+    out = {k: v for k, v in value.items() if k in props and v is not None}
+    for k in schema.get("required", []):
+        if k not in out: out[k] = default(props.get(k, {}))
+    return out
+
+def find_type(data, *need):
+    """The record type whose properties include all of `need` (each a name or a tuple of alternatives)."""
+    for name, schema in data.items():
+        props = schema.get("properties", {})
+        picked = {}
+        for n in need:
+            options = n if isinstance(n, tuple) else (n,)
+            hit = next((o for o in options if o in props), None)
+            if hit is None: break
+            picked[options[0]] = hit
+        else:
+            return name, schema, picked
+    return None, None, None
+
+def categories(source):
+    """The app's own categories: [(id or name, name)]."""
+    found = re.findall(r'\{\s*id:\s*"([^"]+)",\s*name:\s*"([^"]+)"', source)
+    if found: return found
+    return [(n, n) for n in re.findall(r'\{\s*name:\s*"([^"]+)"', source)]
+
+def category_value(ours, theirs):
+    for value, name in theirs:
+        if name.lower() == ours.lower(): return value
+    if ours == "Food":
+        for value, name in theirs:
+            if name.lower() in ("dining", "groceries", "food & drink", "restaurants"): return value
+    return theirs[-1][0] if theirs else ours
+
+# Records (useCollection) for the apps that start empty, in each app's own types:
+# { type: [{ id?, value }] }, or None when its types don't fit the sample.
+def seed_records(pid, manifest, source):
+    data = manifest.get("data") or {}
+    if pid == "todo":
+        name, schema, f = find_type(data, ("title", "name", "text"), ("done", "completed", "isDone"))
+        if not name: return None
+        return {name: [{"value": complete({f["title"]: t, f["done"]: d, "createdAt": iso(-i)}, schema)} for i, (t, d) in enumerate(TODOS)]}
+    if pid == "expenses":
+        name, schema, f = find_type(data, ("amountCents", "cents", "amount"), "category")
+        if not name: return None
+        theirs = categories(source)
+        cents = f["amountCents"] in ("amountCents", "cents") or schema["properties"][f["amountCents"]].get("type") == "integer"
+        return {name: [{"value": complete({f["amountCents"]: round(a * 100) if cents else a, "category": category_value(c, theirs),
+                                           "note": n, "title": n, "date": iso(o)}, schema)} for a, c, n, o in EXPENSES]}
+    if pid == "countdown":
+        name, schema, f = find_type(data, ("name", "title"), ("date", "when", "target"))
+        if not name: return None
+        return {name: [{"value": complete({f["name"]: n, f["date"]: iso(d), "createdAt": now_iso()}, schema)} for n, d in EVENTS]}
+    if pid == "habit-streaks":
+        name, schema, f = find_type(data, ("habit", "habitId"), ("day", "date"))
+        if not name: return None
+        sep = "-" if "${habit}-${" in source else ":" if "${habit}:${" in source else None
+        out = []
+        for habit, n in HABITS:
+            for d in [day(-i) for i in range(n)] if habit != "exercise" else [day(-1)]:
+                record = {"value": complete({f["habit"]: habit, f["day"]: d}, schema)}
+                if sep: record["id"] = f"{habit}{sep}{d}"
+                out.append(record)
+        return {name: out}
+    return None
 
 def export(results, side, out):
     meta = []
-    seed = seeds(side)
     for r in results["results"]:
         name = f"{r['id']}-{side}"
         folder = os.path.join(out, name)
         os.makedirs(os.path.join(folder, "source"))
-        for path, text in r["files"].items():
+        files = {k: v for k, v in r["files"].items() if k != "manifest.json"}
+        for path, text in files.items():
             target = os.path.join(folder, "source", path)
             os.makedirs(os.path.dirname(target), exist_ok=True)
             open(target, "w").write(text)
-        hosts = sorted(set(re.findall(r"https://([a-z0-9.-]+)", "\n".join(r["files"].values()))))
-        manifest = {"id": f"eval.{side}.{r['id']}", "name": r["id"], "main": "App.tsx", "network": hosts,
-                    "icon": {"symbol": "app", "color": "blue"}}
+        source = "\n".join(files.values())
+        # The app's own manifest (its data types, lexicons, hosts) when the run saved it.
+        manifest = json.loads(r["files"]["manifest.json"]) if "manifest.json" in r["files"] else {
+            "network": sorted(set(re.findall(r"https://([a-z0-9.-]+)", source))), "icon": {"symbol": "app", "color": "blue"}}
+        manifest.update({"id": f"eval.{side}.{r['id']}", "name": r["id"], "main": manifest.get("main", "App.tsx")})
         json.dump(manifest, open(os.path.join(folder, "manifest.json"), "w"), indent=2)
-        if r["id"] in seed:
-            json.dump(seed[r["id"]], open(os.path.join(folder, "seed.json"), "w"))
+        records = seed_records(r["id"], manifest, source)
+        if records:
+            json.dump(records, open(os.path.join(folder, "seed-data.json"), "w"))
+        elif r["id"] in ("todo", "expenses", "countdown", "habit-streaks"):
+            print(f"{name}: its data types don't fit the sample, so no seeded screenshot")
         meta.append({"id": r["id"], "side": side, "cost": r["cost"], "calls": r["steps"], "passed": r["passed"]})
     return meta
 
