@@ -64,3 +64,4 @@ export {
   ai, useAIAvailability, recognizeText, scanBarcodes, classifyImage, detectFaces, removeBackground,
   type AIAvailability, type GenerateOptions, type Schema, type Chat, type ImageRegion,
 } from "./intelligence";
+export { Scene2D, Sprite, Shape2D, Label2D, Particles2D, Group2D, type Vec2, type Physics2D, type Contact2D } from "./scene2d";

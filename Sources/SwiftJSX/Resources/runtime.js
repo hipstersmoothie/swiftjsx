@@ -15803,7 +15803,7 @@
                 if (hook == null) {
                   return;
                 }
-                var _ref = options || {}, _ref$host = _ref.host, host5 = _ref$host === void 0 ? "localhost" : _ref$host, nativeStyleEditorValidAttributes = _ref.nativeStyleEditorValidAttributes, _ref$path = _ref.path, path = _ref$path === void 0 ? "" : _ref$path, _ref$useHttps = _ref.useHttps, useHttps = _ref$useHttps === void 0 ? false : _ref$useHttps, _ref$port = _ref.port, port = _ref$port === void 0 ? 8097 : _ref$port, websocket = _ref.websocket, _ref$resolveRNStyle = _ref.resolveRNStyle, resolveRNStyle = _ref$resolveRNStyle === void 0 ? null : _ref$resolveRNStyle, _ref$retryConnectionD = _ref.retryConnectionDelay, retryConnectionDelay = _ref$retryConnectionD === void 0 ? 2e3 : _ref$retryConnectionD, _ref$isAppActive = _ref.isAppActive, isAppActive = _ref$isAppActive === void 0 ? function() {
+                var _ref = options || {}, _ref$host = _ref.host, host6 = _ref$host === void 0 ? "localhost" : _ref$host, nativeStyleEditorValidAttributes = _ref.nativeStyleEditorValidAttributes, _ref$path = _ref.path, path = _ref$path === void 0 ? "" : _ref$path, _ref$useHttps = _ref.useHttps, useHttps = _ref$useHttps === void 0 ? false : _ref$useHttps, _ref$port = _ref.port, port = _ref$port === void 0 ? 8097 : _ref$port, websocket = _ref.websocket, _ref$resolveRNStyle = _ref.resolveRNStyle, resolveRNStyle = _ref$resolveRNStyle === void 0 ? null : _ref$resolveRNStyle, _ref$retryConnectionD = _ref.retryConnectionDelay, retryConnectionDelay = _ref$retryConnectionD === void 0 ? 2e3 : _ref$retryConnectionD, _ref$isAppActive = _ref.isAppActive, isAppActive = _ref$isAppActive === void 0 ? function() {
                   return true;
                 } : _ref$isAppActive, onSettingsUpdated = _ref.onSettingsUpdated, _ref$isReloadAndProfi = _ref.isReloadAndProfileSupported, isReloadAndProfileSupported = _ref$isReloadAndProfi === void 0 ? getIsReloadAndProfileSupported() : _ref$isReloadAndProfi, isProfiling = _ref.isProfiling, onReloadAndProfile2 = _ref.onReloadAndProfile, onReloadAndProfileFlagsReset2 = _ref.onReloadAndProfileFlagsReset;
                 var protocol = useHttps ? "wss" : "ws";
@@ -15829,7 +15829,7 @@
                   }
                 }
                 var messageListeners = [];
-                var uri = protocol + "://" + host5 + ":" + port + prefixedPath;
+                var uri = protocol + "://" + host6 + ":" + port + prefixedPath;
                 var ws = websocket ? websocket : new window.WebSocket(uri);
                 ws.onclose = handleClose;
                 ws.onerror = handleFailed;
@@ -34922,11 +34922,11 @@ Content-Type: ${value.type || "application/octet-stream"}\r
   var import_react_devtools_core = __toESM(require_backend(), 1);
   (0, import_react_devtools_core.initialize)();
   var connected = false;
-  globalThis.__swiftjsx_connectDevTools = (host5, port = 8097) => {
+  globalThis.__swiftjsx_connectDevTools = (host6, port = 8097) => {
     if (connected) return;
     connected = true;
     (0, import_react_devtools_core.connectToDevTools)({
-      host: host5,
+      host: host6,
       port,
       retryConnectionDelay: 3e3
     });
@@ -34989,11 +34989,13 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     Grid: () => Grid,
     GridRow: () => GridRow,
     Group: () => Group,
+    Group2D: () => Group2D,
     HStack: () => HStack,
     HostInstance: () => HostInstance,
     IconTile: () => IconTile,
     Image: () => Image,
     Label: () => Label,
+    Label2D: () => Label2D,
     LabeledContent: () => LabeledContent,
     LabeledContentLabel: () => LabeledContentLabel,
     LazyHStack: () => LazyHStack,
@@ -35023,6 +35025,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     PageIndicator: () => PageIndicator,
     Pager: () => Pager,
     Particles: () => Particles,
+    Particles2D: () => Particles2D,
     Path: () => Path,
     Picker: () => Picker,
     PickerHost: () => PickerHost,
@@ -35037,12 +35040,14 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     RoundedRectangle: () => RoundedRectangle,
     RuleMark: () => RuleMark,
     SafeAreaInset: () => SafeAreaInset,
+    Scene2D: () => Scene2D,
     Scene3D: () => Scene3D,
     Screen: () => Screen,
     ScrollView: () => ScrollView,
     Section: () => Section,
     SectionFooter: () => SectionFooter,
     SectionHeader: () => SectionHeader,
+    Shape2D: () => Shape2D,
     ShareLink: () => ShareLink,
     Sheet: () => Sheet,
     SheetHost: () => SheetHost,
@@ -35050,6 +35055,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     Spacer: () => Spacer,
     Sphere: () => Sphere,
     SplitColumn: () => SplitColumn,
+    Sprite: () => Sprite,
     Stepper: () => Stepper,
     SwipeActions: () => SwipeActions,
     Tab: () => Tab,
@@ -35622,6 +35628,26 @@ Content-Type: ${value.type || "application/octet-stream"}\r
         const cb = nextCallback++;
         callbacks.set(cb, resolve);
         __native.command(this.id, "getTransform", null, cb);
+      });
+    }
+    /** 2D sprites only: adds this velocity (points/second, y down) to a dynamic body: `push([0, -600])` jumps. */
+    push(velocity) {
+      __native.command(this.id, "push2D", {
+        velocity
+      }, 0);
+    }
+    /** 2D sprites only: sets its velocity (points/second, y down): steering, stopping. */
+    setVelocity(velocity) {
+      __native.command(this.id, "setVelocity2D", {
+        velocity
+      }, 0);
+    }
+    /** 2D sprites only: where it is now, its rotation (degrees) and velocity. */
+    getState() {
+      return new Promise((resolve) => {
+        const cb = nextCallback++;
+        callbacks.set(cb, resolve);
+        __native.command(this.id, "getState2D", null, cb);
       });
     }
     /** @internal */
@@ -40986,6 +41012,15 @@ ${error.stack}` : String(error));
       uri
     });
   }
+
+  // js/scene2d.ts
+  var host5 = (tag) => tag;
+  var Scene2D = host5("Scene2D");
+  var Sprite = host5("Sprite");
+  var Shape2D = host5("Shape2D");
+  var Label2D = host5("Label2D");
+  var Particles2D = host5("Particles2D");
+  var Group2D = host5("Group2D");
 
   // cli/libraries.mjs
   var LIBRARIES = [

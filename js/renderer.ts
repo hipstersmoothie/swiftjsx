@@ -127,6 +127,22 @@ export class HostInstance {
       __native.command(this.id, "getTransform", null, cb);
     });
   }
+  /** 2D sprites only: adds this velocity (points/second, y down) to a dynamic body: `push([0, -600])` jumps. */
+  push(velocity: [number, number]): void {
+    __native.command(this.id, "push2D", { velocity }, 0);
+  }
+  /** 2D sprites only: sets its velocity (points/second, y down): steering, stopping. */
+  setVelocity(velocity: [number, number]): void {
+    __native.command(this.id, "setVelocity2D", { velocity }, 0);
+  }
+  /** 2D sprites only: where it is now, its rotation (degrees) and velocity. */
+  getState(): Promise<{ position: [number, number]; rotation: number; velocity: [number, number] } | null> {
+    return new Promise((resolve) => {
+      const cb = nextCallback++;
+      callbacks.set(cb, resolve as (v: unknown) => void);
+      __native.command(this.id, "getState2D", null, cb);
+    });
+  }
   /** @internal */ _measureInWindow(): Promise<Frame> {
     return new Promise((resolve) => {
       const cb = nextCallback++;

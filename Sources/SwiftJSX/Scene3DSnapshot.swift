@@ -85,9 +85,12 @@ extension JSXRuntime {
     /// Snapshots of every `<Scene3D>` showing, by node id, as PNG data URLs.
     func sceneSnapshots(fallback: CGSize) async -> [Int: String] {
         var result: [Int: String] = [:]
-        func scenes(_ node: Node) -> [Node] { (node.type == "Scene3D" ? [node] : []) + node.children.flatMap(scenes) }
+        func scenes(_ node: Node) -> [Node] { (node.type == "Scene3D" || node.type == "Scene2D" ? [node] : []) + node.children.flatMap(scenes) }
         for scene in scenes(tree.root).prefix(4) {
-            if let png = await SceneSnapshot.png(scene, runtime: self, size: SceneSnapshot.size(of: scene, fallback: fallback)) {
+            let size = SceneSnapshot.size(of: scene, fallback: fallback)
+            let png = scene.type == "Scene2D" ? await Scene2DSnapshot.png(scene, runtime: self, size: size)
+                : await SceneSnapshot.png(scene, runtime: self, size: size)
+            if let png {
                 result[scene.id] = "data:image/png;base64," + png.base64EncodedString()
             }
         }

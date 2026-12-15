@@ -259,6 +259,8 @@ public final class JSXRuntime {
     @ObservationIgnored lazy var cameras = CameraRegistry()
     /// `<Scene3D>`s that are showing, for entity refs (`applyImpulse`, `getTransform`).
     @ObservationIgnored var scenes = NSHashTable<SceneModelBox>.weakObjects()
+    /// `<Scene2D>`s that are showing, for sprite refs (`push`, `setVelocity`, `getState`).
+    @ObservationIgnored var scenes2D = NSHashTable<Scene2DBox>.weakObjects()
     /// Stills of scenes for offscreen drawing (`prepareStillScenes`), by node id.
     @ObservationIgnored var stillScenes: [Int: String] = [:]
     /// AsyncStorage: the guest's own folder, or the app's.
@@ -436,6 +438,13 @@ public final class JSXRuntime {
             // VoiceOver reads it out (a toast, a finished upload).
             AccessibilityNotification.Announcement(args["text"] as? String ?? "").post()
             engine.resolve(callback: callback, value: NSNull())
+        case "push2D", "setVelocity2D", "getState2D":
+            let scene = scenes2D.allObjects.compactMap(\.model).first { $0.sprite(for: node.id) != nil }
+            switch name {
+            case "push2D": engine.resolve(callback: callback, value: scene?.push(node.id, Scene2DModel.vector(args["velocity"]) ?? .zero) ?? false)
+            case "setVelocity2D": engine.resolve(callback: callback, value: scene?.setVelocity(node.id, Scene2DModel.vector(args["velocity"]) ?? .zero) ?? false)
+            default: engine.resolve(callback: callback, value: scene?.state(of: node.id) ?? NSNull())
+            }
         case "applyImpulse", "getTransform":
             let scene = scenes.allObjects.compactMap(\.model).first { $0.entity(for: node.id) != nil }
             if name == "applyImpulse" {
