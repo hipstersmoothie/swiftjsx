@@ -365,8 +365,9 @@ Every one of these is something the manifest asks for and the user grants per ap
 | Home Screen | No real icons for guests; widgets and Shortcuts are the way onto the Home Screen. |
 | Spotlight | **Built (M5), gadgets.** Every gadget in the library is indexed (`GadgetEntity` as an `IndexedEntity`, re-indexed when the library changes), found by name and description; opening a result runs "Open Gadget" (an `OpenIntent`). Checked in the simulator by querying the app's index (`--spotlight Hacker` finds Hacker News); opening one from Spotlight is still to try on the phone. **Items inside gadgets:** `useSearchableItems([{ id, title, subtitle?, keywords? }])` replaces the gadget's items in the phone's index (at most 500, `CSSearchableItem`s in a per-gadget domain, removed with the gadget); picking one opens the gadget and calls its `useOpenedItem(id => …)`. Todos indexes its open todos and opens a todo's details (tested headless; opening from real Spotlight is to try on the phone). |
 | Share extension | **Built (M5).** A gadget declares `shareTarget` (title, accepts `text`/`url`) and exports `shareTarget = defineShareTarget(({ url, text, title }) => …)`. The share extension (`Apps/Host/Share`, text, web URLs and pages) lists the gadgets that take that kind of item (from the App Group) and queues the item in the App Group; it never runs JS. The app hands queued items to the gadget headless (`ShareRunner`, 0.17 s) at launch, when it comes to the foreground, and in the background refresh, then saves and redraws widgets. So a share lands the next time gadg.at runs, not at once. Todos takes links and text into its Inbox; a UI test shares a link from the simulator's share sheet and finds it in Todos. |
-| Background | `BGTaskScheduler` refresh calling a guest's `background` handler, within iOS's limits. |
-| Camera, photos, contacts, calendar, health | New curated engine APIs as apps need them, each behind a permission. |
+| Background | **Built.** A gadget declares `"background": { "minutes": 15…1440 }` and exports `background = defineBackground(async () => …)`. The host runs due handlers headless in the gadget's sandbox in the same `BGAppRefreshTask` as widget timelines (soonest due first, 8 s each, 20 s in all), saves storage and redraws widgets; the refresh is scheduled for the earlier of the widgets' and the handlers' due times. iOS decides when it really runs. The install sheet says how often it may run. `--background <id>` runs one in the simulator. |
+| Camera, photos, contacts, calendar, health | **Built, system pickers first.** `pickPhotos` (PHPicker), `pickContact` (the contact picker) and `addEvent` (the event editor) need no permission: the user picks. Behind manifest permissions, shown in the install sheet and refused by the runtime otherwise: `camera` (`takePhoto`, `<CameraView>` with `ref.capturePhoto()`, and AR), `photos` (`savePhoto`), `contacts` (`getContacts`, the whole address book), `calendar` (`getEvents`), `health` (`health.total/daily/samples/workouts` for steps, distance, energy, heart rate, sleep, workouts; `health.save` for water and similar). Photos come back as JPEG data URLs, sized down. HealthKit needs its capability on the App ID (Next session). |
+| 3D and 2.5D | **Built.** `<Scene3D>` is RealityKit as JSX (react-three-fiber in spirit): Box, Sphere, Plane, Cylinder, Cone, Text3D, Model (USDZ by URL, under the network policy), Group, Light, Particles (confetti, sparkles, fire, fireworks, snow…); PBR materials; physics with `applyImpulse` on refs; taps and drags on entities; orbit or turntable controls (our own orbit: RealityKit's built-in one put the camera inside the scene); lighting presets as generated image-based light; entities animated every frame by worklets; `ar` mode on the camera permission. For ordinary views: `rotateX`/`rotateY` with `perspective`, `useDeviceMotion()` (CoreMotion into a shared value, read by worklets in the same frame), the `effect` prop with built-in Metal shaders (holographic, ripple, wave, noise, pixelate, chromatic, shine, plus glow), `<MeshGradient>` and `playHaptics` (Core Haptics patterns). Shaders are precompiled per SDK (`scripts/build-shaders.sh`); gadgets can't bring shader source, because SwiftUI only loads precompiled libraries and crashes on a runtime-compiled one. Simulator: 50 physics bodies, three particle emitters and an animated entity at 60 fps on the main thread, 117 MB for the whole app; the effects page at 59 fps once its shaders are compiled (first use hitches). Widgets show a still picture of a scene, rendered offscreen with `RealityRenderer` when the timeline is rendered (physics doesn't run in it); Live Activities don't (their 4 KB budget has no room for an image). |
 
 ### 8. Data on atproto (M6)
 
@@ -586,7 +587,9 @@ Next:
    `-allowProvisioningUpdates` can't add capabilities. In the developer portal (or after
    signing Xcode in to team PP9G8NL7E7): Associated Domains on `at.gadg.app` (universal
    links), and the App Group `group.at.gadg.app` on `at.gadg.app` and
-   `at.gadg.app.widgets` (widgets with real data on a device). Then build with
+   `at.gadg.app.widgets` (widgets with real data on a device), and **HealthKit** on
+   `at.gadg.app` (the entitlements already ask for it; gadgets with the `health`
+   permission need it). Then build with
    `GADGAT_ENTITLEMENTS=Host.entitlements GADGAT_WIDGET_ENTITLEMENTS=Widgets/Widgets.entitlements`.
 3. **On the phone: done** (2026-12-14). Agent eval 10/10 with DeepSeek for $0.064, peak
    212 MB (`evals/agent/README.md`); the retained-memory rerun (Risks); widget extension
@@ -603,9 +606,15 @@ Next:
 5. **M5 rest, built** (2026-12-15): Live Activities (Recipes' timers), Spotlight for items
    inside gadgets (Todos), the share extension (Todos' Inbox) and Control Center toggles
    (Habits' water), all in §7. The agent declares them with `set_manifest` and has docs
-   topics for each. The example mini-apps use `useCollection` (M6 follow-up done). Left in
-   M5: a gadget's `background` handler; camera, photos, contacts, calendar and health APIs
-   as apps need them.
+   topics for each. The example mini-apps use `useCollection` (M6 follow-up done).
+   **Then** (2026-12-15) the missing OS pieces and 3D: a gadget's `background` handler;
+   photos, camera, contacts, calendar and Health (system pickers free, the rest behind
+   permissions); `<Scene3D>` on RealityKit with physics, particles, AR and widget
+   snapshots; 2.5D for ordinary views (tilts, `useDeviceMotion`, Metal shader effects,
+   `<MeshGradient>`, `playHaptics`). The agent has docs topics "device", "background",
+   "3d" and "effects", templates `object-viewer` and `physics-toy`, and eval prompts
+   `dice-3d`, `ar-plant`, `holo-card`, `photo-journal` and `steps` (§7,
+   `evals/agent/README.md`).
 6. **On the phone, when Andrew's around** (after the App Group is on, for the first three):
    tap a widget button; let a background refresh happen (or trigger it from Xcode, see
    `Apps/Host/README.md`); add the Control Center control and tap it; run "Run Gadget
@@ -613,3 +622,11 @@ Next:
    for a gadget in Spotlight and open it; start a Recipes timer and see it on the Lock
    Screen and in the Dynamic Island; search for a todo and open it; share a link from
    Safari to Todos; add the "Gadget Toggle" control for Habits and flip it.
+   For the new pieces:
+   - Run a background handler (`--background <id>`, or let iOS do it).
+   - Pick a photo, a contact and an event, and take a photo with `<CameraView>`.
+   - Read today's steps once HealthKit is on.
+   - Open the `physics-toy` and `object-viewer` templates and watch frame rate and memory (50 bodies with particles ran at 60 fps in the simulator).
+   - Place the AR plant on a desk.
+   - Tilt the holographic card.
+   - Feel the haptic presets.

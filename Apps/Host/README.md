@@ -148,7 +148,9 @@ xcrun devicectl device copy from --device <udid> --domain-type appDataContainer 
   control would, and logs the new state.
 - `--gallery …`: screenshots for `evals/agent/gallery/make_gallery.py`; a
   `seed-data.json` next to the app (`{ "<type>": [{ "id"?, "value" }] }`) is put in its
-  data store first.
+  data store first. Each app's main-thread frame rate, hitches and memory go to the log.
+- `--background <gadget id>`: runs the gadget's background handler now, as the
+  background refresh would, and logs what happened.
 - `--background-refresh`: runs what the background refresh task runs (every widget
   again, then schedules the next) and logs how long it took. The simulator can't
   schedule the real task (`BGTaskSchedulerErrorDomain` 1); on the phone, background the
