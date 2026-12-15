@@ -246,11 +246,16 @@ enum Automation {
         guard let running = await library.open(app) else { log("gallery: \(name) didn't open: \(library.alert ?? "")"); return }
         _ = await until { running.runtime.lastCommit != nil || running.runtime.error != nil }
         // Sheet animation, fonts, images and network (weather).
-        try? await Task.sleep(for: .seconds(4))
+        try? await Task.sleep(for: .seconds(2))
+        // Main-thread frames over the last 2 s (animations, 3D syncs), and memory with it open.
+        let meter = FrameMeter()
+        try? await Task.sleep(for: .seconds(2))
+        let frames = meter.stop()
         if let png = running.runtime.screenshot() {
             try? png.write(to: out.appendingPathComponent("\(name).png"))
         }
         log("gallery: \(name) error: \(running.runtime.error ?? "none")")
+        log("gallery: \(name) \(frames), footprint \(footprint())")
         library.closeRunning()
         try? await Task.sleep(for: .seconds(1.2))
     }
@@ -618,5 +623,32 @@ enum Automation {
             $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
         }
         return result == KERN_SUCCESS ? "\(info.phys_footprint >> 20) MB" : "?"
+    }
+}
+
+/// Counts display frames on the main thread: the frame rate, and hitches
+/// (frames that took more than 1.5 refresh intervals).
+@MainActor
+final class FrameMeter: NSObject {
+    private var link: CADisplayLink?
+    private var times: [CFTimeInterval] = []
+
+    override init() {
+        super.init()
+        let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+
+    @objc private func tick(_ link: CADisplayLink) { times.append(link.timestamp) }
+
+    func stop() -> String {
+        link?.invalidate()
+        link = nil
+        guard let first = times.first, let last = times.last, times.count > 2 else { return "no frames" }
+        let gaps = zip(times.dropFirst(), times).map { $0 - $1 }
+        let typical = gaps.sorted()[gaps.count / 2]
+        let hitches = gaps.filter { $0 > typical * 1.5 }.count
+        return String(format: "%.0f fps, %d hitches", Double(times.count - 1) / (last - first), hitches)
     }
 }
