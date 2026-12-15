@@ -3,12 +3,13 @@
 import { useState } from "react";
 import {
   Navigator, useNavigation, useToday, format, withAnimation, Screen, ToolbarItem, List, Section, HStack, Text, Image, IconTile, Label,
-  Button, Spacer, SwipeActions, Alert, ContentUnavailable, type Color,
+  Button, Spacer, SwipeActions, Alert, ContentUnavailable, useSearchableItems, useOpenedItem, type Color,
 } from "swiftjsx";
 import { useTodos, useLists, deleteList, inScope, matchesSearch, smartLists, sortTodos, INBOX, type Scope, type TodoList } from "./store";
 import { TodosScreen } from "./TodosScreen";
 import { TodoRow } from "./TodoRow";
 import { NewListSheet } from "./NewListSheet";
+import { TodoDetail } from "./TodoDetail";
 
 export function TodosApp() {
   return (
@@ -30,6 +31,17 @@ function HomeScreen() {
   // list and the "presented" flag are separate state.
   const [deleting, setDeleting] = useState<TodoList | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+  // Open todos in Spotlight; opening one there shows it here.
+  useSearchableItems(
+    todos.filter((t) => !t.done).map((t) => ({
+      id: t.id,
+      title: t.title,
+      subtitle: [lists.find((l) => l.id === t.listId)?.name, t.due ? `due ${format.relativeDay(t.due)}` : null].filter(Boolean).join(" · "),
+      keywords: t.notes ? [t.notes] : [],
+    })),
+  );
+  useOpenedItem((id) => nav.push(<TodoDetail id={id} />));
 
   const remaining = (scope: Scope) => todos.filter((t) => !t.done && inScope(t, scope, today)).length;
   const open = (scope: Scope) => nav.push(<TodosScreen scope={scope} />);
@@ -182,4 +194,4 @@ function SearchResults({ query, scope, today }: { query: string; scope: SearchSc
 // The mini-app's root component (the host renders it), and its widgets.
 export default TodosApp;
 export { widgets } from "./Widgets";
-export { actions } from "./Actions";
+export { actions, shareTarget } from "./Actions";

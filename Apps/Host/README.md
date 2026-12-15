@@ -84,7 +84,7 @@ widget and size, and `extension.json`, the extension's own memory).
 
 - Simulator builds always have the App Group (the simulator doesn't check provisioning).
 - Device builds have it once the App IDs do: build with
-  `GADGAT_ENTITLEMENTS=Host.entitlements GADGAT_WIDGET_ENTITLEMENTS=Widgets/Widgets.entitlements`.
+  `GADGAT_ENTITLEMENTS=Host.entitlements GADGAT_WIDGET_ENTITLEMENTS=Widgets/Widgets.entitlements GADGAT_SHARE_ENTITLEMENTS=Share/Share.entitlements`.
   Until then the widget draws a bundled sample (the Todos widget) with its memory in red.
 - `--widgets` logs how long the timelines took and what the extension reported.
 - `HostUITests/WidgetUITests` adds the widget to the simulator's Home Screen through

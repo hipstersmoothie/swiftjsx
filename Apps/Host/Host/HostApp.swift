@@ -1,3 +1,4 @@
+import CoreSpotlight
 import SwiftJSX
 import SwiftJSXAgent
 import SwiftJSXAtproto
@@ -18,6 +19,12 @@ struct HostApp: App {
         // Widget buttons run here: the system may launch the app in the
         // background just for one, before any scene (or view) exists.
         // Control Center's controls run gadgets' actions here too.
+        SetGadgetToggleIntent.handler = { appID, toggle, on in
+            let library = Library.shared
+            guard let app = library.allApps.first(where: { $0.id == appID }) else { return }
+            try await library.widgets.setToggle(app: app, toggle: toggle, on: on, all: library.allApps)
+            if library.running?.app.id == appID { Task { await library.open(app) } }
+        }
         RunControlActionIntent.handler = { appID, action in
             _ = try await Library.shared.runAction(appID: appID, action: action, input: nil)
         }
@@ -40,14 +47,21 @@ struct HostApp: App {
         WindowGroup {
             LibraryView(library: library)
                 .task { await Automation.runIfRequested(library) }
+                .task { await library.deliverShared() }
                 // https://gadg.at/<did>/<group>/<rkey>, a universal link.
                 .onOpenURL { library.openLink($0) }
+                // A gadget's own item from Spotlight (`useSearchableItems`).
+                .onContinueUserActivity(CSSearchableItemActionType) { activity in
+                    if let id = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String { library.openSpotlightItem(id) }
+                }
                 .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                     if let url = activity.webpageURL { library.openLink(url) }
                 }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { library.widgets.scheduleRefresh() }
+            // Things shared to gadgets while the app was away.
+            if phase == .active { Task { await library.deliverShared() } }
         }
         // Widgets drawn again while the app isn't open (timelines that ran out,
         // data that changes with the date).
@@ -86,8 +100,8 @@ final class Library {
         didSet {
             guard oldValue !== running, let old = oldValue else { return }
             old.close()
-            // Its data may have changed: draw its widgets again.
-            if !old.app.manifest.widgets.isEmpty { widgets.refresh(apps: allApps, only: [old.app.id]) }
+            // Its data may have changed: draw its widgets (and read its toggles) again.
+            if old.app.reachesOS { widgets.refresh(apps: allApps, only: [old.app.id]) }
         }
     }
     /// Renders gadgets' widgets for the widget extension.
@@ -119,6 +133,7 @@ final class Library {
     /// The background refresh: every gadget's widgets again, then the next refresh.
     func refreshWidgetsInBackground() async {
         let start = ContinuousClock.now
+        await deliverShared()
         widgets.refresh(apps: allApps)
         await widgets.finish()
         widgets.scheduleRefresh()
@@ -147,8 +162,44 @@ final class Library {
         }
         Automation.log("action: \(appID) \(action) → \(result) in \(ContinuousClock.now - start)")
         if running?.app.id == appID { Task { await open(app) } }
-        if !app.manifest.widgets.isEmpty { widgets.refresh(apps: allApps, only: [appID]) }
+        if app.reachesOS { widgets.refresh(apps: allApps, only: [appID]) }
         return result
+    }
+
+    /// What was shared to gadgets from the share sheet (the extension's inbox).
+    let shareShelf = ShareShelf(appGroup: WidgetPublisher.appGroup)
+    private var deliveringShared = false
+
+    /// Hands each item waiting in the share inbox to its gadget's share handler
+    /// (at launch, coming to the front, and in the background refresh).
+    func deliverShared() async {
+        guard let shareShelf, !deliveringShared else { return }
+        let waiting = shareShelf.waiting()
+        guard !waiting.isEmpty else { return }
+        deliveringShared = true
+        defer { deliveringShared = false }
+        let compiler = GuestCompiler(mode: .production, cacheDirectory: storage.buildCache)
+        defer { compiler.close() }
+        var changed: Set<String> = []
+        for item in waiting {
+            defer { shareShelf.remove(item) }
+            guard let app = allApps.first(where: { $0.id == item.appID }) else {
+                Automation.log("share: \(item.appID) isn't installed any more")
+                continue
+            }
+            let start = ContinuousClock.now
+            do {
+                let said = try await ShareRunner.run(app, item: item, compiler: compiler, storage: storage)
+                Automation.log("share: \(app.id) → \(said) in \(ContinuousClock.now - start)")
+                changed.insert(app.id)
+            } catch {
+                Automation.log("share: \(app.id) failed: \(error)")
+                alert = "\(app.manifest.name) couldn't take what you shared: \(String(describing: error).prefix(200))"
+            }
+        }
+        if let open = running?.app, changed.contains(open.id) { Task { await self.open(open) } }
+        let withWidgets = changed.filter { id in allApps.first { $0.id == id }?.reachesOS == true }
+        if !withWidgets.isEmpty { widgets.refresh(apps: allApps, only: withWidgets) }
     }
 
     /// Every app in the library.
@@ -261,5 +312,23 @@ final class Library {
         }
         reload()
         widgets.refresh(apps: allApps, only: [])
+        GadgetSystem.shared.forgetItems(appID: app.id)
     }
+
+    /// A gadget's item was opened from Spotlight: open the gadget, which gets
+    /// the item through `useOpenedItem` (at launch, or now if it's open).
+    func openSpotlightItem(_ identifier: String) {
+        guard let (appID, _) = GadgetSystem.shared.open(identifier: identifier),
+              let app = allApps.first(where: { $0.id == appID }) else { return }
+        if running?.app.id == appID {
+            GadgetSystem.shared.deliverOpened(appID: appID, to: GadgetDataStore.at(storage.dataDirectory(for: app)))
+        } else {
+            Task { await open(app) }
+        }
+    }
+}
+
+extension MiniApp {
+    /// Whether it has widgets or toggles to redraw when its data changes.
+    var reachesOS: Bool { !manifest.widgets.isEmpty || !manifest.toggles.isEmpty }
 }

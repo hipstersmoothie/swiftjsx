@@ -16,5 +16,8 @@ export function HabitsApp() {
   );
 }
 
+// Its Control Center toggle (manifest.json "toggles").
+export { toggles } from "./Toggles";
+
 // The mini-app's root component (the host renders it).
 export default HabitsApp;

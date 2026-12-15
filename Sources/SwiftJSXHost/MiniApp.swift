@@ -54,6 +54,10 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
     public var actions: [ActionDeclaration]
     /// Live Activities it can start (each one also exported from `main`: `export const liveActivities`).
     public var liveActivities: [LiveActivityDeclaration]
+    /// On/off states it offers to Control Center (each one also exported from `main`: `export const toggles`).
+    public var toggles: [ToggleDeclaration]
+    /// What it takes from the share sheet, if anything (its `shareTarget` export handles it).
+    public var shareTarget: ShareDeclaration?
     /// Its own record types (`useCollection("todo")`): name → a lexicon object def
     /// (`{ "type": "object", "required": [...], "properties": {...} }`).
     public var data: [String: JSONValue]
@@ -66,7 +70,7 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
                 sdkVersion: Int = MiniAppManifest.currentSDKVersion, icon: Icon = Icon(symbol: "app", color: "blue"),
                 main: String = "App.tsx", permissions: [GuestCapability] = [], network: [String] = [],
                 openURL: String? = nil, forkedFrom: String? = nil, widgets: [WidgetDeclaration] = [],
-                actions: [ActionDeclaration] = [], liveActivities: [LiveActivityDeclaration] = [],
+                actions: [ActionDeclaration] = [], liveActivities: [LiveActivityDeclaration] = [], shareTarget: ShareDeclaration? = nil, toggles: [ToggleDeclaration] = [],
                 data: [String: JSONValue] = [:], lexicons: [String: LexiconAccess] = [:]) {
         self.id = id
         self.name = name
@@ -82,6 +86,8 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
         self.widgets = widgets
         self.actions = actions
         self.liveActivities = liveActivities
+        self.shareTarget = shareTarget
+        self.toggles = toggles
         self.data = data
         self.lexicons = lexicons
     }
@@ -105,6 +111,8 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
         widgets = try c.decodeIfPresent([WidgetDeclaration].self, forKey: .widgets) ?? []
         actions = try c.decodeIfPresent([ActionDeclaration].self, forKey: .actions) ?? []
         liveActivities = try c.decodeIfPresent([LiveActivityDeclaration].self, forKey: .liveActivities) ?? []
+        shareTarget = try c.decodeIfPresent(ShareDeclaration.self, forKey: .shareTarget)
+        toggles = try c.decodeIfPresent([ToggleDeclaration].self, forKey: .toggles) ?? []
         data = try c.decodeIfPresent([String: JSONValue].self, forKey: .data) ?? [:]
         let access = try c.decodeIfPresent([String: String].self, forKey: .lexicons) ?? [:]
         lexicons = access.compactMapValues(LexiconAccess.init(rawValue:))
@@ -127,12 +135,14 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
         if !widgets.isEmpty { try c.encode(widgets, forKey: .widgets) }
         if !actions.isEmpty { try c.encode(actions, forKey: .actions) }
         if !liveActivities.isEmpty { try c.encode(liveActivities, forKey: .liveActivities) }
+        try c.encodeIfPresent(shareTarget, forKey: .shareTarget)
+        if !toggles.isEmpty { try c.encode(toggles, forKey: .toggles) }
         if !data.isEmpty { try c.encode(data, forKey: .data) }
         if !lexicons.isEmpty { try c.encode(lexicons.mapValues(\.rawValue), forKey: .lexicons) }
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, version, description, sdkVersion, icon, main, permissions, network, openURL, forkedFrom, widgets, actions, liveActivities, data, lexicons
+        case id, name, version, description, sdkVersion, icon, main, permissions, network, openURL, forkedFrom, widgets, actions, liveActivities, shareTarget, toggles, data, lexicons
     }
 
     private var unknownPermissions: [String] = []
@@ -156,6 +166,8 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
         out += WidgetDeclaration.problems(widgets)
         out += ActionDeclaration.problems(actions)
         out += LiveActivityDeclaration.problems(liveActivities)
+        out += ShareDeclaration.problems(shareTarget)
+        out += ToggleDeclaration.problems(toggles)
         for (name, value) in unknownLexiconAccess.sorted(by: { $0.key < $1.key }) {
             out.append("lexicons.\(name): \"\(value)\" must be \"read\", \"write\" or \"publish\"")
         }

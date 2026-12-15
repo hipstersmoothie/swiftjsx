@@ -105,9 +105,10 @@ seed();
 
 // MARK: Changes
 
-export function addTodo(title: string, scope: Scope, today: number) {
+/** Adds a todo; returns its id. */
+export function addTodo(title: string, scope: Scope, today: number): string {
   // Smart lists add to the Inbox, set up so the new todo shows where it was added.
-  collection("todo").add(
+  return collection("todo").add(
     toRecord({
       listId: scope.kind === "list" ? scope.listId : INBOX,
       title,

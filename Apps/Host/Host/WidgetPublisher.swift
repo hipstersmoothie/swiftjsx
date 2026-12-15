@@ -48,9 +48,20 @@ final class WidgetPublisher {
             }
         })
         ControlCenter.shared.reloadAllControls()
+        // The share sheet lists gadgets that take shared things.
+        try? ShareShelf(appGroup: Self.appGroup)?.setTargets(apps.compactMap { app in
+            app.manifest.shareTarget.map {
+                ShareShelf.Target(appID: app.id, appName: app.manifest.name, title: $0.title, accepts: $0.accepts,
+                                  symbol: app.manifest.icon.symbol, color: app.manifest.icon.color)
+            }
+        })
         shelf.prune(keeping: Set(withWidgets.map(\.id)))
+        // Control Center's toggles: every gadget's, with the states last read.
+        let withToggles = apps.filter { !$0.manifest.toggles.isEmpty }
+        writeToggles(withToggles, states: [:])
+        let toRead = withToggles.filter { only?.contains($0.id) ?? true }
         let toRender = withWidgets.filter { only?.contains($0.id) ?? true }
-        guard !toRender.isEmpty else { WidgetCenter.shared.reloadAllTimelines(); return }
+        guard !toRender.isEmpty || !toRead.isEmpty else { WidgetCenter.shared.reloadAllTimelines(); return }
         let previous = queue
         let width = screenWidth
         queue = Task { [storage] in
@@ -75,10 +86,64 @@ final class WidgetPublisher {
                     }
                 }
             }
+            var states: [String: [String: Bool]] = [:]
+            for app in toRead {
+                do {
+                    states[app.id] = try await ToggleRunner.run(app, compiler: compiler, storage: storage)
+                } catch {
+                    errors.append("\(app.id) toggles: \(error)")
+                }
+            }
+            if !toRead.isEmpty { self.writeToggles(withToggles, states: states) }
             let seconds = Double((ContinuousClock.now - start).components.attoseconds) / 1e18 + Double((ContinuousClock.now - start).components.seconds)
             self.lastRun = (toRender.count, count, seconds, errors)
             WidgetCenter.shared.reloadAllTimelines()
         }
+    }
+
+    /// Writes the toggles of `apps` for Control Center: `states` (gadget → toggle
+    /// → on) where given, else what was there.
+    private func writeToggles(_ apps: [MiniApp], states: [String: [String: Bool]]) {
+        guard let shelf else { return }
+        let previous = Dictionary(shelf.toggles().map { ($0.id, $0.isOn) }, uniquingKeysWith: { a, _ in a })
+        let items = apps.flatMap { app in
+            app.manifest.toggles.map { toggle in
+                WidgetShelf.ToggleItem(appID: app.id, appName: app.manifest.name, toggle: toggle.id, title: toggle.title,
+                                       symbol: toggle.symbol ?? app.manifest.icon.symbol, color: app.manifest.icon.color,
+                                       isOn: states[app.id]?[toggle.id] ?? previous["\(app.id)/\(toggle.id)"] ?? false)
+            }
+        }
+        guard items != shelf.toggles() else { return }
+        try? shelf.setToggles(items)
+        ControlCenter.shared.reloadControls(ofKind: "GadgetToggle")
+    }
+
+    /// A Control Center toggle was flipped: sets it in the gadget's sandbox
+    /// (after the work queued so far), reads its toggles again and redraws its
+    /// widgets. Returns once Control Center has the new state.
+    func setToggle(app: MiniApp, toggle: String, on: Bool, all apps: [MiniApp]) async throws {
+        let previous = queue
+        let width = screenWidth
+        let task = Task { [storage] () throws -> Void in
+            await previous?.value
+            let compiler = GuestCompiler(mode: .production, cacheDirectory: storage.buildCache)
+            defer { compiler.close() }
+            let start = ContinuousClock.now
+            let states = try await ToggleRunner.run(app, set: (toggle, on), compiler: compiler, storage: storage)
+            self.writeToggles(apps.filter { !$0.manifest.toggles.isEmpty }, states: [app.id: states])
+            Automation.log("toggle: \(app.id) \(toggle) → \(on) (now \(states)) in \(ContinuousClock.now - start)")
+            for declared in app.manifest.widgets {
+                for family in declared.families {
+                    if let timeline = try? await WidgetRenderer.render(app, widget: declared.id, family: family, screenWidth: width,
+                                                                        compiler: compiler, storage: storage) {
+                        try? self.shelf?.save(timeline)
+                    }
+                }
+            }
+            if !app.manifest.widgets.isEmpty { WidgetCenter.shared.reloadAllTimelines() }
+        }
+        queue = Task { _ = try? await task.value }
+        try await task.value
     }
 
     /// A widget button was tapped: runs its action in the gadget's sandbox

@@ -81,7 +81,7 @@ enum Automation {
         }
         guard args.contains(where: { ["--open", "--create-demo", "--cycle", "--agent-demo", "--agent", "--agent-eval", "--settings",
                                       "--atproto-dev", "--publish", "--request-access", "--approve-requests", "--install-shared", "--widgets",
-                                      "--background-refresh", "--run-action", "--spotlight", "--gallery", "--live-activity"].contains($0) }) else { return }
+                                      "--background-refresh", "--run-action", "--spotlight", "--gallery", "--live-activity", "--share", "--share-sheet", "--toggle"].contains($0) }) else { return }
         try? FileManager.default.removeItem(at: logURL)
         // A locked phone suspends the app mid-run.
         UIApplication.shared.isIdleTimerDisabled = true
@@ -116,6 +116,34 @@ enum Automation {
                 if let content = GadgetSystem.shared.lastContent { saveActivityPicture(content) }
                 log("live-activity: started \(id) in \(GadgetSystem.shared.lastRender.map { "\($0)" } ?? "?"), \(listed.count) running")
             } catch { log("live-activity failed: \(error)") }
+        }
+        // What the share extension does, then the app: --share <gadget id> <url or text>
+        let shared = values(after: "--share")
+        if shared.count >= 2 {
+            let value = shared[1...].joined(separator: " ")
+            let isURL = value.hasPrefix("http://") || value.hasPrefix("https://")
+            do {
+                try library.shareShelf?.send(SharedItem(appID: shared[0], text: isURL ? nil : value, url: isURL ? value : nil))
+                log("share: sent \(shared[0]) (\(library.shareShelf?.waiting().count ?? 0) waiting)")
+            } catch { log("share failed: \(error)") }
+            await library.deliverShared()
+        }
+        // What flipping a Control Center toggle runs: --toggle <gadget id> <toggle> on|off
+        let toggle = values(after: "--toggle")
+        if toggle.count >= 3 {
+            do {
+                await library.widgets.finish()
+                try await SetGadgetToggleIntent.handler?(toggle[0], toggle[1], toggle[2] == "on")
+                let item = library.widgets.shelf?.toggles().first { $0.id == "\(toggle[0])/\(toggle[1])" }
+                log("toggle: Control Center now shows \(item.map { "\($0.title) \($0.isOn ? "on" : "off")" } ?? "nothing")")
+            } catch { log("toggle failed: \(error)") }
+        }
+        // The system share sheet with a link, for the share extension's UI test: --share-sheet <url>
+        if let link = values(after: "--share-sheet").first.flatMap(URL.init(string:)) {
+            let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+            let sheet = UIActivityViewController(activityItems: [link], applicationActivities: nil)
+            scene?.keyWindow?.rootViewController?.present(sheet, animated: true)
+            log("share-sheet: shown")
         }
         // What Spotlight has of ours for a word: --spotlight <words>
         if let words = values(after: "--spotlight").first {
@@ -167,7 +195,7 @@ enum Automation {
     }
 
     /// `--gallery`: opens every mini-app in Documents/gallery/<name>/ (manifest.json,
-    /// source/, optional seed.json: localStorage to start from) with empty storage
+    /// source/, optional seed.json: localStorage to start from, and seed-data.json: records) with empty storage
     /// and screenshots it to Documents/gallery-shots/<name>.png; with a seed, again
     /// as <name>-seeded.png. For evals/agent/gallery.
     private static func gallery(_ library: Library) async {
@@ -181,11 +209,28 @@ enum Automation {
             guard let app = try? MiniApp.load(from: dir) else { log("gallery: \(name) didn't load"); continue }
             let data = library.storage.dataDirectory(for: app)
             try? FileManager.default.removeItem(at: data)
+            GadgetDataStore.forget(data)
             await galleryShot(app, name, library, to: out)
-            if let seed = try? Data(contentsOf: dir.appendingPathComponent("seed.json")) {
+            let seed = try? Data(contentsOf: dir.appendingPathComponent("seed.json"))
+            let records = (try? Data(contentsOf: dir.appendingPathComponent("seed-data.json")))
+                .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: [[String: Any]]] }
+            if seed != nil || records != nil {
+                library.running = nil
                 try? FileManager.default.removeItem(at: data)
+                GadgetDataStore.forget(data)
                 try? FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
-                try? seed.write(to: data.appendingPathComponent("localStorage.json"))
+                try? seed?.write(to: data.appendingPathComponent("localStorage.json"))
+                // Records (useCollection): { type: [{ id?, value }] }, written as the gadget would.
+                let store = GadgetDataStore.at(data)
+                store.configure(app.manifest)
+                for (type, list) in records ?? [:] {
+                    for record in list {
+                        do { _ = try store.put(type, id: record["id"] as? String, value: record["value"] ?? NSNull()) } catch {
+                            log("gallery: \(name) seed \(type): \(error)")
+                        }
+                    }
+                }
+                store.save()
                 await galleryShot(app, name + "-seeded", library, to: out)
             }
         }

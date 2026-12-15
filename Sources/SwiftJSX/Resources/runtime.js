@@ -242,7 +242,7 @@
                       });
                       return value;
                     },
-                    useEffect: function useEffect8(create) {
+                    useEffect: function useEffect9(create) {
                       nextHook();
                       hookLog.push({
                         displayName: null,
@@ -315,7 +315,7 @@
                       return [initialArg, function() {
                       }];
                     },
-                    useRef: function useRef8(initialValue) {
+                    useRef: function useRef9(initialValue) {
                       var hook = nextHook();
                       initialValue = null !== hook ? hook.memoizedState : {
                         current: initialValue
@@ -35063,6 +35063,8 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     defineActions: () => defineActions,
     defineLiveActivities: () => defineLiveActivities,
     defineNativeClass: () => defineNativeClass,
+    defineShareTarget: () => defineShareTarget,
+    defineToggles: () => defineToggles,
     defineWidgets: () => defineWidgets,
     endLiveActivity: () => endLiveActivity,
     format: () => format,
@@ -35088,6 +35090,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     render: () => render,
     runOnJS: () => runOnJS,
     runningLiveActivities: () => runningLiveActivities,
+    setSearchableItems: () => setSearchableItems,
     share: () => share,
     speech: () => speech,
     startLiveActivity: () => startLiveActivity,
@@ -35111,8 +35114,10 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     useNavigation: () => useNavigation,
     useNotificationListener: () => useNotificationListener,
     useNow: () => useNow,
+    useOpenedItem: () => useOpenedItem,
     usePersistentState: () => usePersistentState,
     usePublicRecords: () => usePublicRecords,
+    useSearchableItems: () => useSearchableItems,
     useSharedValue: () => useSharedValue,
     useSyncStatus: () => useSyncStatus,
     useToday: () => useToday,
@@ -40190,6 +40195,77 @@ ${error.stack}` : String(error));
   }
   function runningLiveActivities() {
     return host3("activity.list", {});
+  }
+
+  // js/spotlight.ts
+  var import_compiler_runtime15 = __toESM(require_compiler_runtime(), 1);
+  var import_react15 = __toESM(require_react(), 1);
+  function setSearchableItems(items) {
+    host3("spotlight.set", {
+      items
+    });
+  }
+  function useSearchableItems(items) {
+    const $ = (0, import_compiler_runtime15.c)(6);
+    if ($[0] !== "23d0bb395478da5aa2a62e6fab802f37bc712e751002cdf8240324494d6525ac") {
+      for (let $i = 0; $i < 6; $i += 1) {
+        $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
+      }
+      $[0] = "23d0bb395478da5aa2a62e6fab802f37bc712e751002cdf8240324494d6525ac";
+    }
+    let t0;
+    if ($[1] !== items) {
+      t0 = JSON.stringify(items);
+      $[1] = items;
+      $[2] = t0;
+    } else {
+      t0 = $[2];
+    }
+    const key = t0;
+    let t1;
+    let t2;
+    if ($[3] !== key) {
+      t1 = () => {
+        ;
+        try {
+          setSearchableItems(JSON.parse(key));
+        } catch (t3) {
+          const error = t3;
+          console.warn("spotlight:", error);
+        }
+      };
+      t2 = [key];
+      $[3] = key;
+      $[4] = t1;
+      $[5] = t2;
+    } else {
+      t1 = $[4];
+      t2 = $[5];
+    }
+    (0, import_react15.useEffect)(t1, t2);
+  }
+  function useOpenedItem(onOpen) {
+    const handler = (0, import_react15.useRef)(onOpen);
+    handler.current = onOpen;
+    (0, import_react15.useEffect)(() => {
+      const stop = listen("spotlightOpen", (payload) => handler.current(payload.id));
+      try {
+        const opened = host3("spotlight.opened", {});
+        if (opened) handler.current(opened);
+      } catch {
+      }
+      return stop;
+    }, []);
+  }
+
+  // js/share.ts
+  function defineShareTarget(handler) {
+    return handler;
+  }
+
+  // js/toggles.ts
+  function defineToggles(toggles) {
+    return toggles;
   }
 
   // cli/libraries.mjs

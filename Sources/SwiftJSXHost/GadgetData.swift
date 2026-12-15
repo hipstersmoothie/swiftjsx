@@ -166,6 +166,12 @@ public final class GadgetDataStore: GuestBridge, @unchecked Sendable {
             return store
         }
     }
+    /// Drops the store kept for `directory`, so the next `at` reads it from disk
+    /// again (after its folder was deleted or replaced). Its runtimes must be closed.
+    public static func forget(_ directory: URL) {
+        let key = directory.standardizedFileURL.path
+        _ = registryLock.withLock { registry.removeValue(forKey: key) }
+    }
     nonisolated(unsafe) private static var registry: [String: GadgetDataStore] = [:]
     private static let registryLock = NSLock()
 
@@ -454,7 +460,8 @@ public final class GadgetDataStore: GuestBridge, @unchecked Sendable {
         if sync { Self.service?.storeChanged(self) }
     }
 
-    private func broadcast(_ name: String, _ payload: Any) {
+    /// Sends an event to every runtime of this gadget (its JS `listen(name)`).
+    public func broadcast(_ name: String, _ payload: Any) {
         let listeners = lock.withLock { Array(connections.values) }
         for emit in listeners { emit(name, payload) }
     }

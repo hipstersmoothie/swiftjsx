@@ -27,3 +27,38 @@ struct GadgetControl: ControlWidget {
         }
     }
 }
+
+/// A Control Center toggle for one of a gadget's on/off states, chosen when
+/// it's added. Its state is what the app last read (WidgetPublisher).
+struct GadgetToggleControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        AppIntentControlConfiguration(kind: "GadgetToggle", provider: Provider()) { value in
+            ControlWidgetToggle(value.title, isOn: value.isOn, action: SetGadgetToggleIntent(toggleID: value.id)) { isOn in
+                Label(isOn ? "On" : "Off", systemImage: value.symbol)
+            }
+        }
+        .promptsForUserConfiguration()
+        .displayName("Gadget Toggle")
+        .description("Turns something in one of your gadgets on or off.")
+    }
+
+    struct Value {
+        var id: String
+        var title: String
+        var symbol: String
+        var isOn: Bool
+    }
+
+    struct Provider: AppIntentControlValueProvider {
+        func previewValue(configuration: SelectGadgetToggle) -> Value {
+            Value(id: configuration.toggle?.id ?? "", title: configuration.toggle?.title ?? "Choose a Toggle",
+                  symbol: configuration.toggle?.symbol ?? "switch.2", isOn: false)
+        }
+
+        func currentValue(configuration: SelectGadgetToggle) async throws -> Value {
+            let item = controlShelf?.toggles().first { $0.id == configuration.toggle?.id }
+            return Value(id: item?.id ?? "", title: item?.title ?? configuration.toggle?.title ?? "Choose a Toggle",
+                         symbol: item?.symbol ?? "switch.2", isOn: item?.isOn ?? false)
+        }
+    }
+}

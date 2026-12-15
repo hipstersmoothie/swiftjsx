@@ -76,10 +76,16 @@ import SwiftJSXCompiler
     /// What the host app does (ActivityKit), recorded.
     final class FakeSystem: GadgetSystemService, @unchecked Sendable {
         var calls: [(appID: String, name: String, args: [String: Any])] = []
+        /// What "spotlight.opened" answers (an item opened from Spotlight).
+        var opened: String?
         let lock = NSLock()
         func call(appID: String, name: String, args: [String: Any]) throws -> Any {
             lock.withLock { calls.append((appID, name, args)) }
-            return [["id": "a1", "activity": "timer", "props": ["n": 1]]]
+            switch name {
+            case "spotlight.set": return NSNull()
+            case "spotlight.opened": return lock.withLock { opened } ?? NSNull()
+            default: return [["id": "a1", "activity": "timer", "props": ["n": 1]]]
+            }
         }
         func callAsync(appID: String, name: String, args: [String: Any]) async throws -> Any {
             lock.withLock { calls.append((appID, name, args)) }
@@ -121,5 +127,97 @@ import SwiftJSXCompiler
         #expect(calls.map(\.name) == ["activity.start", "activity.list", "activity.update"])
         #expect(calls.allSatisfy { $0.appID == "dev.test.activity" })
         #expect((calls.first?.args["props"] as? [String: Any])?["n"] as? Int == 1)
+    }
+
+    @Test func todosIndexesItsOpenTodosAndOpensOneFromSpotlight() async throws {
+        let system = FakeSystem()
+        system.opened = "starter-1"
+        GadgetDataStore.system = system
+        defer { GadgetDataStore.system = nil }
+        let app = try MiniApp.load(from: MiniAppTests.folder.appendingPathComponent("todos"))
+        let storage = HostStorage(root: root)
+        let compiler = GuestCompiler(mode: .production, cacheDirectory: storage.buildCache)
+        defer { compiler.close() }
+        let running = try await RunningMiniApp.launch(app, compiler: compiler, storage: storage)
+        defer { running.close() }
+        // Opened from Spotlight: the todo's details.
+        #expect(await eventually { running.runtime.find("Screen") { $0.string("title") == "Details" } != nil },
+                "\(running.runtime.findAll("Screen").map { $0.string("title") ?? "" })")
+        let sets = system.lock.withLock { system.calls.filter { $0.name == "spotlight.set" } }
+        let items = try #require(sets.last?.args["items"] as? [[String: Any]])
+        #expect(items.count >= 5, "\(items.count)")
+        let first = try #require(items.first { $0["id"] as? String == "starter-1" })
+        #expect(first["title"] as? String != nil && (first["subtitle"] as? String)?.isEmpty == false, "\(first)")
+        #expect(system.lock.withLock { system.calls.contains { $0.name == "spotlight.opened" } })
+    }
+}
+
+/// "Send to…": the share extension leaves an item in the App Group's inbox;
+/// the host hands it to the gadget's share handler.
+@MainActor
+@Suite(.serialized) struct ShareTargetTests {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("SwiftJSXShare-\(UUID().uuidString)")
+
+    @Test func aSharedLinkBecomesATodo() async throws {
+        let app = try MiniApp.load(from: MiniAppTests.folder.appendingPathComponent("todos"))
+        #expect(app.manifest.shareTarget == ShareDeclaration(title: "Add to Todos", accepts: ["text", "url"]))
+        let storage = HostStorage(root: root)
+        let compiler = GuestCompiler(mode: .production, cacheDirectory: storage.buildCache)
+        defer { compiler.close() }
+
+        // Through the inbox, as the extension and the app do.
+        let shelf = ShareShelf(root: root.appendingPathComponent("group/share"))
+        try shelf.send(SharedItem(appID: app.id, url: "https://example.com/recipe", title: "Lemon pasta"))
+        let item = try #require(shelf.waiting().first)
+        let said = try await ShareRunner.run(app, item: item, compiler: compiler, storage: storage)
+        shelf.remove(item)
+        #expect(said == "Added “Lemon pasta” to the Inbox.")
+        #expect(shelf.waiting().isEmpty)
+
+        let store = GadgetDataStore.at(storage.dataDirectory(for: app))
+        let fields = store.items("todo").compactMap { item -> [String: JSONValue]? in
+            if case .object(let object) = item.value { object } else { nil }
+        }
+        let todo = try #require(fields.first { $0["title"] == .string("Lemon pasta") })
+        #expect(todo["notes"] == .string("https://example.com/recipe"))
+        #expect(todo["listId"] == .string("inbox"))
+
+        await #expect(throws: ActionError.self) {
+            _ = try await ShareRunner.run(app, item: SharedItem(appID: app.id), compiler: compiler, storage: storage)
+        }
+        #expect(MiniAppManifest(id: "x", name: "X", shareTarget: ShareDeclaration(title: "", accepts: ["image"])).problems().count == 2)
+    }
+}
+
+/// Control Center toggles: read and flipped headless in the gadget's sandbox.
+@MainActor
+@Suite(.serialized) struct ToggleTests {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("SwiftJSXToggles-\(UUID().uuidString)")
+
+    @Test func habitsWaterToggleReadsAndSetsTodaysCheckIn() async throws {
+        let app = try MiniApp.load(from: MiniAppTests.folder.appendingPathComponent("habits"))
+        #expect(app.manifest.toggles.map(\.id) == ["water"])
+        let storage = HostStorage(root: root)
+        let compiler = GuestCompiler(mode: .production, cacheDirectory: storage.buildCache)
+        defer { compiler.close() }
+        // Never opened: no habits yet, so off.
+        #expect(try await ToggleRunner.run(app, compiler: compiler, storage: storage) == ["water": false])
+        // Opened once: the sample habits.
+        let running = try await RunningMiniApp.launch(app, compiler: compiler, storage: storage)
+        #expect(await eventually { GadgetDataStore.at(storage.dataDirectory(for: app)).items("habit").count >= 4 })
+        running.close()
+
+        let start = ContinuousClock.now
+        let before = try await ToggleRunner.run(app, compiler: compiler, storage: storage)["water"]
+        let read = ContinuousClock.now - start
+        let flipped = try await ToggleRunner.run(app, set: ("water", !(before ?? false)), compiler: compiler, storage: storage)
+        #expect(flipped == ["water": !(before ?? false)])
+        let back = try await ToggleRunner.run(app, set: ("water", before ?? false), compiler: compiler, storage: storage)
+        #expect(back == ["water": before ?? false])
+        print("habits toggle: read \(read)")
+
+        await #expect(throws: ActionError.self) {
+            _ = try await ToggleRunner.run(app, set: ("coffee", true), compiler: compiler, storage: storage)
+        }
     }
 }

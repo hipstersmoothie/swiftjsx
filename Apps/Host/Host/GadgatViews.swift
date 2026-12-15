@@ -475,6 +475,12 @@ struct GadgetSheet: View {
             ForEach(manifest.network, id: \.self) { host in
                 Label("Go online to \(host)", systemImage: "network")
             }
+            ForEach(manifest.toggles, id: \.id) { toggle in
+                Label("Offer “\(toggle.title)” as a Control Center toggle", systemImage: "switch.2")
+            }
+            if let share = manifest.shareTarget {
+                Label("Take \(share.accepts.joined(separator: " and ")) you share to it (“\(share.title)”)", systemImage: "square.and.arrow.down")
+            }
             ForEach(manifest.liveActivities, id: \.id) { activity in
                 Label("Show “\(activity.title)” on the Lock Screen while it's going on", systemImage: "platter.filled.top.iphone")
             }

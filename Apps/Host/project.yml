@@ -46,6 +46,7 @@ targets:
       - package: SwiftJSX
         product: SwiftJSX
       - target: Widgets
+      - target: Share
     settings:
       base:
         PRODUCT_NAME: Host
@@ -54,7 +55,7 @@ targets:
         # widget extension reads need Host.entitlements, whose capabilities need an
         # explicit App ID with them turned on (the team's wildcard profile can't carry
         # them). Off by default so device builds sign; build with
-        # GADGAT_ENTITLEMENTS=Host.entitlements GADGAT_WIDGET_ENTITLEMENTS=Widgets/Widgets.entitlements
+        # GADGAT_ENTITLEMENTS=Host.entitlements GADGAT_WIDGET_ENTITLEMENTS=Widgets/Widgets.entitlements GADGAT_SHARE_ENTITLEMENTS=Share/Share.entitlements
         # once the App IDs have them. The simulator doesn't check, so it always has the group.
         GADGAT_ENTITLEMENTS: ""
         CODE_SIGN_ENTITLEMENTS: $(GADGAT_ENTITLEMENTS)
@@ -112,6 +113,44 @@ targets:
         # GADGAT_SIM_WIDGET_ENTITLEMENTS= tries the no-App-Group path in the simulator.
         GADGAT_SIM_WIDGET_ENTITLEMENTS: Widgets/Widgets.entitlements
         CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]: $(GADGAT_SIM_WIDGET_ENTITLEMENTS)
+        SKIP_INSTALL: YES
+
+  # The share extension ("Send to…" a gadget): leaves what was shared in the App
+  # Group's inbox for the app (no JavaScript in here; see Share/ShareViewController.swift).
+  Share:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Share
+        excludes: [Share.entitlements]
+    info:
+      path: Share/Info.plist
+      properties:
+        CFBundleDisplayName: gadg.at
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsWebPageWithMaxCount: 1
+    dependencies:
+      - package: SwiftJSX
+        product: SwiftJSX
+    settings:
+      base:
+        PRODUCT_NAME: Share
+        PRODUCT_BUNDLE_IDENTIFIER: at.gadg.app.share
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        # Like the widget extension: the App Group only once the App ID has it (see Host).
+        GADGAT_SHARE_ENTITLEMENTS: ""
+        CODE_SIGN_ENTITLEMENTS: $(GADGAT_SHARE_ENTITLEMENTS)
+        CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]: Share/Share.entitlements
         SKIP_INSTALL: YES
 
   # Signs in through the in-app browser sheet against a local PDS

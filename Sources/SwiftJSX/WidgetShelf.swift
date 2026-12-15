@@ -114,6 +114,39 @@ public struct WidgetShelf: Sendable {
         try JSONEncoder().encode(actions).write(to: root.appendingPathComponent("actions.json"), options: .atomic)
     }
 
+    /// A gadget's on/off state for Control Center ("Habits: Drank Water Today"),
+    /// as the app last read it.
+    public struct ToggleItem: Codable, Sendable, Hashable, Identifiable {
+        public var appID: String
+        public var appName: String
+        public var toggle: String
+        public var title: String
+        public var symbol: String?
+        public var color: String?
+        public var isOn: Bool
+        public var id: String { "\(appID)/\(toggle)" }
+
+        public init(appID: String, appName: String, toggle: String, title: String, symbol: String?, color: String?, isOn: Bool) {
+            self.appID = appID
+            self.appName = appName
+            self.toggle = toggle
+            self.title = title
+            self.symbol = symbol
+            self.color = color
+            self.isOn = isOn
+        }
+    }
+
+    public func toggles() -> [ToggleItem] {
+        (try? Data(contentsOf: root.appendingPathComponent("toggles.json")))
+            .flatMap { try? JSONDecoder().decode([ToggleItem].self, from: $0) } ?? []
+    }
+
+    public func setToggles(_ toggles: [ToggleItem]) throws {
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try JSONEncoder().encode(toggles).write(to: root.appendingPathComponent("toggles.json"), options: .atomic)
+    }
+
     /// When to render again: when the first timeline runs out (its last entry
     /// is due), at least `minimum` and at most `maximum` from `now` (data a
     /// widget shows may change without a date in its timeline).

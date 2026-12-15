@@ -1,11 +1,12 @@
 import ActivityKit
+import CoreSpotlight
 import Foundation
 import SwiftJSX
 import SwiftJSXCompiler
 import SwiftJSXHost
 
 /// The OS surfaces gadgets reach through the host (`GadgetDataStore.system`):
-/// Live Activities here. Calls come from any gadget runtime (the open one,
+/// Live Activities and Spotlight items. Calls come from any gadget runtime (the open one,
 /// a widget's, a Shortcuts action's) and are checked against its manifest.
 final class GadgetSystem: GadgetSystemService, @unchecked Sendable {
     static let shared = GadgetSystem()
@@ -24,10 +25,101 @@ final class GadgetSystem: GadgetSystemService, @unchecked Sendable {
                     let props = (try? JSONSerialization.jsonObject(with: Data(activity.content.state.props.utf8))) ?? [String: Any]()
                     return ["id": activity.id, "activity": activity.attributes.activity, "props": props]
                 }
+        case "spotlight.set":
+            let items = try SpotlightItem.parse(args["items"])
+            index(items, appID: appID)
+            return NSNull()
+        case "spotlight.opened":
+            return lock.withLock { opened.removeValue(forKey: appID) } ?? NSNull()
         default:
             throw Failure("\(name) needs a callback")
         }
     }
+
+    // MARK: Spotlight
+
+    struct SpotlightItem: Equatable {
+        var id: String
+        var title: String
+        var subtitle: String?
+        var keywords: [String]
+
+        static let maxItems = 500
+
+        static func parse(_ value: Any?) throws -> [SpotlightItem] {
+            guard let list = value as? [[String: Any]] else { throw Failure("setSearchableItems takes a list of { id, title, subtitle?, keywords? }") }
+            guard list.count <= maxItems else { throw Failure("setSearchableItems: at most \(maxItems) items (got \(list.count))") }
+            return try list.map { item in
+                guard let id = item["id"] as? String, !id.isEmpty, id.count <= 200,
+                      let title = item["title"] as? String, !title.isEmpty else {
+                    throw Failure("setSearchableItems: every item needs an id (a string, up to 200 characters) and a title")
+                }
+                return SpotlightItem(id: id, title: String(title.prefix(300)), subtitle: (item["subtitle"] as? String).map { String($0.prefix(300)) },
+                                     keywords: ((item["keywords"] as? [Any]) ?? []).compactMap { $0 as? String }.prefix(20).map { String($0.prefix(100)) })
+            }
+        }
+    }
+
+    private let lock = NSLock()
+    /// What each gadget last indexed (to skip re-indexing the same list).
+    private var indexed: [String: [SpotlightItem]] = [:]
+    /// An item opened from Spotlight, per gadget, until the gadget asks (`useOpenedItem`).
+    private var opened: [String: String] = [:]
+
+    static let itemPrefix = "gadget-item:"
+    private static func domain(_ appID: String) -> String { "gadget-item.\(appID)" }
+
+    private func index(_ items: [SpotlightItem], appID: String) {
+        let changed = lock.withLock { () -> Bool in
+            guard indexed[appID] != items else { return false }
+            indexed[appID] = items
+            return true
+        }
+        guard changed else { return }
+        let appName = Task { @MainActor in Library.shared.allApps.first { $0.id == appID }?.manifest.name ?? "gadg.at" }
+        Task.detached {
+            let name = await appName.value
+            let searchable = items.map { item in
+                let attributes = CSSearchableItemAttributeSet(contentType: .text)
+                attributes.title = item.title
+                attributes.displayName = item.title
+                attributes.contentDescription = [item.subtitle, name].compactMap { $0 }.joined(separator: " · ")
+                attributes.keywords = item.keywords + [name]
+                return CSSearchableItem(uniqueIdentifier: "\(Self.itemPrefix)\(appID)/\(item.id)",
+                                        domainIdentifier: Self.domain(appID), attributeSet: attributes)
+            }
+            let index = CSSearchableIndex.default()
+            try? await index.deleteSearchableItems(withDomainIdentifiers: [Self.domain(appID)])
+            if !searchable.isEmpty { try? await index.indexSearchableItems(searchable) }
+            let count = searchable.count
+            await MainActor.run { Automation.log("spotlight: \(appID) indexed \(count) items") }
+        }
+    }
+
+    /// Removes a gadget's items (it was deleted).
+    func forgetItems(appID: String) {
+        lock.withLock { _ = indexed.removeValue(forKey: appID); _ = opened.removeValue(forKey: appID) }
+        CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [Self.domain(appID)])
+    }
+
+    /// A Spotlight result was opened: `identifier` is an item's unique id. Returns
+    /// the gadget and item, and holds the item for the gadget until it asks.
+    func open(identifier: String) -> (appID: String, item: String)? {
+        guard identifier.hasPrefix(Self.itemPrefix) else { return nil }
+        let rest = identifier.dropFirst(Self.itemPrefix.count)
+        guard let slash = rest.firstIndex(of: "/") else { return nil }
+        let appID = String(rest[..<slash]), item = String(rest[rest.index(after: slash)...])
+        lock.withLock { opened[appID] = item }
+        return (appID, item)
+    }
+
+    /// The gadget is open already: hands it the item now (and not again at its next launch).
+    func deliverOpened(appID: String, to store: GadgetDataStore) {
+        guard let item = lock.withLock({ opened.removeValue(forKey: appID) }) else { return }
+        store.broadcast("spotlightOpen", ["id": item])
+    }
+
+    // MARK: Async calls
 
     func callAsync(appID: String, name: String, args: [String: Any]) async throws -> Any {
         let box = UncheckedArgs(args)

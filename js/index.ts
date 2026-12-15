@@ -45,3 +45,6 @@ export {
   defineLiveActivities, startLiveActivity, updateLiveActivity, endLiveActivity, runningLiveActivities,
   type LiveActivityDefinition, type LiveActivityPlace, type RunningLiveActivity,
 } from "./activities";
+export { setSearchableItems, useSearchableItems, useOpenedItem, type SearchableItem } from "./spotlight";
+export { defineShareTarget, type SharedItem, type ShareHandler } from "./share";
+export { defineToggles, type ToggleDefinition } from "./toggles";

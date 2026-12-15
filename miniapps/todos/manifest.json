@@ -103,5 +103,12 @@
       "title": "What's Due Today",
       "description": "Lists today's todos"
     }
-  ]
+  ],
+  "shareTarget": {
+    "title": "Add to Todos",
+    "accepts": [
+      "text",
+      "url"
+    ]
+  }
 }

@@ -75,3 +75,74 @@ struct RunControlActionIntent: LiveActivityIntent {
         return .result()
     }
 }
+
+// Toggles: an on/off state a gadget reports (`export const toggles`). The app
+// reads them into the App Group; flipping one runs the gadget's `set` in the
+// app's process (a LiveActivityIntent), which reads them again.
+
+struct GadgetToggleEntity: AppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Gadget Toggle"
+    static let defaultQuery = GadgetToggleQuery()
+
+    /// "<gadget id>/<toggle id>".
+    var id: String
+    var title: String
+    var appName: String
+    var symbol: String
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(title)", subtitle: "\(appName)", image: .init(systemName: symbol))
+    }
+
+    init(_ item: WidgetShelf.ToggleItem) {
+        id = item.id
+        title = item.title
+        appName = item.appName
+        symbol = item.symbol ?? "switch.2"
+    }
+}
+
+struct GadgetToggleQuery: EntityQuery {
+    func entities(for identifiers: [String]) async throws -> [GadgetToggleEntity] {
+        (controlShelf?.toggles() ?? []).filter { identifiers.contains($0.id) }.map(GadgetToggleEntity.init)
+    }
+
+    func suggestedEntities() async throws -> [GadgetToggleEntity] {
+        (controlShelf?.toggles() ?? []).map(GadgetToggleEntity.init)
+    }
+}
+
+/// Which toggle a control shows: set when it's added to Control Center.
+struct SelectGadgetToggle: ControlConfigurationIntent {
+    static let title: LocalizedStringResource = "Gadget Toggle"
+    static let description = IntentDescription("Turn something in one of your gadgets on or off.")
+
+    @Parameter(title: "Toggle") var toggle: GadgetToggleEntity?
+
+    init() {}
+}
+
+/// Flipping the control: runs the gadget's `set` in the app.
+struct SetGadgetToggleIntent: SetValueIntent, LiveActivityIntent {
+    static let title: LocalizedStringResource = "Set Gadget Toggle"
+    static let isDiscoverable = false
+
+    @Parameter(title: "Toggle") var toggleID: String
+    @Parameter(title: "On") var value: Bool
+
+    init() {}
+
+    init(toggleID: String) {
+        self.toggleID = toggleID
+    }
+
+    /// Set by the app at launch; nil in the extension.
+    @MainActor static var handler: ((_ appID: String, _ toggle: String, _ on: Bool) async throws -> Void)?
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        let parts = toggleID.split(separator: "/", maxSplits: 1).map(String.init)
+        if parts.count == 2 { try await Self.handler?(parts[0], parts[1], value) }
+        return .result()
+    }
+}
