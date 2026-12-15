@@ -606,6 +606,29 @@ export default function App() {
         }
     }
 
+    /// The eval's props, permissions and source checks (the 3D and device prompts).
+    @Test func gradesPropsPermissionsAndSource() async throws {
+        let session = await session()
+        defer { session.close() }
+        let app = """
+        import { Scene3D, Sphere, pickPhoto } from "swiftjsx";
+        export default function App() {
+          return <Scene3D ar frame={{ height: 300 }} onTapGesture={() => void pickPhoto()}><Sphere radius={0.05} /></Scene3D>;
+        }
+        """
+        let report = await session.apply([.write("App.tsx", app), .manifest { $0.permissions = [.camera] }])
+        await session.settle()
+        #expect(report.errors.isEmpty, "\(report.summary)")
+        let prompts = try JSONDecoder().decode([EvalPrompt].self, from: Data("""
+        [{"id": "a", "prompt": "", "expect": {"nodes": ["Scene3D"], "props": ["Scene3D.ar"], "permissions": ["camera"], "source": ["pickPhoto|takePhoto"]}},
+         {"id": "b", "prompt": "", "expect": {"props": ["Scene3D.controls"], "permissions": ["health"], "source": ["useDeviceMotion"]}}]
+        """.utf8))
+        #expect(await prompts[0].failures(session, outcome: .finished) == [])
+        #expect(await prompts[1].failures(session, outcome: .finished) == [
+            "no Scene3D with controls on screen", "the manifest doesn't ask for the health permission", "the source doesn't use useDeviceMotion",
+        ])
+    }
+
     /// The code in the reference and the topic pages compiles and type-checks
     /// (so the agent isn't taught APIs that don't exist).
     @Test func theDocsExamplesTypeCheck() async throws {

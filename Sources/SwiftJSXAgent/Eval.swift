@@ -27,6 +27,12 @@ public struct EvalPrompt: Decodable, Sendable {
         public var lexicon: String?
         /// Records loaded from the network show on screen (at least three longer texts).
         public var records: Bool?
+        /// Each entry: "Type.prop": a node of that type on screen has the prop set (truthy).
+        public var props: [String]?
+        /// Permissions the manifest must declare ("camera", "health"…).
+        public var permissions: [String]?
+        /// Each entry: text the app's source must contain, "a|b" for either (an API it should use).
+        public var source: [String]?
 
         public init(nodes: [String]? = nil, anyText: [String]? = nil, network: String? = nil, widget: WidgetExpect? = nil,
                     actionInput: String? = nil, data: Bool? = nil, lexicon: String? = nil, records: Bool? = nil) {
@@ -67,10 +73,28 @@ public struct EvalPrompt: Decodable, Sendable {
         if let words = expect.anyText, !words.contains(where: { outline.contains($0.lowercased()) }) {
             failures.append("none of \(words) on screen")
         }
+        func nodes(_ node: ViewTreeNode) -> [ViewTreeNode] { [node] + node.children.flatMap(nodes) }
+        for wanted in expect.props ?? [] {
+            let parts = wanted.split(separator: ".", maxSplits: 1).map(String.init)
+            guard parts.count == 2 else { continue }
+            let found = (tree.map(nodes) ?? []).contains { node in
+                guard node.type == parts[0], let value = node.props[parts[1]] else { return false }
+                if case .bool(false) = value { return false }
+                if case .null = value { return false }
+                return true
+            }
+            if !found { failures.append("no \(parts[0]) with \(parts[1]) on screen") }
+        }
+        for permission in expect.permissions ?? [] where !session.app.manifest.permissions.contains(where: { $0.rawValue == permission }) {
+            failures.append("the manifest doesn't ask for the \(permission) permission")
+        }
         if let host = expect.network, !session.app.manifest.network.contains(host) {
             failures.append("\(host) isn't in the manifest's network list")
         }
         let source = session.app.sources.values.joined(separator: "\n")
+        for wanted in expect.source ?? [] where !wanted.split(separator: "|").contains(where: { source.contains($0) }) {
+            failures.append("the source doesn't use \(wanted)")
+        }
         if expect.data == true {
             let m = session.app.manifest
             if m.data.isEmpty && !m.lexicons.values.contains(.write) { failures.append("no data types in the manifest") }

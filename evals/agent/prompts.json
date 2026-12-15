@@ -155,5 +155,77 @@
       "actionInput": "oat milk",
       "data": true
     }
+  },
+  {
+    "id": "dice-3d",
+    "prompt": "A 3D dice roller with physics: tap Roll to throw two dice onto a table so they tumble and land, then show the total.",
+    "expect": {
+      "nodes": [
+        "Scene3D"
+      ],
+      "anyText": [
+        "roll"
+      ],
+      "source": [
+        "applyImpulse|physics"
+      ]
+    }
+  },
+  {
+    "id": "ar-plant",
+    "prompt": "An AR plant I can place on my desk: a little potted plant in augmented reality that I can tap to water.",
+    "expect": {
+      "nodes": [
+        "Scene3D"
+      ],
+      "props": [
+        "Scene3D.ar"
+      ],
+      "permissions": [
+        "camera"
+      ]
+    }
+  },
+  {
+    "id": "holo-card",
+    "prompt": "A parallax holographic trading card of my Bluesky profile: I type a handle (start with bsky.app) and see their avatar, name and bio on a shiny card that tilts as I move my phone.",
+    "expect": {
+      "anyText": [
+        "bsky.app"
+      ],
+      "source": [
+        "holographic",
+        "useDeviceMotion",
+        "app.bsky.actor.profile|getProfile"
+      ]
+    }
+  },
+  {
+    "id": "photo-journal",
+    "prompt": "A photo journal: pick a photo from my library, add a caption, and keep the entries in a list with the newest first.",
+    "expect": {
+      "nodes": [
+        "Button"
+      ],
+      "source": [
+        "pickPhoto"
+      ],
+      "data": true
+    }
+  },
+  {
+    "id": "steps",
+    "prompt": "Show how many steps I've walked today from Apple Health, and a bar chart of the last 7 days.",
+    "expect": {
+      "anyText": [
+        "step"
+      ],
+      "source": [
+        "health."
+      ],
+      "permissions": [
+        "health"
+      ]
+    }
   }
 ]

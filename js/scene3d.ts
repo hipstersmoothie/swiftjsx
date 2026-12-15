@@ -10,7 +10,7 @@
 // their `position` / `rotation` / `scale` (useAnimatedStyle + withRepeat…).
 
 import type { FC, ReactNode, Ref } from "react";
-import type { ColorValue, Modifiers } from "./components";
+import type { ColorValue, Fill, Modifiers } from "./components";
 import type { HostInstance } from "./renderer";
 import type { AnimatedStyle } from "./worklets";
 
@@ -68,7 +68,7 @@ type Mesh3D = Entity3D & { material?: Material3D };
  * Box, Sphere, Plane, Cylinder, Cone, Text3D, Model, Group, Light, Particles.
  */
 export const Scene3D = host<
-  Modifiers & {
+  Omit<Modifiers, "background"> & {
     children?: ReactNode;
     /** Where the camera starts and what it looks at (default from [0, 1, 3] at the origin); `fov` in degrees. */
     camera?: { position?: Vec3; target?: Vec3; fov?: number };
@@ -78,8 +78,8 @@ export const Scene3D = host<
     autoRotate?: number;
     /** The light and reflections: "studio" (default), "day", "sunset", "dawn", "night", "none". */
     environment?: "studio" | "day" | "sunset" | "dawn" | "night" | "none";
-    /** "environment" shows the environment as the sky; otherwise put a `background` color on a view behind it. */
-    background?: "environment";
+    /** "environment" shows the environment's light as the sky; a color or gradient fills behind the scene. */
+    background?: Fill | "environment";
     /** Meters per second²; default [0, -9.8, 0]. */
     gravity?: Vec3;
     /** Augmented reality: the camera feed, with the scene on the first flat surface found ("camera" permission; a real phone). */
