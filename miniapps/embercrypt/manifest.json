@@ -1,0 +1,14 @@
+{
+  "id": "dev.swiftjsx.embercrypt",
+  "name": "Ember Crypt",
+  "version": "1.0.0",
+  "description": "A twin-stick pixel shooter: hold the light against waves of slimes, gazers, brutes and bats in a haunted crypt",
+  "sdkVersion": 1,
+  "icon": {
+    "symbol": "flame.fill",
+    "color": "#ff8a2a"
+  },
+  "main": "App.tsx",
+  "permissions": [],
+  "network": []
+}
