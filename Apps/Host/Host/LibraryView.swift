@@ -3,53 +3,65 @@ import SwiftJSXAtproto
 import SwiftJSXHost
 import SwiftUI
 
+/// The home screen: gadg.at's mark on its dotted page, the gadgets you opened lately (as
+/// they last looked), what's shared with you, your groups and your gadgets, and a gallery
+/// of the examples. A gadget grows out of whatever you tapped.
 struct LibraryView: View {
     @Bindable var library: Library
-    @Environment(\.openURL) private var openURL
+    @Namespace private var zoom
+    @State private var pastTitle = false
+
+    private var account: GadgatAccount { library.account }
 
     var body: some View {
         NavigationStack(path: $library.groupPath) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    if !library.account.shared.isEmpty {
-                        sharedSection
-                    }
-                    if !library.account.groups.isEmpty || library.account.groupsNeedSignIn {
+                VStack(alignment: .leading, spacing: 32) {
+                    header
+                    if !recentApps.isEmpty { recentSection }
+                    if !account.shared.isEmpty { sharedSection }
+                    if !account.groups.isEmpty || account.groupsNeedSignIn {
                         GroupsRow(library: library)
                     }
-                    if !library.mine.isEmpty {
-                        section("My Gadgets", library.mine)
-                    }
+                    mineSection
                     if !library.installed.isEmpty {
-                        section("From Friends", library.installed)
+                        VStack(alignment: .leading, spacing: 14) {
+                            SectionTitle("From Friends")
+                            iconGrid(library.installed, section: "friends")
+                        }
                     }
-                    section("Examples", library.examples)
+                    gallerySection
                 }
-                .padding()
+                .padding(.horizontal, 20)
+                .padding(.bottom, 40)
             }
-            .refreshable { await library.account.refresh() }
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 52 } action: { _, past in
+                withAnimation(.easeOut(duration: 0.18)) { pastTitle = past }
+            }
+            .background { DotGrid() }
+            .refreshable { await account.refresh() }
             .navigationTitle("Gadgets")
+            .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: AtmosphereGroup.self) { GroupView(group: $0, library: library) }
             .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Wordmark(size: 17).opacity(pastTitle ? 1 : 0)
+                }
+                ToolbarItem(placement: .topBarLeading) { accountButton }
                 ToolbarItem(placement: .primaryAction) {
                     Button("New Gadget", systemImage: "plus") { library.create() }
+                        .prominent(Brand.pink)
                 }
-                ToolbarItemGroup(placement: .topBarLeading) {
-                    Button("Settings", systemImage: "gearshape") { library.showSettings = true }
-                    Button("Account", systemImage: library.account.isSignedIn ? "person.crop.circle.fill" : "person.crop.circle") {
-                        library.showAccount = true
-                    }
-                    .overlay(alignment: .topTrailing) {
-                        if !library.account.requests.isEmpty { Circle().fill(.red).frame(width: 8, height: 8) }
-                    }
-                }
+            }
+            .task(id: account.did) {
+                if let did = account.did { await account.loadProfiles([did]) }
             }
         }
         .sheet(isPresented: $library.showAccount) {
-            AccountView(account: library.account)
+            AccountSheet(library: library)
         }
-        .sheet(isPresented: $library.showWelcome, onDismiss: { UserDefaults.standard.set(true, forKey: "gadgat.welcomed") }) {
-            AccountView(account: library.account, welcome: true)
+        .fullScreenCover(isPresented: $library.showWelcome, onDismiss: { UserDefaults.standard.set(true, forKey: "gadgat.welcomed") }) {
+            WelcomeView(account: library.account)
         }
         .sheet(item: $library.publishing, onDismiss: { library.publishGroup = nil }) { app in
             PublishView(app: app, account: library.account, storage: library.storage, takePicture: library.publishTakesPicture,
@@ -58,10 +70,15 @@ struct LibraryView: View {
         .sheet(item: $library.gadgetSheet) { subject in
             GadgetSheet(subject: subject, account: library.account) { library.installed($0) }
         }
-        // Each app runs in its own runtime; dismissing the sheet ends it.
-        .sheet(item: $library.running) { running in
-            ReactView(runtime: running.runtime)
+        // Each gadget runs in its own runtime; dismissing the sheet ends it.
+        .sheet(item: $library.shown, onDismiss: { library.gadgetDismissed() }) { shown in
+            GadgetScreen(library: library, shown: shown)
+                .zoomed(from: shown.source, in: zoom)
                 .presentationDragIndicator(.visible)
+        }
+        // Automation (--example-shots): a fresh copy of an example, for the gallery.
+        .sheet(item: $library.shooting) { shooting in
+            PreviewShotView(shot: shooting.shot, app: shooting.app, storage: library.storage)
         }
         .sheet(isPresented: $library.showSettings) {
             SettingsView(library: library)
@@ -76,90 +93,228 @@ struct LibraryView: View {
         }
     }
 
-    private func section(_ title: String, _ apps: [MiniApp]) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(title).font(.title3.bold())
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 76, maximum: 96), spacing: 16, alignment: .top)], spacing: 20) {
-                ForEach(apps) { app in
-                    Button {
-                        Task { await library.open(app) }
-                    } label: {
-                        AppTile(app: app, isLaunching: library.launching == app.id)
-                    }
-                    .buttonStyle(.plain)
-                    .overlay(alignment: .topTrailing) {
-                        if library.account.updates[app.id] != nil {
-                            Image(systemName: "arrow.down.circle.fill").foregroundStyle(.white, .blue).font(.title3).offset(x: 4, y: -4)
+    // MARK: Top
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Wordmark(size: 34)
+            Text("Little apps you make, use and share.")
+                .font(.system(.subheadline, design: .rounded, weight: .medium))
+                .foregroundStyle(Brand.muted)
+        }
+        .padding(.top, 4)
+        .opacity(pastTitle ? 0 : 1)
+    }
+
+    /// The account: your picture once you're signed in (Settings are inside).
+    private var accountButton: some View {
+        Button { library.showAccount = true } label: {
+            Group {
+                if account.isSignedIn, let did = account.did {
+                    PersonAvatar(did: did, account: account)
+                } else {
+                    Image(systemName: "person.crop.circle").font(.system(size: 22, weight: .medium))
+                }
+            }
+            .frame(width: 30, height: 30)
+            .overlay(alignment: .topTrailing) {
+                if !account.requests.isEmpty {
+                    Circle().fill(Brand.pink).frame(width: 10, height: 10)
+                        .overlay(Circle().strokeBorder(Brand.background, lineWidth: 2))
+                        .offset(x: 2, y: -2)
+                }
+            }
+        }
+        .tint(Brand.ink)
+        .accessibilityLabel("Account")
+    }
+
+    // MARK: Jump back in
+
+    private var recentApps: [MiniApp] {
+        Array(library.recents.ids.compactMap { id in library.allApps.first { $0.id == id } }.prefix(8))
+    }
+
+    private var recentSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionTitle("Jump Back In")
+            ScrollView(.horizontal) {
+                LazyHStack(alignment: .top, spacing: 12) {
+                    ForEach(recentApps) { app in
+                        let source = "recent:\(app.id)"
+                        Button { open(app, from: source) } label: {
+                            VStack(alignment: .leading, spacing: 0) {
+                                GadgetShot(app: app, image: library.recents.shots[app.id])
+                                    .frame(width: 124, height: 188)
+                                    .matchedTransitionSource(id: source, in: zoom)
+                                Rectangle().fill(Brand.ink).frame(height: 2)
+                                HStack(spacing: 6) {
+                                    AppIcon(icon: app.manifest.icon, flat: true).frame(width: 20, height: 20)
+                                    Text(app.manifest.name)
+                                        .font(.system(.footnote, design: .rounded, weight: .semibold))
+                                        .foregroundStyle(Brand.ink)
+                                        .lineLimit(1)
+                                }
+                                .padding(.horizontal, 9).padding(.vertical, 8)
+                            }
+                            .frame(width: 124)
+                            .sticker(cornerRadius: 18)
                         }
+                        .buttonStyle(.sticker)
+                        .accessibilityLabel(app.manifest.name)
+                        .accessibilityIdentifier("recent-\(app.id)")
+                        .contextMenu { GadgetActions(library: library, app: app) }
                     }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.viewAligned)
+            .scrollIndicators(.hidden)
+            .scrollClipDisabled()
+        }
+    }
+
+    // MARK: Yours
+
+    @ViewBuilder private var mineSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionTitle("My Gadgets")
+            if library.mine.isEmpty {
+                firstGadget
+            } else {
+                iconGrid(library.mine, section: "mine")
+            }
+        }
+    }
+
+    /// Before you've made one: what this is, and the way in.
+    private var firstGadget: some View {
+        Button { library.create() } label: {
+            HStack(spacing: 16) {
+                BrandMark().frame(width: 52, height: 52).rotationEffect(.degrees(-6))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Make your first gadget")
+                        .font(.system(.headline, design: .rounded, weight: .bold))
+                    Text("Say what you want and it's built right here on your phone.")
+                        .font(.subheadline)
+                        .foregroundStyle(Brand.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "arrow.right").font(.headline)
+            }
+            .foregroundStyle(Brand.ink)
+            .padding(16)
+            .sticker(cornerRadius: 22, fill: Brand.butter)
+        }
+        .buttonStyle(.sticker)
+        .accessibilityIdentifier("makeFirstGadget")
+    }
+
+    private func iconGrid(_ apps: [MiniApp], section: String) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 76, maximum: 96), spacing: 14, alignment: .top)], spacing: 20) {
+            ForEach(apps) { app in
+                let source = "\(section):\(app.id)"
+                Button { open(app, from: source) } label: {
+                    AppTile(app: app, zoom: zoom, source: source)
+                }
+                .buttonStyle(.sticker)
+                .overlay(alignment: .topTrailing) {
+                    if account.updates[app.id] != nil {
+                        Image(systemName: "arrow.down.circle.fill").foregroundStyle(.white, Brand.blue).font(.title3).offset(x: 2, y: -6)
+                    }
+                }
+                .accessibilityIdentifier(app.id)
+                .contextMenu {
+                    GadgetActions(library: library, app: app)
+                } preview: {
+                    GadgetPreview(app: app, image: library.recents.shots[app.id])
+                }
+            }
+        }
+    }
+
+    // MARK: The gallery
+
+    private var gallerySection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionTitle("Made with gadg.at") {
+                Text("Tap one to try it")
+                    .font(.system(.footnote, design: .rounded, weight: .medium))
+                    .foregroundStyle(Brand.muted)
+            }
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12, alignment: .top), GridItem(.flexible(), spacing: 12, alignment: .top)],
+                      spacing: 16) {
+                ForEach(library.examples) { app in
+                    let source = "example:\(app.id)"
+                    Button { open(app, from: source) } label: {
+                        GalleryCard(app: app, zoom: zoom, source: source)
+                    }
+                    .buttonStyle(.sticker)
+                    .accessibilityLabel(app.manifest.name)
+                    .accessibilityIdentifier(app.id)
                     .contextMenu {
-                        let isMine = library.mine.contains { $0.id == app.id }
-                        let isInstalled = library.installed.contains { $0.id == app.id }
-                        Button(isMine ? "Edit" : "Remix", systemImage: "wand.and.stars") { library.edit(app) }
-                        if isMine {
-                            Button("Publish…", systemImage: "person.2") {
-                                if library.account.isSignedIn { library.publishing = app } else { library.showAccount = true }
-                            }
-                        }
-                        if isInstalled, let link = library.account.link(of: app) {
-                            let liked = library.account.isLiked(link)
-                            Button(liked ? "Unlike" : "Like", systemImage: liked ? "heart.slash" : "heart") {
-                                Task { await library.account.toggleLike(link) }
-                            }
-                            Button("Report…", systemImage: "exclamationmark.bubble") { openURL(Report.mail(name: app.manifest.name, url: link.url)) }
-                        }
-                        if isMine, case let count = library.account.likeCount(app), count > 0 {
-                            Label(count == 1 ? "1 person likes this" : "\(count) people like this", systemImage: "heart.fill")
-                        }
-                        if let update = library.account.updates[app.id] {
-                            Button("Update to v\(update.manifest.version)…", systemImage: "arrow.down.circle") { library.gadgetSheet = .gadget(update) }
-                        }
-                        if isMine || isInstalled {
-                            Button("Delete", systemImage: "trash", role: .destructive) { library.delete(app) }
-                        }
+                        GadgetActions(library: library, app: app)
                     } preview: {
-                        AppPreview(app: app)
+                        GadgetPreview(app: app)
                     }
                 }
             }
         }
     }
+
+    private func open(_ app: MiniApp, from source: String) {
+        Task { await library.open(app, from: source) }
+    }
 }
+
+// MARK: Shared with you
 
 extension LibraryView {
     /// Gadgets people shared that aren't installed: tap for the permissions sheet.
     private var sharedSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Shared with You").font(.title3.bold())
-                let new = library.account.shared.filter(library.account.isNew).count
-                if new > 0 { Text("\(new) new").font(.subheadline.weight(.semibold)).foregroundStyle(.blue) }
+        VStack(alignment: .leading, spacing: 14) {
+            SectionTitle("Shared with You") {
+                let new = account.shared.filter(account.isNew).count
+                if new > 0 {
+                    Text("\(new) new")
+                        .font(.system(.footnote, design: .rounded, weight: .bold))
+                        .foregroundStyle(Brand.onColor)
+                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .sticker(cornerRadius: 999, fill: Brand.lime, lift: 2, line: 2)
+                        .rotationEffect(.degrees(-3))
+                }
             }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 76, maximum: 96), spacing: 16, alignment: .top)], spacing: 20) {
-                ForEach(library.account.shared, id: \.link) { gadget in
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 76, maximum: 96), spacing: 14, alignment: .top)], spacing: 20) {
+                ForEach(account.shared, id: \.link) { gadget in
                     Button {
-                        library.account.markSeen(gadget)
+                        account.markSeen(gadget)
                         library.gadgetSheet = .gadget(gadget)
                     } label: {
                         VStack(spacing: 6) {
-                            AppIcon(icon: gadget.manifest.icon).frame(width: 64, height: 64).opacity(0.85)
+                            AppIcon(icon: gadget.manifest.icon).frame(width: 66, height: 66)
                                 .overlay(alignment: .topTrailing) {
-                                    if library.account.isNew(gadget) {
-                                        Circle().fill(.blue).frame(width: 14, height: 14)
-                                            .overlay(Circle().stroke(.background, lineWidth: 2)).offset(x: 4, y: -4)
+                                    if account.isNew(gadget) {
+                                        Circle().fill(Brand.pink).frame(width: 16, height: 16)
+                                            .overlay(Circle().strokeBorder(Brand.ink, lineWidth: 2)).offset(x: 4, y: -6)
                                     }
                                 }
-                            Text(gadget.manifest.name).font(.caption).lineLimit(1)
-                            Text(library.account.name(gadget.link.repo)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                            Text(gadget.manifest.name)
+                                .font(.system(.caption, design: .rounded, weight: .semibold))
+                                .foregroundStyle(Brand.ink)
+                                .lineLimit(1)
+                            Text(account.name(gadget.link.repo)).font(.caption2).foregroundStyle(Brand.muted).lineLimit(1)
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.sticker)
                     .accessibilityIdentifier("shared-\(gadget.link.rkey)")
                     .contextMenu {
-                        Button("Hide", systemImage: "eye.slash") { library.account.hide(gadget) }
-                        Button("Report…", systemImage: "exclamationmark.bubble") { openURL(Report.mail(name: gadget.manifest.name, url: gadget.link.url)) }
-                        Button("Block \(library.account.name(gadget.link.repo))", systemImage: "hand.raised", role: .destructive) {
-                            Task { await library.account.block(gadget.link.repo) }
+                        Button("Hide", systemImage: "eye.slash") { account.hide(gadget) }
+                        Button("Report…", systemImage: "exclamationmark.bubble") {
+                            UIApplication.shared.open(Report.mail(name: gadget.manifest.name, url: gadget.link.url))
+                        }
+                        Button("Block \(account.name(gadget.link.repo))", systemImage: "hand.raised", role: .destructive) {
+                            Task { await account.block(gadget.link.repo) }
                         }
                     }
                 }
@@ -168,81 +323,177 @@ extension LibraryView {
     }
 }
 
+// MARK: Pieces
+
+/// A gadget in a grid: its icon (where it grows from when it opens) and name.
 struct AppTile: View {
     let app: MiniApp
-    var isLaunching = false
+    var zoom: Namespace.ID?
+    var source: String?
 
     var body: some View {
-        VStack(spacing: 6) {
-            AppIcon(icon: app.manifest.icon)
-                .frame(width: 64, height: 64)
-                .overlay {
-                    if isLaunching {
-                        RoundedRectangle(cornerRadius: 15, style: .continuous).fill(.black.opacity(0.35))
-                        ProgressView().tint(.white)
-                    }
-                }
+        VStack(spacing: 7) {
+            icon.frame(width: 66, height: 66)
             Text(app.manifest.name)
-                .font(.caption)
+                .font(.system(.caption, design: .rounded, weight: .semibold))
                 .lineLimit(1)
-                .foregroundStyle(.primary)
+                .foregroundStyle(Brand.ink)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(app.id)
+    }
+
+    @ViewBuilder private var icon: some View {
+        if let zoom, let source {
+            AppIcon(icon: app.manifest.icon).matchedTransitionSource(id: source, in: zoom)
+        } else {
+            AppIcon(icon: app.manifest.icon)
+        }
     }
 }
 
+/// An example in the gallery: a picture of its first screen, its icon and name, and
+/// what it is in a line or two.
+private struct GalleryCard: View {
+    let app: MiniApp
+    let zoom: Namespace.ID
+    let source: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            GadgetShot(app: app)
+                .frame(height: 188)
+                .frame(maxWidth: .infinity)
+                .matchedTransitionSource(id: source, in: zoom)
+            Rectangle().fill(Brand.ink).frame(height: 2)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 7) {
+                    AppIcon(icon: app.manifest.icon, flat: true).frame(width: 22, height: 22)
+                    Text(app.manifest.name)
+                        .font(.system(.subheadline, design: .rounded, weight: .bold))
+                        .lineLimit(1)
+                }
+                Text(ExampleShots.blurb(app) ?? " ")
+                    .font(.caption)
+                    .foregroundStyle(Brand.muted)
+                    .lineLimit(2, reservesSpace: true)
+                    .multilineTextAlignment(.leading)
+            }
+            .foregroundStyle(Brand.ink)
+            .padding(10)
+        }
+        .sticker(cornerRadius: 20)
+    }
+}
+
+/// A long-pressed gadget: its screen (as you left it, or the example's), name and what it is.
+private struct GadgetPreview: View {
+    let app: MiniApp
+    var image: UIImage?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            GadgetShot(app: app, image: image).frame(width: 280, height: 360)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    AppIcon(icon: app.manifest.icon, flat: true).frame(width: 26, height: 26)
+                    Text(app.manifest.name).font(.system(.headline, design: .rounded, weight: .bold))
+                }
+                if let description = app.manifest.description {
+                    Text(description).font(.footnote).foregroundStyle(.secondary).lineLimit(3)
+                }
+                let access = app.manifest.permissions.map(\.rawValue) + app.manifest.network
+                Text(access.isEmpty ? "No network or device access" : "Uses " + access.joined(separator: ", "))
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(14)
+            .frame(width: 280, alignment: .leading)
+        }
+    }
+}
+
+/// A gadget's icon: its glyph on its color, with a soft sheen, outlined in ink on a hard
+/// shadow like the site's tiles (`flat`: just the face, for small icons in rows and bars).
 struct AppIcon: View {
     let icon: MiniAppManifest.Icon
+    var flat = false
 
     var body: some View {
-        RoundedRectangle(cornerRadius: 15, style: .continuous)
-            .fill(Color(manifest: icon.color ?? "blue").gradient)
-            .overlay {
-                Image(systemName: icon.symbol ?? "app")
-                    .font(.system(size: 28, weight: .semibold))
-                    .foregroundStyle(.white)
+        GeometryReader { geo in
+            let side = min(geo.size.width, geo.size.height)
+            let lift = flat ? 0 : (side * 0.06).rounded()
+            let face = side - lift
+            let color = Color(manifest: icon.color ?? "blue")
+            let shape = RoundedRectangle(cornerRadius: face * 0.26, style: .continuous)
+            let art = shape.fill(color.gradient)
+                .overlay {
+                    // Light from above.
+                    shape.fill(LinearGradient(colors: [.white.opacity(0.3), .white.opacity(0)], startPoint: .top, endPoint: .center))
+                }
+                .overlay {
+                    Image(systemName: icon.symbol ?? "app")
+                        .font(.system(size: face * 0.44, weight: .semibold))
+                        .foregroundStyle(color.glyph)
+                        .shadow(color: .black.opacity(color.glyph == .white ? 0.15 : 0), radius: 1, y: 1)
+                }
+                .frame(width: face, height: face)
+            if flat {
+                art
+            } else {
+                art.modifier(Sticker(shape: shape, fill: .clear, lift: lift, line: max(1.5, (face * 0.036 * 2).rounded() / 2)))
             }
+        }
+        .aspectRatio(1, contentMode: .fit)
     }
 }
 
-private struct AppPreview: View {
-    let app: MiniApp
+extension View {
+    /// Grows out of `source` when there is one (the zoom transition), else the usual sheet.
+    @ViewBuilder func zoomed(from source: String?, in namespace: Namespace.ID) -> some View {
+        if let source {
+            navigationTransition(.zoom(sourceID: source, in: namespace))
+        } else {
+            self
+        }
+    }
+
+    /// A prominent toolbar button in `color` (Liquid Glass's tinted button on iOS 26).
+    @ViewBuilder func prominent(_ color: Color) -> some View {
+        if #available(iOS 26, *) {
+            buttonStyle(.glassProminent).tint(color)
+        } else {
+            tint(color)
+        }
+    }
+}
+
+/// The account sheet, with the agent's settings inside it.
+private struct AccountSheet: View {
+    @Bindable var library: Library
+    @State private var showSettings = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                AppIcon(icon: app.manifest.icon).frame(width: 40, height: 40)
-                VStack(alignment: .leading) {
-                    Text(app.manifest.name).font(.headline)
-                    Text("\(app.sources.count) files · v\(app.manifest.version)").font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            if let description = app.manifest.description { Text(description).font(.subheadline) }
-            let access = app.manifest.permissions.map(\.rawValue) + app.manifest.network
-            Text(access.isEmpty ? "No network or device access" : "Uses " + access.joined(separator: ", "))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .padding()
-        .frame(width: 300, alignment: .leading)
+        AccountView(account: library.account,
+                    agent: .init(detail: library.agentSettings.model?.name ?? "Not set up") { showSettings = true })
+            .sheet(isPresented: $showSettings) { SettingsView(library: library) }
     }
 }
 
 extension Color {
-    /// A manifest color: a system color name or "#rrggbb".
+    /// A manifest color: a color name or "#rrggbb". The names the site uses come in
+    /// gadg.at's own shades.
     init(manifest name: String) {
         let named: [String: Color] = [
-            "red": .red, "orange": .orange, "yellow": .yellow, "green": .green, "mint": .mint, "teal": .teal,
-            "cyan": .cyan, "blue": .blue, "indigo": .indigo, "purple": .purple, "pink": .pink, "brown": .brown,
-            "gray": .gray, "black": .black,
+            "red": .red, "orange": Brand.orange, "yellow": Brand.yellow, "green": .green, "mint": .mint, "teal": Brand.teal,
+            "cyan": .cyan, "blue": Brand.blue, "indigo": .indigo, "purple": Brand.purple, "pink": Brand.pink, "brown": .brown,
+            "gray": .gray, "black": .black, "lime": Brand.lime,
         ]
         if let color = named[name.lowercased()] {
             self = color
         } else if name.hasPrefix("#"), name.count == 7, let value = UInt32(name.dropFirst(), radix: 16) {
-            self = Color(red: Double(value >> 16 & 0xff) / 255, green: Double(value >> 8 & 0xff) / 255, blue: Double(value & 0xff) / 255)
+            self = Color(hex: value)
         } else {
-            self = .blue
+            self = Brand.blue
         }
     }
 }

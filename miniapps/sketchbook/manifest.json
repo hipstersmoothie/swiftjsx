@@ -6,7 +6,7 @@
   "sdkVersion": 1,
   "icon": {
     "symbol": "paintbrush.pointed.fill",
-    "color": "orange"
+    "color": "#7C5CFF"
   },
   "main": "App.tsx",
   "permissions": ["photos"],

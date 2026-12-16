@@ -14,26 +14,29 @@ struct GroupsRow: View {
     private var account: GadgatAccount { library.account }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Groups").font(.title3.bold())
+        VStack(alignment: .leading, spacing: 14) {
+            SectionTitle("Groups")
             if account.groupsNeedSignIn {
                 Button { library.showAccount = true } label: {
                     Label("Sign in again to see your groups", systemImage: "person.3")
+                        .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                        .foregroundStyle(Brand.ink)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding()
-                        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .sticker(cornerRadius: 18)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.sticker)
             } else {
                 ScrollView(.horizontal) {
                     HStack(spacing: 12) {
                         ForEach(account.groups) { group in
                             NavigationLink(value: group) { GroupCard(group: group, account: account) }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.sticker)
                         }
                     }
                 }
                 .scrollIndicators(.hidden)
+                .scrollClipDisabled()
             }
         }
     }
@@ -63,7 +66,7 @@ struct GroupCard: View {
                 .padding(8)
                 .background(.regularMaterial)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .sticker(cornerRadius: 18)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("group-\(group.did)")
     }

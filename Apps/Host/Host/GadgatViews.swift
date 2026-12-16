@@ -11,6 +11,13 @@ struct AccountView: View {
     @Bindable var account: GadgatAccount
     /// The first-launch sheet: what an account is for, and "Not Now".
     var welcome = false
+    /// The agent's settings (the library's account sheet has them inside).
+    var agent: AgentRow?
+    struct AgentRow {
+        /// The model, or "Not set up".
+        let detail: String
+        let open: () -> Void
+    }
     @Environment(\.webAuthenticationSession) private var webAuth
     @Environment(\.dismiss) private var dismiss
     @State private var handle = ""
@@ -20,6 +27,22 @@ struct AccountView: View {
         NavigationStack {
             Form {
                 if account.isSignedIn { signedIn } else { signedOut }
+                if let agent {
+                    Section {
+                        Button(action: agent.open) {
+                            HStack {
+                                Label("Agent Settings", systemImage: "gearshape")
+                                Spacer()
+                                Text(agent.detail).foregroundStyle(.secondary).lineLimit(1)
+                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                            }
+                        }
+                        .foregroundStyle(.primary)
+                        .accessibilityIdentifier("agentSettings")
+                    } footer: {
+                        Text("The model that builds your gadgets, and its key.")
+                    }
+                }
             }
             .navigationTitle("Account")
             .navigationBarTitleDisplayMode(.inline)

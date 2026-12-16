@@ -81,7 +81,7 @@ enum Automation {
         }
         guard args.contains(where: { ["--open", "--create-demo", "--cycle", "--agent-demo", "--agent", "--agent-eval", "--settings",
                                       "--atproto-dev", "--publish", "--request-access", "--approve-requests", "--install-shared", "--widgets", "--show-groups", "--publish-group",
-                                      "--background-refresh", "--run-action", "--spotlight", "--gallery", "--live-activity", "--share", "--share-sheet", "--toggle", "--background"].contains($0) }) else { return }
+                                      "--background-refresh", "--run-action", "--spotlight", "--gallery", "--live-activity", "--share", "--share-sheet", "--toggle", "--background", "--example-shots", "--show", "--welcome", "--account"].contains($0) }) else { return }
         try? FileManager.default.removeItem(at: logURL)
         // A locked phone suspends the app mid-run.
         UIApplication.shared.isIdleTimerDisabled = true
@@ -165,6 +165,7 @@ enum Automation {
             log("prewarm: built \(result.built.count), \(result.cached) cached, \(result.failed) failed, in \(ms(result.duration)); footprint \(footprint())")
         }
         if args.contains("--open") { await open(values(after: "--open"), library) }
+        if args.contains("--example-shots") { await exampleShots(Set(values(after: "--example-shots")), library) }
         if args.contains("--create-demo") { await createDemo(library) }
         if args.contains("--agent-demo") { await agentDemo(library) }
         if let spec = values(after: "--agent-model").first { await setUpAgent(spec, library) }
@@ -175,9 +176,45 @@ enum Automation {
             await gadgat(values(after: "--atproto-dev").first.flatMap(URL.init(string:)), values: values, args: args, library)
         }
         // Last, so it's what's on screen afterwards (for a screenshot).
+        // --show <example>: an example open, as you'd see it (the zoom from its card).
+        if let name = values(after: "--show").first, let app = library.examples.first(where: { $0.id == "dev.swiftjsx.\(name)" }) {
+            try? await Task.sleep(for: .seconds(2.5))  // the library on screen first, to grow out of
+            await library.open(app, from: "example:\(app.id)")
+        }
+        if args.contains("--welcome") { library.showWelcome = true }
         if args.contains("--settings") { library.showSettings = true }
         if args.contains("--account") { library.showAccount = true }
         log("done")
+    }
+
+    /// The pictures of the examples in the library's gallery: each example run fresh (no
+    /// data) in a sheet and photographed, written to tmp/example-shots/<id>[-dark].jpg in the
+    /// app's container (scripts/example-shots.sh puts them in the asset catalog). Run it in
+    /// light and dark appearance. `only`: some examples' folder names, else all of them.
+    private static func exampleShots(_ only: Set<String>, _ library: Library) async {
+        let dark = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.traitCollection.userInterfaceStyle }.first == .dark
+        let out = FileManager.default.temporaryDirectory.appendingPathComponent("example-shots")
+        try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        var wrote = 0
+        for app in library.examples where only.isEmpty || only.contains(String(app.id.split(separator: ".").last ?? "")) {
+            let shot = PreviewShot()
+            library.shooting = .init(app: app, shot: shot)
+            let start = ContinuousClock.now
+            while shot.picture == nil, shot.failed == nil, ContinuousClock.now - start < .seconds(30) {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            library.shooting = nil
+            try? await Task.sleep(for: .milliseconds(900))
+            shot.stop()
+            try? FileManager.default.removeItem(at: GadgetMeta.previewURL(library.storage, app.id))
+            guard let jpeg = shot.picture else {
+                log("example-shots: \(app.id): \(shot.failed ?? "timed out")")
+                continue
+            }
+            try? jpeg.write(to: out.appendingPathComponent("\(app.id)\(dark ? "-dark" : "").jpg"))
+            wrote += 1
+        }
+        log("example-shots: wrote \(wrote) (\(dark ? "dark" : "light")) to \(out.path)")
     }
 
     private static func open(_ names: [String], _ library: Library) async {
@@ -226,7 +263,7 @@ enum Automation {
             let records = (try? Data(contentsOf: dir.appendingPathComponent("seed-data.json")))
                 .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: [[String: Any]]] }
             if seed != nil || records != nil {
-                library.running = nil
+                library.closeRunning()
                 try? FileManager.default.removeItem(at: data)
                 GadgetDataStore.forget(data)
                 try? FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)

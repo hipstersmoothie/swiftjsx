@@ -101,6 +101,28 @@ final class Library {
     var gadgetSheet: GadgetSheet.Subject?
     /// Automation: the publish sheet takes its picture right away.
     var publishTakesPicture = false
+    /// The gadget on screen: up as soon as it's tapped (its splash while it builds), then
+    /// running. Dismissing it ends the gadget's runtime.
+    var shown: ShownGadget?
+    struct ShownGadget: Identifiable {
+        let app: MiniApp
+        /// The tile or card it grew out of (the zoom transition's source), if any.
+        var source: String?
+        var id: String { app.id }
+    }
+    /// Why the shown gadget didn't start (on its splash, with Try Again).
+    var launchFailure: String?
+    /// What to do once the shown gadget's sheet is gone (Edit, Publish… from inside it).
+    @ObservationIgnored private var afterClose: (() -> Void)?
+    /// Gadgets opened lately, and a picture of each one's last screen.
+    let recents = Recents()
+    /// Automation: an example being photographed fresh for the library's gallery.
+    var shooting: ShootingExample?
+    struct ShootingExample: Identifiable {
+        let app: MiniApp
+        let shot: PreviewShot
+        var id: String { app.id }
+    }
     /// The app open now, in its own runtime. Replacing it (or dismissing its
     /// sheet, which sets it to nil) ends the old one.
     var running: RunningMiniApp? {
@@ -309,9 +331,10 @@ final class Library {
         }
     }
 
-    /// Builds the app (from the cache when it hasn't changed) and opens it.
+    /// Shows the app (its splash right away), builds it (from the cache when it hasn't
+    /// changed) and runs it. `source` is the tile or card it grows out of.
     @discardableResult
-    func open(_ app: MiniApp) async -> RunningMiniApp? {
+    func open(_ app: MiniApp, from source: String? = nil) async -> RunningMiniApp? {
         guard launching == nil else { return nil }
         if account.isTakenDown(app) {
             alert = "\(app.manifest.name) was taken down by gadg.at, so it won't open. You can delete it."
@@ -319,22 +342,53 @@ final class Library {
         }
         launching = app.id
         defer { launching = nil }
+        launchFailure = nil
+        if shown?.app.id != app.id { shown = ShownGadget(app: app, source: source) }
+        recents.opened(app.id)
         // A compiler per launch: a cached build never loads it, and closing it
         // frees its ~25 MB while the app runs.
         let compiler = GuestCompiler(mode: .production, cacheDirectory: storage.buildCache)
         defer { compiler.close() }
         do {
             let running = try await RunningMiniApp.launch(app, compiler: compiler, storage: storage)
+            // Closed while it was building.
+            guard shown?.app.id == app.id else {
+                running.close()
+                return nil
+            }
             self.running = running
             return running
         } catch {
-            alert = "\(app.manifest.name) didn't start.\n\n\(error)"
+            if shown?.app.id == app.id {
+                launchFailure = "\(error)"
+            } else {
+                alert = "\(app.manifest.name) didn't start.\n\n\(error)"
+            }
             return nil
         }
     }
 
     func closeRunning() {
+        shown = nil
         running = nil
+    }
+
+    /// The shown gadget's sheet is gone: its runtime ends, then whatever was waiting on that.
+    func gadgetDismissed() {
+        running = nil
+        launchFailure = nil
+        if let afterClose {
+            self.afterClose = nil
+            // Presenting in the same pass as the dismissal can be dropped.
+            Task { @MainActor in afterClose() }
+        }
+    }
+
+    /// Closes the shown gadget, then does `action` (which may present a sheet of its own).
+    func closeThen(_ action: @escaping () -> Void) {
+        guard shown != nil else { return action() }
+        afterClose = action
+        shown = nil
     }
 
     /// A new app, from the blank starting point.
@@ -422,6 +476,7 @@ final class Library {
             alert = "Couldn't delete \(app.manifest.name): \(error)"
         }
         reload()
+        recents.forget(app.id)
         widgets.refresh(apps: allApps, only: [])
         GadgetSystem.shared.forgetItems(appID: app.id)
     }

@@ -6,7 +6,7 @@
   "sdkVersion": 1,
   "icon": {
     "symbol": "sparkles",
-    "color": "indigo"
+    "color": "#1E2A78"
   },
   "main": "App.tsx",
   "permissions": [],

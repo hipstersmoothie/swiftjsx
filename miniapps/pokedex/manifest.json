@@ -5,7 +5,7 @@
   "description": "PokeAPI, image grid, infinite loading",
   "sdkVersion": 1,
   "icon": {
-    "symbol": "circle.grid.3x3.fill",
+    "symbol": "pawprint.fill",
     "color": "red"
   },
   "main": "App.tsx",

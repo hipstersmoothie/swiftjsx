@@ -100,9 +100,9 @@ import XCTest
 
     private func open(_ id: String) {
         let icon = app.buttons[id]
-        for _ in 0..<6 where !icon.isHittable {
-            if icon.exists { break }
-            app.swipeUp()
+        // The gallery's cards are tall, and only the ones near the screen exist.
+        for _ in 0..<24 where !(icon.exists && icon.isHittable) {
+            app.swipeUp(velocity: .slow)
         }
         XCTAssertTrue(icon.waitForExistence(timeout: 15), app.debugDescription)
         icon.tap()

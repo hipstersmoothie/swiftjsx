@@ -5,7 +5,7 @@
   "description": "A 16-step drum machine with a playable keyboard, eight instruments, live recording and rainy-night ambience: playNotes, playSound, useMusic, keyframes and particles",
   "sdkVersion": 1,
   "icon": {
-    "symbol": "square.grid.3x3.fill",
+    "symbol": "metronome.fill",
     "color": "pink"
   },
   "main": "App.tsx",

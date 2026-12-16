@@ -6,7 +6,7 @@
   "sdkVersion": 1,
   "icon": {
     "symbol": "cloud.fill",
-    "color": "blue"
+    "color": "#1185FE"
   },
   "main": "App.tsx",
   "permissions": [],

@@ -33,6 +33,11 @@ import XCTest
         app.launch()
         sleep(3)  // it delivers what was shared at launch
         let icon = app.buttons["dev.swiftjsx.todos"]
+        // Near the end of the library's gallery: scroll to it.
+        _ = app.buttons["New Gadget"].firstMatch.waitForExistence(timeout: 10)
+        for _ in 0..<24 where !(icon.exists && icon.isHittable) {
+            app.swipeUp(velocity: .slow)
+        }
         XCTAssertTrue(icon.waitForExistence(timeout: 10), app.debugDescription)
         icon.tap()
         let inbox = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Inbox'")).firstMatch

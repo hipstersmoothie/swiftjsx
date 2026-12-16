@@ -6,7 +6,7 @@
   "sdkVersion": 1,
   "icon": {
     "symbol": "plus.forwardslash.minus",
-    "color": "orange"
+    "color": "#3A3542"
   },
   "main": "App.tsx",
   "permissions": [

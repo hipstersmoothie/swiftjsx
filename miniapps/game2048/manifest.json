@@ -5,8 +5,8 @@
   "description": "Swipe worklets, sliding tiles, undo",
   "sdkVersion": 1,
   "icon": {
-    "symbol": "square.grid.4x3.fill",
-    "color": "orange"
+    "symbol": "square.grid.2x2.fill",
+    "color": "lime"
   },
   "main": "App.tsx",
   "permissions": [],

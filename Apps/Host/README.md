@@ -9,11 +9,26 @@ cd Apps/Host && xcodegen generate
 open Host.xcodeproj                   # set your team to run on a device
 ```
 
-- **Library:** the examples in `miniapps/` (bundled as resources, compiled on the phone
-  the first time each is opened, then from the on-disk build cache) and your own apps.
-  Tap to open in a sheet; swipe down to close, which ends the app's runtime. Long-press
-  for Edit, Remix or Delete.
-- **Agent settings (gear):**
+- **Library:** gadg.at's look from the site (`Brand.swift`: the cream, or plum at night, dotted
+  page, ink-outlined "stickers" on hard shadows that sink when pressed, the sparkle mark,
+  rounded type). From the top: **Jump Back In** (recently opened gadgets, each as its screen
+  last looked: `Recents.swift`), Shared with You, Groups, **My Gadgets** (or "Make your
+  first gadget"), From Friends, and **Made with gadg.at**, the examples in `miniapps/` as
+  cards with a picture of their first screen (bundled as resources, compiled on the phone
+  the first time each is opened, then from the on-disk build cache).
+  - Tapping one grows it out of its icon or card (a zoom transition) into its splash, its
+    glyph on its color, until it runs. Over it, a bar: Close, its name, and ⋯ (Edit or Remix,
+    Publish…, Share Link, Like, Report). Swiping down also closes it, ending its runtime.
+    Long-press in the library for the same, Delete, and a preview of its screen.
+  - The gallery's pictures are in `Assets.xcassets/ExampleShots` (light and dark), taken
+    by `scripts/example-shots.sh <simulator udid> [example…]`: each example run fresh,
+    with no data. Bluesky, Odd One Out and Pokédex have none and show their icon's art
+    (real people's posts, a multiplayer error in builds without it, and a franchise's artwork).
+- **First launch:** three pages (make it, use it, share it), then signing in, or Not Now.
+  `--welcome <page>` shows them.
+- **Account (your picture once you're signed in):** sign-in, requests, groups, and the
+  agent's settings.
+- **Agent settings (in Account):**
   - Providers: OpenRouter (its public model catalog, with prices), Anthropic (the Claude presets), OpenAI, or any OpenAI-compatible server by base URL.
   - Keys go in the Keychain, one per provider.
 - **Create (+):** a conversation like Messages, with the live app as a shrunk phone above it (the corner button opens it full screen). The gadget's name at the top opens Problems / View Tree / Files.

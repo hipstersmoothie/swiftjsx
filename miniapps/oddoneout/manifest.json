@@ -6,7 +6,7 @@
   "sdkVersion": 1,
   "icon": {
     "symbol": "person.3.sequence.fill",
-    "color": "purple"
+    "color": "#D946EF"
   },
   "main": "App.tsx",
   "permissions": ["multiplayer"],
