@@ -116,7 +116,7 @@ simulator: sign-in plus the first refresh 0.8 s, publish 3.4 s (a new group, blo
 notice), install 40–60 ms after the sheet.
 
 **Universal links** need the App ID to have Associated Domains (and, since
-`Host.entitlements` also carries the widgets' App Group, `group.at.gadg.app`); then build
+`Host.entitlements` also carries the widgets' App Group, `group.gadgat.app`); then build
 with `GADGAT_ENTITLEMENTS=Host.entitlements` (off by default so device builds sign with
 the team's wildcard profile).
 
@@ -124,7 +124,7 @@ the team's wildcard profile).
 
 Gadgets' widgets are rendered by the app ahead of time and drawn by the widget extension
 (`Widgets/`, one configurable "Gadget" widget) with no JavaScript; see VISION.md §7. They
-meet in the App Group `group.at.gadg.app` (`widgets/index.json`, a timeline file per
+meet in the App Group `group.gadgat.app` (`widgets/index.json`, a timeline file per
 widget and size, and `extension.json`, the extension's own memory).
 
 - Simulator builds always have the App Group (the simulator doesn't check provisioning).

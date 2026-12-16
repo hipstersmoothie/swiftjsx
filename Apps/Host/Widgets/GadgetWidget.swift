@@ -9,7 +9,7 @@ import WidgetKit
 // with the engine's StaticTreeView. That keeps it well inside a widget
 // extension's memory limit, whatever JavaScriptCore would cost.
 
-let appGroup = "group.at.gadg.app"
+let appGroup = "group.gadgat.app"
 let shelf = WidgetShelf(appGroup: appGroup)
 
 struct GadgetWidgetEntity: AppEntity {

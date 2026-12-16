@@ -11,7 +11,7 @@ import WidgetKit
 /// gadget closes (its data may have changed).
 @MainActor
 final class WidgetPublisher {
-    static let appGroup = "group.at.gadg.app"
+    static let appGroup = "group.gadgat.app"
     /// Nil when this build has no App Group (device builds until the App ID has
     /// the capability; see README).
     let shelf = WidgetShelf(appGroup: WidgetPublisher.appGroup)

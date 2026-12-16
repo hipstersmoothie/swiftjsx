@@ -4,7 +4,7 @@
 <dict>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.at.gadg.app</string>
+		<string>group.gadgat.app</string>
 	</array>
 </dict>
 </plist>

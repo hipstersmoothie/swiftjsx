@@ -694,7 +694,7 @@ Next:
 2. **Capabilities, needs Andrew.** Xcode on this Mac has no Apple account signed in, so
    `-allowProvisioningUpdates` can't add capabilities. In the developer portal (or after
    signing Xcode in to team PP9G8NL7E7): Associated Domains on `at.gadg.app` (universal
-   links), and the App Group `group.at.gadg.app` on `at.gadg.app` and
+   links), and the App Group `group.gadgat.app` on `at.gadg.app` and
    `at.gadg.app.widgets` (widgets with real data on a device), and **HealthKit** on
    `at.gadg.app` (the entitlements already ask for it; gadgets with the `health`
    permission need it). Then build with

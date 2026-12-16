@@ -26,7 +26,7 @@ final class ShareViewController: UIViewController {
 @MainActor @Observable
 final class ShareModel {
     let context: NSExtensionContext?
-    let shelf = ShareShelf(appGroup: "group.at.gadg.app")
+    let shelf = ShareShelf(appGroup: "group.gadgat.app")
     var text: String?
     var url: String?
     var title: String?

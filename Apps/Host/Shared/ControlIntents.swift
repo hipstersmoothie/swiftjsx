@@ -8,7 +8,7 @@ import SwiftJSX
 // WidgetPublisher) and draws the control; the action runs in the app's
 // process (a LiveActivityIntent), which runs it in the gadget's sandbox.
 
-let controlShelf = WidgetShelf(appGroup: "group.at.gadg.app")
+let controlShelf = WidgetShelf(appGroup: "group.gadgat.app")
 
 struct ControlActionEntity: AppEntity {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Gadget Action"
