@@ -33,23 +33,27 @@ render(lockup('background: transparent;'), 'brand/out/logo-lockup.png', 2400, 72
 render(lockup(dots), 'brand/out/logo-lockup-on-cream.png', 2400, 720)
 
 const tiles = [
-  { e: '🎲', c: C.teal, x: 2250, y: 110, r: -8 },
-  { e: '🥁', c: C.yellow, x: 2640, y: 250, r: 7 },
-  { e: '⏳', c: C.purple, x: 2190, y: 560, r: 6 },
-  { e: '🧾', c: C.orange, x: 2590, y: 640, r: -6 },
+  // Each shared with a few people (the faces on its corner).
+  { e: '🎲', c: C.teal, x: 2250, y: 110, r: -8, f: ['🐻', '🦊', '🐸'] },
+  { e: '🥁', c: C.yellow, x: 2640, y: 250, r: 7, f: ['🐼', '🐯'] },
+  { e: '⏳', c: C.purple, x: 2190, y: 560, r: 6, f: ['🐨', '🐰'] },
+  { e: '🧾', c: C.orange, x: 2590, y: 640, r: -6, f: ['🦁', '🐷', '🐶'] },
 ]
 render(page(`
   <div class="head"><h1>Say it.<br>Your iPhone <mark>builds it.</mark></h1>
-  <p>Tiny apps for your iPhone, made by asking.</p></div>
-  ${tiles.map((t) => `<div class="tile" style="left:${t.x}px;top:${t.y}px;background:${t.c};transform:rotate(${t.r}deg)">${t.e}</div>`).join('')}`,
+  <p>Make tiny apps by asking.<br><b>Share them with your people.</b></p></div>
+  ${tiles.map((t) => `<div class="tile" style="left:${t.x}px;top:${t.y}px;background:${t.c};transform:rotate(${t.r}deg)">${t.e}<div class="faces">${t.f.map((f, i) => `<span style="background:${[C.bg, C.lime, C.blue][i]}">${f}</span>`).join('')}</div></div>`).join('')}`,
   3000, 1000, `
   body { ${dots} position: relative; }
-  .head { position: absolute; left: 560px; top: 170px; }
+  .head { position: absolute; left: 560px; top: 120px; }
   h1 { margin: 0; font-weight: 700; font-size: 168px; line-height: .98; letter-spacing: -.02em; }
   mark { background: ${C.yellow}; color: inherit; padding: 0 30px 10px; border: 10px solid ${C.ink}; border-radius: 40px;
     box-shadow: 13px 13px 0 ${C.ink}; display: inline-block; margin-top: 24px; }
-  p { margin: 60px 0 0; font-weight: 500; font-size: 68px; color: ${C.muted}; }
+  p { margin: 50px 0 0; font-weight: 500; font-size: 68px; line-height: 1.25; color: ${C.muted}; } p b { font-weight: 600; color: ${C.ink}; }
   .tile { position: absolute; width: 260px; height: 260px; border-radius: 66px; border: 12px solid ${C.ink}; box-sizing: border-box;
-    box-shadow: 16px 16px 0 ${C.ink}; display: flex; align-items: center; justify-content: center; font-size: 130px; }`),
+    box-shadow: 16px 16px 0 ${C.ink}; display: flex; align-items: center; justify-content: center; font-size: 130px; }
+  .faces { position: absolute; right: -40px; bottom: -34px; display: flex; }
+  .faces span { width: 96px; height: 96px; border-radius: 50%; border: 9px solid ${C.ink}; box-sizing: border-box; margin-left: -30px;
+    display: flex; align-items: center; justify-content: center; font-size: 52px; }`),
   'brand/out/banner.png', 3000, 1000)
 console.log('brand/out: logo-mark.svg/png, logo-lockup(-on-cream).png, avatar.png, banner.png')

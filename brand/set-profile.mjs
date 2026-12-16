@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 const DID = 'did:plc:e3khvvtmc5lyxtsnc7adkhz6'
 const profile = {
   displayName: 'gadg.at',
-  description: 'Say it. Your iPhone builds it. ✨\nTiny apps — gadgets — made by asking, right on your phone, and shared with just the people you pick, over the Atmosphere.\nComing soon to the App Store · gadg.at',
+  description: 'Say it. Your iPhone builds it. ✨\nTiny apps — gadgets — made by asking. Share them with friends, family or your book club and use them together: one list, one scoreboard, one plan. Only who you pick can see them.\nComing soon to the App Store · gadg.at',
 }
 
 const doc = await (await fetch(`https://plc.directory/${DID}`)).json()
