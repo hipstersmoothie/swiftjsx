@@ -446,10 +446,11 @@ can use existing lexicons, sign-in is easy, and sharing runs on spaces. The desi
   one, and the session is replaced. The host still limits each gadget to its own grant.
   Sign-in is offered once at first launch (a sheet with "Not Now") but never required;
   people without an account get a "Create a Bluesky account" link. Permission sets
-  (`include:`) would make the consent page friendlier but need gadg.at's lexicons
-  published (a gadg.at atproto account and the `_lexicon.gadg.at` TXT record: Andrew's
-  call); until then raw scopes, and switching over only changes `gadgatBaseScope` and the
-  metadata.
+  (`include:`) would make the consent page friendlier. gadg.at's lexicons are published
+  (2026-12-15: the account @gadg.at, `did:plc:e3khvvtmc5lyxtsnc7adkhz6`, and the
+  `_lexicon.gadg.at` TXT record; `lexicons/publish.mjs`), including the set
+  `at.gadg.access` (the six `space:at.gadg.*` scopes). The app still asks for raw scopes;
+  switching over changes `gadgatBaseScope` and the metadata.
 - **Sharing a gadget with its data:** the data moves to a group data space
   (`at:space/<author>/at.gadg.data/<group>.<rkey>`) whose members are the group, with
   write access. Each member writes into their own repo in that space, and the gadget sees
@@ -673,8 +674,8 @@ passed on a re-run after two fixes (`evals/agent/README.md`).
 
 Next:
 
-0. **M6 follow-ups:** permission sets (`include:`) once Andrew decides on a gadg.at atproto
-   account and the `_lexicon.gadg.at` record; the example mini-apps (Todos and others)
+0. **M6 follow-ups:** switch to the permission set `include:at.gadg.access` (published; the
+   local dev network needs its own copy to test it, since its PDS resolves DIDs on its own PLC); the example mini-apps (Todos and others)
    now use `useCollection` (done); Bluesky's PDS limits
    on spaces are unknown (§8) until spaces are tried on a real PDS.
 1. **M4 testing stays on a local PDS** with test accounts (Andrew's call), including gadg.at's

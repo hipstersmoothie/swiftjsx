@@ -69,10 +69,12 @@ redirects on `https://gadg.at` itself (Apple doesn't follow them).
 
 ## Optional
 
-- **Lexicon resolution:** the `at.gadg.*` lexicons are in `lexicons/at/gadg/`. To publish them
-  the atproto way, add a DNS TXT record `_lexicon.gadg.at` with `did=<the DID of an account
-  that holds them as com.atproto.lexicon.schema records>`. Login doesn't need it, as long as
-  every `space:` scope in the client metadata names a `collection=`. A space scope without one
-  makes the PDS's sign-in page look the space type's lexicon up, and refuse the login
-  ("Unable to retrieve space declarations") if it can't. Published lexicons would let the
-  sign-in page show the space's title; that's the only thing they'd add today.
+- **Lexicon resolution (done 2026-12-15):** the `at.gadg.*` lexicons in `lexicons/at/gadg/`
+  are published as `com.atproto.lexicon.schema` records in **@gadg.at**
+  (`did:plc:e3khvvtmc5lyxtsnc7adkhz6`, a bsky.social account), and the DNS TXT record
+  `_lexicon.gadg.at` is `did=did:plc:e3khvvtmc5lyxtsnc7adkhz6`. The handle comes from
+  `public/.well-known/atproto-did`. After editing a lexicon, run
+  `GADGAT_APP_PASSWORD=… node lexicons/publish.mjs` (an app password of @gadg.at; it skips
+  unchanged ones). `at.gadg.access` is the permission set for `include:at.gadg.access`: the
+  six `space:at.gadg.*` scopes. A space scope without `collection=` makes the PDS's sign-in
+  page look the space type's lexicon up, which now works too.

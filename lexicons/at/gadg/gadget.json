@@ -56,14 +56,16 @@
         "id": { "type": "string", "maxLength": 64, "description": "Its key in the source's `export const actions`." },
         "title": { "type": "string", "maxLength": 100 },
         "description": { "type": "string", "maxLength": 200 },
-        "input": {
-          "type": "object",
-          "required": ["title", "type"],
-          "properties": {
-            "title": { "type": "string", "maxLength": 100 },
-            "type": { "type": "string", "knownValues": ["text", "number"], "maxLength": 16 }
-          }
-        }
+        "input": { "type": "ref", "ref": "#actionInput" }
+      }
+    },
+    "actionInput": {
+      "type": "object",
+      "description": "What an action asks for before it runs (a text or a number).",
+      "required": ["title", "type"],
+      "properties": {
+        "title": { "type": "string", "maxLength": 100 },
+        "type": { "type": "string", "knownValues": ["text", "number"], "maxLength": 16 }
       }
     },
     "spaceRecordRef": {

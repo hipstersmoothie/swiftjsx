@@ -1,0 +1,65 @@
+{
+  "lexicon": 1,
+  "id": "at.gadg.access",
+  "defs": {
+    "main": {
+      "type": "permission-set",
+      "title": "Your gadgets",
+      "detail": "Make, share and use gadgets: publish them to the groups you choose, open the ones shared with you, keep each gadget's data, and send and receive access requests. Nothing here is public.",
+      "description": "gadg.at's base permissions (include:at.gadg.access): its gadget spaces, inbox and data spaces. blob:, the atmosphere group reads and public writes (Bluesky posts and the like) are in other namespaces, so the app asks for them as plain scopes.",
+      "permissions": [
+        {
+          "type": "permission",
+          "resource": "space",
+          "spaceType": "at.gadg.space",
+          "authority": "self",
+          "collection": ["at.gadg.gadget"],
+          "action": ["read", "create", "update", "delete"],
+          "manage": ["create", "update", "delete"]
+        },
+        {
+          "type": "permission",
+          "resource": "space",
+          "spaceType": "at.gadg.space",
+          "authority": "*",
+          "collection": ["*"],
+          "action": ["read", "create", "update", "delete"]
+        },
+        {
+          "type": "permission",
+          "resource": "space",
+          "spaceType": "at.gadg.inbox",
+          "authority": "self",
+          "collection": ["at.gadg.notice"],
+          "action": ["read", "delete"],
+          "manage": ["create", "update"]
+        },
+        {
+          "type": "permission",
+          "resource": "space",
+          "spaceType": "at.gadg.inbox",
+          "authority": "*",
+          "collection": ["at.gadg.notice"],
+          "action": ["create", "delete"]
+        },
+        {
+          "type": "permission",
+          "resource": "space",
+          "spaceType": "at.gadg.data",
+          "authority": "self",
+          "collection": ["*"],
+          "action": ["read", "create", "update", "delete"],
+          "manage": ["create", "update", "delete"]
+        },
+        {
+          "type": "permission",
+          "resource": "space",
+          "spaceType": "at.gadg.data",
+          "authority": "*",
+          "collection": ["*"],
+          "action": ["read", "create", "update", "delete"]
+        }
+      ]
+    }
+  }
+}
