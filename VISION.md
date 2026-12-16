@@ -674,8 +674,16 @@ passed on a re-run after two fixes (`evals/agent/README.md`).
 
 Next:
 
-0. **M6 follow-ups:** switch to the permission set `include:at.gadg.access` (published; the
-   local dev network needs its own copy to test it, since its PDS resolves DIDs on its own PLC); the example mini-apps (Todos and others)
+0. **M6 follow-ups:** switch to the permission set `include:at.gadg.access`. Tested live
+   on 2026-12-15 (`spikes/atproto/live-include-test.mjs`, the test client
+   `gadg.at/oauth/test-client-metadata.json`, signed in as @gadg.at): bsky.social resolves
+   the set and grants its six space scopes, and `listSpaces` works on Bluesky's PDS (403
+   `ScopeMissingError` for a space type that isn't granted). The token's `scope` comes back
+   **expanded and normalized**, not as `include:`: `authority=self` becomes the user's DID,
+   and the default actions are left out (`space:at.gadg.space?authority=*&collection=*`). So
+   `scopeCoversGroups`, which compares strings verbatim, needs to compare parsed scopes
+   before the switch. The local dev network also needs its own copy of the lexicons
+   (its PDS resolves DIDs on its own PLC; `cfg.lexicon.didAuthority` can point it to a local account); the example mini-apps (Todos and others)
    now use `useCollection` (done); Bluesky's PDS limits
    on spaces are unknown (§8) until spaces are tried on a real PDS.
 1. **M4 testing stays on a local PDS** with test accounts (Andrew's call), including gadg.at's

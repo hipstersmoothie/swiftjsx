@@ -1,0 +1,19 @@
+{
+  "client_id": "https://gadg.at/oauth/test-client-metadata.json",
+  "client_name": "gadg.at (sign-in test)",
+  "client_uri": "https://gadg.at",
+  "application_type": "web",
+  "grant_types": [
+    "authorization_code",
+    "refresh_token"
+  ],
+  "response_types": [
+    "code"
+  ],
+  "redirect_uris": [
+    "https://gadg.at/oauth/test-callback.html"
+  ],
+  "scope": "atproto include:at.gadg.access blob:*/* space:org.atgrp.meta?authority=*&collection=*&action=read space:org.atgrp.members?authority=*&collection=*&action=read space:fyi.opensocial.meta?authority=*&collection=*&action=read space:fyi.opensocial.members?authority=*&collection=*&action=read",
+  "token_endpoint_auth_method": "none",
+  "dpop_bound_access_tokens": true
+}
