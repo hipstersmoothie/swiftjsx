@@ -56,7 +56,7 @@ xcrun simctl launch --terminate-running-process booted at.gadg.app $ARGS --atpro
 ```
 
 **Atmosphere groups:** with `node demo-groups.mjs http://127.0.0.1:2585` run on the dev network, alice.test
-is in two groups. `--show-groups` opens the first group's page (`gadgat-groups.png`,
+is in two groups, and she and bob have profiles with pictures (read from their PDSes, as there's no AppView). `--show-groups` opens the first group's page (`gadgat-groups.png`,
 `gadgat-group.png`); `--publish-group todos` publishes Todos into it with its data shared:
 
 ```sh

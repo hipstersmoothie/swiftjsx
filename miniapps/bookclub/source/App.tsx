@@ -11,13 +11,13 @@ import {
   useGroup, useCollection, haptic, celebrate, type GroupInfo, type GroupMember,
 } from "swiftjsx";
 
-type Member = { did: string; label: string; isMe: boolean; isAdmin: boolean };
+type Member = { did: string; label: string; avatar: string | null; isMe: boolean; isAdmin: boolean };
 
 /** The club's members (just you outside a group), in the group's order. */
 function useMembers(group: GroupInfo | null): Member[] {
-  if (!group || group.members.length === 0) return [{ did: "me", label: "You", isMe: true, isAdmin: true }];
+  if (!group || group.members.length === 0) return [{ did: "me", label: "You", avatar: null, isMe: true, isAdmin: true }];
   return group.members.map((m: GroupMember) => ({
-    did: m.did, isMe: m.isMe, isAdmin: m.isAdmin,
+    did: m.did, isMe: m.isMe, isAdmin: m.isAdmin, avatar: m.avatar,
     label: m.isMe ? "You" : m.name ?? (m.handle ? "@" + m.handle : "Someone"),
   }));
 }
@@ -87,7 +87,7 @@ export default function App() {
 
           <Section header="Up next to pick">
             <HStack spacing={12}>
-              <Avatar name={picker.isMe ? "" : picker.label} systemImage="person.fill" color={picker.isMe ? "orange" : undefined} size={44} />
+              <Avatar src={picker.avatar} name={picker.isMe ? "" : picker.label} systemImage="person.fill" color={picker.isMe ? "orange" : undefined} size={44} />
               <VStack alignment="leading" spacing={2}>
                 <Text font="headline">{picker.isMe ? "It's your pick!" : `${picker.label} picks next`}</Text>
                 <Text font="caption" foregroundStyle="secondary">
@@ -119,7 +119,8 @@ export default function App() {
               </VStack>
               {members.filter((m) => !m.isMe).map((m) => (
                 <HStack key={m.did} spacing={10}>
-                  <Text frame={{ width: 110, alignment: "leading" }} lineLimit={1}>{m.label}</Text>
+                  <Avatar src={m.avatar} name={m.label} size={28} />
+                  <Text frame={{ width: 90, alignment: "leading" }} lineLimit={1}>{m.label}</Text>
                   <ProgressView value={progressOf(m.did) / 100} />
                   <Text font="caption" foregroundStyle="secondary" frame={{ width: 40, alignment: "trailing" }}>{`${progressOf(m.did)}%`}</Text>
                 </HStack>
@@ -157,7 +158,8 @@ export default function App() {
                 {members.filter((m) => !m.isMe).map((m) => {
                   const answer = coming(m.did);
                   return (
-                    <HStack key={m.did}>
+                    <HStack key={m.did} spacing={10}>
+                      <Avatar src={m.avatar} name={m.label} size={28} />
                       <Text>{m.label}</Text>
                       <Spacer />
                       <Text foregroundStyle={answer === true ? "green" : "secondary"}>

@@ -98,7 +98,7 @@ import SwiftJSXCompiler
           return (
             <VStack>
               <Text>{group.name + " · " + group.members.length + " members"}</Text>
-              {group.members.map((m) => <Text key={m.did}>{(m.name ?? "@" + m.handle) + (m.isAdmin ? " (admin)" : "") + (m.isMe ? " (me)" : "")}</Text>)}
+              {group.members.map((m) => <Text key={m.did}>{(m.name ?? "@" + m.handle) + (m.isAdmin ? " (admin)" : "") + (m.isMe ? " (me)" : "") + (m.avatar?.startsWith("data:image/jpeg;base64,") ? " (picture)" : "")}</Text>)}
               <Text>{"topics " + group.topics.join(", ")}</Text>
             </VStack>
           );
@@ -112,15 +112,16 @@ import SwiftJSXCompiler
         defer { running.close() }
         #expect(await eventually { running.runtime.texts().contains("no group") }, "\(running.runtime.texts()) \(running.runtime.error ?? "")")
 
+        let picture = ProfilePicture.dataURL(try #require(ProfilePicture.thumbnail(ProfilePictureTests.png(200, 200))))
         func member(_ did: String, _ handle: String, name: String? = nil, admin: Bool = false) -> [String: Any] {
-            ["did": did, "handle": handle, "name": name ?? NSNull(), "isAdmin": admin]
+            ["did": did, "handle": handle, "name": name ?? NSNull(), "avatar": name == nil ? NSNull() : picture, "isAdmin": admin]
         }
         store.setGroup(["did": "did:plc:club", "handle": "club.test", "name": "Tuesday Book Club", "description": NSNull(),
                         "topics": ["books", "sci-fi"],
                         "members": [member("did:plc:bob", "bob.test", admin: true), member("did:plc:alice", "alice.test", name: "Alice")]])
         #expect(await eventually { running.runtime.texts().contains("Tuesday Book Club · 2 members") }, "\(running.runtime.texts())")
         #expect(running.runtime.texts().contains("@bob.test (admin)"))
-        #expect(running.runtime.texts().contains("Alice"))
+        #expect(running.runtime.texts().contains("Alice (picture)"))
         #expect(running.runtime.texts().contains("topics books, sci-fi"))
 
         // Someone joins.

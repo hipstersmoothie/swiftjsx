@@ -116,8 +116,28 @@ final class ImageLoader: @unchecked Sendable {
         session.invalidateAndCancel()
     }
 
+    /// The image if it's ready now. A small `data:` URL (a profile picture) is decoded
+    /// here, so it draws on the first frame, and in widgets, which never run the load.
     func cached(_ url: URL) -> PlatformImage? {
-        cache.object(forKey: url as NSURL)
+        if let image = cache.object(forKey: url as NSURL) { return image }
+        guard url.scheme?.lowercased() == "data", url.absoluteString.utf8.count <= Self.inlineDataLimit,
+              let data = Self.decodeDataURL(url.absoluteString), let image = PlatformImage(data: data) else { return nil }
+        #if canImport(UIKit)
+        let pixels = image.size.width * image.size.height * image.scale * image.scale
+        #else
+        let pixels = image.size.width * image.size.height
+        #endif
+        cache.setObject(image, forKey: url as NSURL, cost: Int(pixels) * 4)
+        return image
+    }
+
+    /// `data:` URLs up to this long are decoded on the spot (about 190 KB of image).
+    static let inlineDataLimit = 256 * 1024
+
+    /// A base64 `data:` URL's bytes (`data:image/jpeg;base64,…`); nil for others.
+    static func decodeDataURL(_ text: String) -> Data? {
+        guard let comma = text.firstIndex(of: ","), text[..<comma].lowercased().hasSuffix(";base64") else { return nil }
+        return Data(base64Encoded: String(text[text.index(after: comma)...]), options: .ignoreUnknownCharacters)
     }
 
     func load(_ url: URL) async throws -> PlatformImage {

@@ -1,4 +1,5 @@
 import AuthenticationServices
+import CryptoKit
 import SwiftUI
 import Foundation
 import SwiftJSXAgent
@@ -249,7 +250,9 @@ final class GadgatAccount {
         groupHasGadgets = [:]
         groupGadgets = [:]
         groupMembers = [:]
-        displayNames = [:]
+        profiles = [:]
+        pictures = [:]
+        pictureJPEGs = [:]
         groupsNeedSignIn = false
     }
 
@@ -293,10 +296,7 @@ final class GadgatAccount {
             for did in Set(notices.map(\.author) + shared.map(\.link.repo) + members.values.flatMap { $0 } + groupPeople) where handles[did] == nil {
                 handles[did] = await resolver.verifiedHandle(did)
             }
-            if dev == nil {
-                let missing = groupMembers.values.flatMap { $0.map(\.did) }.filter { displayNames[$0] == nil }
-                if !missing.isEmpty { displayNames.merge(await Follows().displayNames(missing)) { $1 } }
-            }
+            if !groupPeople.isEmpty { await loadProfiles(groupPeople) }
             updateGadgetGroups()
         } catch {
             self.error = "\(error)"
@@ -457,8 +457,57 @@ final class GadgatAccount {
         }
     }
 
-    /// Members' Bluesky display names, for gadgets (`useGroup`).
-    private(set) var displayNames: [String: String] = [:]
+    // MARK: People's profiles
+
+    /// Group members' and authors' profiles (display name and picture), by DID: Bluesky's
+    /// AppView, or on the dev network (no AppView) each person's own PDS.
+    private(set) var profiles: [String: Profiles.Profile] = [:]
+    /// DID → their picture, small, for the group page.
+    private(set) var pictures: [String: UIImage] = [:]
+    /// DID → their picture as gadgets get it (`ProfilePicture`: a small square JPEG).
+    private var pictureJPEGs: [String: Data] = [:]
+
+    /// Someone's display name, else their handle, else their DID.
+    func displayName(_ did: String) -> String { profiles[did]?.displayName ?? name(did) }
+
+    /// Re-reads the profiles of `dids` (names and pictures change), then their pictures:
+    /// from the disk cache when the picture hasn't changed.
+    func loadProfiles(_ dids: [String]) async {
+        let source = Profiles(appView: dev == nil ? Follows.bluesky : nil, resolver: resolver)
+        let found = await source.of(dids)
+        profiles.merge(found) { $1 }
+        let cache = Self.pictureCache
+        await withTaskGroup(of: (String, Data?).self) { group in
+            for (did, profile) in found {
+                guard let picture = profile.avatar else { continue }
+                group.addTask { (did, await Self.thumbnail(picture, from: source, cache: cache)) }
+            }
+            for await (did, jpeg) in group {
+                guard let jpeg, pictureJPEGs[did] != jpeg else { continue }
+                pictureJPEGs[did] = jpeg
+                pictures[did] = UIImage(data: jpeg)
+            }
+        }
+        for (did, profile) in found where profile.avatar == nil {
+            pictureJPEGs[did] = nil
+            pictures[did] = nil
+        }
+    }
+
+    private static var pictureCache: URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("profile-pictures", isDirectory: true)
+    }
+
+    /// A picture made small, kept on disk by its URL (which changes when the picture does).
+    nonisolated private static func thumbnail(_ picture: Profiles.Picture, from source: Profiles, cache: URL) async -> Data? {
+        let key = SHA256.hash(data: Data(picture.url.absoluteString.utf8)).map { String(format: "%02x", $0) }.joined()
+        let file = cache.appendingPathComponent(key + ".jpg")
+        if let jpeg = try? Data(contentsOf: file) { return jpeg }
+        guard let data = try? await source.picture(picture), let jpeg = ProfilePicture.thumbnail(data) else { return nil }
+        try? FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
+        try? jpeg.write(to: file, options: .atomic)
+        return jpeg
+    }
 
     /// The group a gadget is in: the one it was installed from, or published to.
     func groupDID(forApp id: String) -> String? {
@@ -467,24 +516,35 @@ final class GadgatAccount {
         return meta.published.compactMap(\.link).first(where: \.isInGroup)?.did
     }
 
-    /// The group as a gadget sees it (`useGroup()`): name, topics and members, admins first.
-    func gadgetGroup(_ group: AtmosphereGroup) -> [String: Any] {
+    /// The group as a gadget sees it (`useGroup()`): name, topics and members (with their
+    /// display names and pictures), admins first. Someone whose handle or profile couldn't
+    /// be looked up this time keeps what `before` (the gadget's last copy) had.
+    func gadgetGroup(_ group: AtmosphereGroup, before: [String: Any]? = nil) -> [String: Any] {
         let roster = (groupMembers[group.did] ?? []).sorted {
             ($0.isAdmin ? 0 : 1, handles[$0.did] ?? $0.did) < ($1.isAdmin ? 0 : 1, handles[$1.did] ?? $1.did)
         }
+        let old = before?["did"] as? String == group.did ? before?["members"] as? [[String: Any]] ?? [] : []
+        let previous = Dictionary(old.compactMap { m in (m["did"] as? String).map { ($0, m) } }) { a, _ in a }
         return [
             "did": group.did, "handle": group.handle ?? NSNull(), "name": group.name,
             "description": group.profile.description ?? NSNull(), "topics": group.profile.topics,
             "members": roster.map { member -> [String: Any] in
-                ["did": member.did, "handle": handles[member.did] ?? NSNull(), "name": displayNames[member.did] ?? NSNull(),
-                 "isAdmin": member.isAdmin]
+                let was = previous[member.did] ?? [:]
+                let profile = profiles[member.did]
+                // A picture they have that didn't load this time: the last one.
+                let avatar: Any = pictureJPEGs[member.did].map(ProfilePicture.dataURL)
+                    ?? (profile == nil || profile?.avatar != nil ? was["avatar"] : nil) ?? NSNull()
+                return ["did": member.did, "handle": handles[member.did] ?? was["handle"] ?? NSNull(),
+                        "name": profile.map { $0.displayName ?? NSNull() as Any } ?? was["name"] ?? NSNull(),
+                        "avatar": avatar, "isAdmin": member.isAdmin]
             },
         ]
     }
 
     /// Tells `app` which group it's for (`useGroup`).
     func setGroup(_ group: AtmosphereGroup, for app: MiniApp) {
-        GadgetDataStore.at(storage.dataDirectory(for: app)).setGroup(gadgetGroup(group))
+        let store = GadgetDataStore.at(storage.dataDirectory(for: app))
+        store.setGroup(gadgetGroup(group, before: store.group))
     }
 
     /// Tells every gadget in a group who's in it now (`useGroup`). Kept with the gadget's

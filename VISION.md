@@ -514,9 +514,20 @@ shares its data.
   one. Doing it from the app (the reference host's `createSpace` with service auth, or
   the group OAuth flow) is a follow-up.
 - **A gadget knows its group:** `useGroup()` (name, description, topics, members with
-  handle, display name, admin and "me"), null outside a group. The host fills it in from
-  the roster when the gadget is made for, published to or installed from a group, and
-  again on each refresh; it's kept with the gadget's data.
+  handle, display name, picture, admin and "me"), null outside a group. The host fills it
+  in from the roster when the gadget is made for, published to or installed from a group,
+  and again on each refresh; it's kept with the gadget's data. Someone whose profile
+  couldn't be looked up this time keeps what the gadget had.
+- **Members' faces:** names and pictures come from their public Bluesky profiles: the
+  AppView (`getProfiles`, 25 at a time, its small thumbnails), or for anyone it doesn't
+  know, and on the dev network, their own `app.bsky.actor.profile/self` and its blob from
+  their PDS, checked against its CID (`Profiles`). The host makes each picture a 132 px
+  square JPEG (about 4 KB, cached on disk by its URL) and hands it to gadgets as a `data:`
+  URL. That settles open question 3 for pictures: a gadget needs no host in its manifest,
+  the CDN never learns who opened which gadget, and the picture is there offline and in
+  widgets (`<Image>` decodes a small `data:` URL at once, so widgets, which never load
+  images, draw it). The group page shows members' faces and names, each gadget's author,
+  and a few faces on each group's card.
 - **Making a gadget for a group:** "Make a Gadget for <group>" on its page opens the
   create screen with the group's name, description and topics given to the agent (as data)
   and its data kept in `useCollection`; Save offers to publish it to the group, data shared.
@@ -745,5 +756,6 @@ Next:
    **Gadgets see their group** (done, 2026-12-15): `useGroup()` gives its name, topics and
    members (handles, Bluesky display names, admins, which one is me), live and kept with
    the gadget's data for offline and widgets; the agent has docs "groups"; the Book Club
-   example uses it (whose pick, everyone's progress, RSVPs). Member pictures aren't passed
-   yet (they'd need the network policy, open question 3).
+   example uses it (whose pick, everyone's progress, RSVPs). **Members' pictures** (done,
+   2026-12-15): on the group page and in `useGroup()` as small `data:` URLs (no network
+   for the gadget, there offline and in widgets); the Book Club shows them.

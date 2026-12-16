@@ -47,6 +47,9 @@ struct GroupCard: View {
     var body: some View {
         GroupBanner(group: group, account: account)
             .frame(width: 220, height: 124)
+            .overlay(alignment: .topTrailing) {
+                FacePile(dids: (account.groupMembers[group.did] ?? []).map(\.did), account: account).padding(8)
+            }
             .overlay(alignment: .bottomLeading) {
                 HStack(spacing: 8) {
                     GroupAvatar(group: group, account: account).frame(width: 34, height: 34)
@@ -105,6 +108,64 @@ struct GroupAvatar: View {
             .task(id: group.profile.avatar) {
                 if let cid = group.profile.avatar { await account.loadImage(group, cid: cid) }
             }
+    }
+}
+
+/// Someone's profile picture in a circle, or their initial on a color of their own.
+struct PersonAvatar: View {
+    let did: String
+    let account: GadgatAccount
+
+    var body: some View {
+        if let image = account.pictures[did] {
+            Image(uiImage: image).resizable().scaledToFill().clipShape(Circle())
+                .accessibilityIdentifier("avatar-picture")
+        } else {
+            Circle().fill(color.gradient)
+                .overlay {
+                    Text(initial).font(.system(size: 100, weight: .semibold)).minimumScaleFactor(0.01).foregroundStyle(.white).padding(6)
+                }
+        }
+    }
+
+    private var initial: String {
+        let name = account.profiles[did]?.displayName ?? account.handles[did] ?? ""
+        return name.first.map { String($0).uppercased() } ?? "?"
+    }
+
+    private var color: Color {
+        let hash = did.unicodeScalars.reduce(UInt64(5381)) { ($0 &* 33) ^ UInt64($1.value) }
+        return Color(hue: Double(hash % 360) / 360, saturation: 0.45, brightness: 0.75)
+    }
+}
+
+/// A few people's pictures, overlapping, and how many more there are.
+struct FacePile: View {
+    let dids: [String]
+    let account: GadgatAccount
+    var size: CGFloat = 24
+    var limit = 4
+
+    var body: some View {
+        if !dids.isEmpty {
+            HStack(spacing: -size * 0.3) {
+                // People with pictures first.
+                ForEach(shown, id: \.self) { did in
+                    PersonAvatar(did: did, account: account).frame(width: size, height: size)
+                        .overlay(Circle().strokeBorder(.background, lineWidth: 1.5))
+                }
+                if dids.count > limit {
+                    Text("+\(dids.count - limit)").font(.system(size: size * 0.4, weight: .semibold))
+                        .frame(minWidth: size, minHeight: size).padding(.horizontal, 2)
+                        .background(.regularMaterial, in: Capsule())
+                }
+            }
+            .accessibilityHidden(true)
+        }
+    }
+
+    private var shown: [String] {
+        Array(dids.sorted { (account.pictures[$0] == nil ? 1 : 0) < (account.pictures[$1] == nil ? 1 : 0) }.prefix(limit))
     }
 }
 
@@ -235,7 +296,10 @@ struct GroupView: View {
                                         }
                                     }
                                 Text(gadget.manifest.name).font(.caption).lineLimit(1)
-                                Text(account.name(gadget.link.repo)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                                HStack(spacing: 3) {
+                                    PersonAvatar(did: gadget.link.repo, account: account).frame(width: 14, height: 14)
+                                    Text(account.displayName(gadget.link.repo)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                                }
                             }
                         }
                         .buttonStyle(.plain)
@@ -260,20 +324,22 @@ struct GroupView: View {
                 Text("Members").font(.title3.bold())
                 ForEach(members.prefix(30)) { member in
                     HStack(spacing: 10) {
-                        Circle().fill(Color(.systemGray4)).frame(width: 32, height: 32)
-                            .overlay { Text(initial(member.did)).font(.subheadline.weight(.semibold)).foregroundStyle(.white) }
-                        Text(account.name(member.did)).lineLimit(1)
+                        PersonAvatar(did: member.did, account: account).frame(width: 40, height: 40)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(account.displayName(member.did)).lineLimit(1)
+                            if account.profiles[member.did]?.displayName != nil, account.handles[member.did] != nil {
+                                Text(account.name(member.did)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                        }
                         Spacer()
                         if member.isAdmin { Text("Admin").font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
                     }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("group-member-\(member.did)")
                 }
                 if members.count > 30 { Text("and \(members.count - 30) more").font(.footnote).foregroundStyle(.secondary) }
             }
         }
-    }
-
-    private func initial(_ did: String) -> String {
-        (account.handles[did]?.first).map { String($0).uppercased() } ?? "?"
     }
 
     private func installed(_ gadget: RemoteGadget) -> MiniApp? {

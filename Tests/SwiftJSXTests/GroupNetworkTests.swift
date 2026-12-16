@@ -151,4 +151,38 @@ import Testing
         try await aliceGroups.unpublish(published.link)
         #expect(try await bobGroups.gadgets(in: group).contains { $0.link.rkey == published.link.rkey } == false)
     }
+
+    /// Members' names and pictures with no AppView (the dev network has none): each one's
+    /// own public profile record and its blob, from their PDS, checked against its CID.
+    @Test func membersProfilesAndPicturesComeFromTheirOwnPDS() async throws {
+        let network = try await DevNetwork.load()
+        let (alice, bob) = (network.accounts[0], network.accounts[1])
+        let session = try await network.password(alice)
+        let png = ProfilePictureTests.png(400, 300)
+        let blob = try await Spaces(account: session, resolver: network.resolver).uploadBlob(png, mimeType: "image/png")
+        _ = try XRPC.check(try await session.send(try XRPC.procedure("com.atproto.repo.putRecord", json: [
+            "repo": alice.did, "collection": "app.bsky.actor.profile", "rkey": "self", "validate": false,
+            "record": ["$type": "app.bsky.actor.profile", "displayName": "Alice Liddell", "avatar": blob],
+        ], at: await session.pds)), "putRecord")
+        // Bob has no profile.
+        let bobSession = try await network.password(bob)
+        _ = try? await bobSession.send(try XRPC.procedure("com.atproto.repo.deleteRecord", json: [
+            "repo": bob.did, "collection": "app.bsky.actor.profile", "rkey": "self",
+        ], at: await bobSession.pds))
+
+        let profiles = Profiles(appView: nil, resolver: network.resolver)
+        let found = await profiles.of([alice.did, bob.did, "not a did"])
+        let profile = try #require(found[alice.did])
+        #expect(profile.displayName == "Alice Liddell")
+        #expect(found[bob.did] == nil)
+        let picture = try #require(profile.avatar)
+        #expect(try await profiles.picture(picture) == png)
+        let jpeg = try #require(ProfilePicture.thumbnail(try await profiles.picture(picture)))
+        #expect(ProfilePictureTests.size(jpeg).0 == ProfilePicture.side)
+
+        // A picture that isn't what its CID says is refused.
+        var wrong = picture
+        wrong.cid = CID.rawSHA256(Data("something else".utf8))
+        await #expect(throws: SpaceError.self) { try await profiles.picture(wrong) }
+    }
 }

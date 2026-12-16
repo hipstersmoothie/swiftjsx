@@ -9,7 +9,7 @@ With the manifest's `data`:
 ```
 
 ```tsx
-import { Navigator, Screen, List, Section, Text, HStack, Spacer, useGroup, useCollection } from "swiftjsx";
+import { Navigator, Screen, List, Section, Text, HStack, Spacer, Avatar, useGroup, useCollection } from "swiftjsx";
 
 export default function App() {
   const group = useGroup();
@@ -33,6 +33,11 @@ export default function App() {
               <HStack key={b.id}><Text>{b.value.title}</Text><Spacer /><Text foregroundStyle="secondary">{who(b.author)}</Text></HStack>
             ))}
           </Section>
+          <Section header="Members">
+            {group.members.map((m) => (
+              <HStack key={m.did} spacing={10}><Avatar src={m.avatar} name={m.name ?? m.handle ?? ""} size={32} /><Text>{m.isMe ? "You" : who(m.did)}</Text></HStack>
+            ))}
+          </Section>
         </List>
       </Screen>
     </Navigator>
@@ -42,7 +47,7 @@ export default function App() {
 
 - `useGroup()` returns the group, live, or null when the gadget isn't in one (made for yourself, shared with people one by one, or still being made without a group). Always handle null: show what the app does and that it shines in a group.
   - `name`, `description` (or null), `topics` (strings), `did`, `handle` (or null).
-  - `members`: `{ did, handle, name, isAdmin, isMe }[]`, admins first. `name` (a display name) and `handle` can be null: fall back from `name` to `@handle` to "someone".
+  - `members`: `{ did, handle, name, avatar, isAdmin, isMe }[]`, admins first. `name` (a display name) and `handle` can be null: fall back from `name` to `@handle` to "someone". `avatar` is their profile picture (a small `data:` URL, or null): show people with `<Avatar src={m.avatar} name={m.name ?? m.handle ?? ""} size={32} />`, which falls back to initials. No `network` entry needed, and it works offline and in widgets.
   - `me`: this phone's user's DID, or null when signed out.
 - `getGroup()` is the same outside components (widgets, Shortcuts actions).
 - Members are DIDs, the same as an item's `author` (`author` is null for this phone's user's own items, and `mine` is true). Match the two to say who added what, who voted, whose turn it is.

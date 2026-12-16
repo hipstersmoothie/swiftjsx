@@ -229,6 +229,11 @@ export type GroupMember = {
   handle: string | null;
   /** Their display name, when known; else show the handle. */
   name: string | null;
+  /**
+   * Their profile picture, small and square, as a `data:` URL (no network or
+   * manifest host needed), or null. For `<Avatar src={m.avatar} name={…} />`.
+   */
+  avatar: string | null;
   /** An admin of the group. */
   isAdmin: boolean;
   /** This phone's user. */
