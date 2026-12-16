@@ -1,7 +1,8 @@
 import XCTest
 
-/// The App Store screenshots (6.9", run on an iPhone 17 Pro Max simulator): the library,
-/// then Beat Pad, Starfall and Sketchbook in use. PNGs in `TEST_RUNNER_SHOTS`:
+/// The App Store screenshots (run on an iPhone 17 Pro Max simulator, then scaled to 1206×2622
+/// for the 6.3" slot): Beat Pad, Starfall and Sketchbook in use, then the library, last so
+/// Jump Back In shows them. PNGs in `TEST_RUNNER_SHOTS`:
 ///
 ///     xcrun simctl status_bar <udid> override --time 9:41 --batteryState charged --batteryLevel 100
 ///     TEST_RUNNER_SHOTS=/tmp/gadgat-shots xcodebuild test -project Host.xcodeproj -scheme Host \
@@ -15,12 +16,14 @@ import XCTest
         continueAfterFailure = true
         app = XCUIApplication()
         app.launch()
+        let skip = app.buttons["Skip"].firstMatch
+        if skip.waitForExistence(timeout: 3) { skip.tap() }
         let notNow = app.buttons["Not Now"].firstMatch
         if notNow.waitForExistence(timeout: 5) { notNow.tap() }
         sleep(2)
     }
 
-    func test1Library() throws {
+    func test5Library() throws {
         shot("01-library")
     }
 
@@ -75,9 +78,9 @@ import XCTest
 
     private func open(_ id: String) {
         let icon = app.buttons[id]
-        for _ in 0..<6 where !icon.isHittable {
-            if icon.exists { break }
-            app.swipeUp()
+        // The gallery's cards are tall, and only the ones near the screen exist.
+        for _ in 0..<24 where !(icon.exists && icon.isHittable) {
+            app.swipeUp(velocity: .slow)
         }
         XCTAssertTrue(icon.waitForExistence(timeout: 15), app.debugDescription)
         icon.tap()
