@@ -89,6 +89,7 @@ final class Recents {
         "dev.swiftjsx.bookclub": "Whose pick it is, what you're reading, and who's coming.",
         "dev.swiftjsx.calculator": "Exact decimals, and a scientific mode.",
         "dev.swiftjsx.chat": "Chat bubbles that queue up while you're offline.",
+        "dev.swiftjsx.duskroll": "A 3D marble runner at sunset: switch lanes, hop hurdles, grab gems.",
         "dev.swiftjsx.embercrypt": "A pixel twin-stick shooter: survive the crypt's waves.",
         "dev.swiftjsx.fitness": "Activity rings and charts you can scrub through.",
         "dev.swiftjsx.flashcards": "Swipe through cards; the hard ones come back sooner.",

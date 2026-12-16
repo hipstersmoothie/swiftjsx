@@ -1,0 +1,14 @@
+{
+  "id": "dev.swiftjsx.duskroll",
+  "name": "Duskroll",
+  "version": "1.0.0",
+  "description": "Roll a glossy marble down a floating track into the sunset: swipe between lanes, hop hurdles, dodge pillars, grab gems",
+  "sdkVersion": 1,
+  "icon": {
+    "symbol": "circle.circle.fill",
+    "color": "#FF6A88"
+  },
+  "main": "App.tsx",
+  "permissions": [],
+  "network": []
+}
