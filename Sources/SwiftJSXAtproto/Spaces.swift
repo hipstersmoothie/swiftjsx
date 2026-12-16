@@ -12,9 +12,19 @@ public struct SpaceRef: Hashable, Codable, Sendable, CustomStringConvertible {
         self.skey = skey
     }
 
+    /// `at:space/<authority>/<type>/<skey>`, or the older `at://<authority>/space/<type>/<skey>`
+    /// that some space hosts (and the Atmosphere Groups docs) still use.
     public init?(_ text: String) {
-        guard text.hasPrefix("at:space/") else { return nil }
-        let parts = text.dropFirst("at:space/".count).split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        let parts: [String]
+        if text.hasPrefix("at:space/") {
+            parts = text.dropFirst("at:space/".count).split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        } else if text.hasPrefix("at://") {
+            let all = text.dropFirst("at://".count).split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+            guard all.count == 4, all[1] == "space" else { return nil }
+            parts = [all[0], all[2], all[3]]
+        } else {
+            return nil
+        }
         guard parts.count == 3, IdentityResolver.isDID(parts[0]), !parts[1].isEmpty, !parts[2].isEmpty else { return nil }
         self.init(authority: parts[0], type: parts[1], skey: parts[2])
     }
@@ -240,10 +250,30 @@ public struct Spaces: Sendable {
         let request = try XRPC.procedure("com.atproto.space.authorizeSpaceSync", json: [
             "space": space.description, "credentialKey": key.didKey, "delegationToken": delegation,
         ], at: host)
-        let object = try XRPC.object(try XRPC.check(try await XRPC.send(request, session: resolver.session), "authorizeSpaceSync"))
+        let object: [String: Any]
+        do {
+            object = try XRPC.object(try XRPC.check(try await XRPC.send(request, session: resolver.session), "authorizeSpaceSync"))
+        } catch let error as XRPCError where Self.isUnknownMethod(error) {
+            // Space hosts on other builds of the spaces alpha (the Atmosphere Groups reference
+            // host among them) name it getSpaceCredential; the delegation token was single-use.
+            let second = try await call(XRPC.query("com.atproto.space.getDelegationToken", ["space": space.description], at: await account.pds),
+                                        "getDelegationToken")
+            guard let token = try XRPC.object(second)["token"] as? String else { throw URLError(.cannotParseResponse) }
+            let fallback = try XRPC.procedure("com.atproto.space.getSpaceCredential", json: [
+                "space": space.description, "credentialKid": key.didKey, "delegationToken": token,
+            ], at: host)
+            object = try XRPC.object(try XRPC.check(try await XRPC.send(fallback, session: resolver.session), "getSpaceCredential"))
+        }
         guard let token = object["credential"] as? String else { throw URLError(.cannotParseResponse) }
         let expiry = (JWT.payload(token)?["exp"] as? Double).map(Date.init(timeIntervalSince1970:)) ?? Date().addingTimeInterval(300)
         return SpaceCredential(token: token, key: key, space: space, expiresAt: expiry)
+    }
+
+    private var listWritersMethod: String { "com.atproto.space.listWriters" }
+
+    /// Whether a host doesn't have a method (another build of the spaces alpha).
+    static func isUnknownMethod(_ error: XRPCError) -> Bool {
+        (error.status == 404 && error.error == nil) || error.error == "MethodNotImplemented" || error.error == "XRPCNotSupported"
     }
 
     /// The repos in a space (read with a credential, from the space host).
@@ -254,11 +284,19 @@ public struct Spaces: Sendable {
         repeat {
             var params = ["space": credential.space.description, "limit": "1000"]
             if let cursor { params["cursor"] = cursor }
-            var request = XRPC.query("com.atproto.space.listWriters", params, at: host)
+            var request = XRPC.query(listWritersMethod, params, at: host)
             try credential.sign(&request, audience: credential.space.authority)
-            let object = try XRPC.object(try XRPC.check(try await XRPC.send(request, session: resolver.session), "listWriters"))
+            let object: [String: Any]
+            do {
+                object = try XRPC.object(try XRPC.check(try await XRPC.send(request, session: resolver.session), listWritersMethod))
+            } catch let error as XRPCError where Self.isUnknownMethod(error) && listWritersMethod == "com.atproto.space.listWriters" {
+                // Other builds of the spaces alpha call it listRepos.
+                var fallback = XRPC.query("com.atproto.space.listRepos", params, at: host)
+                try credential.sign(&fallback, audience: credential.space.authority)
+                object = try XRPC.object(try XRPC.check(try await XRPC.send(fallback, session: resolver.session), "listRepos"))
+            }
             for repo in object["repos"] as? [[String: Any]] ?? [] {
-                guard let did = repo["repo"] as? String else { continue }
+                guard let did = repo["repo"] as? String ?? repo["did"] as? String else { continue }
                 writers.append(SpaceWriter(repo: did, removed: (repo["$type"] as? String)?.hasSuffix("#repoRemoved") == true))
             }
             cursor = object["cursor"] as? String

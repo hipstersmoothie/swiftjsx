@@ -25,16 +25,29 @@ public struct OAuthClient: Sendable {
 
     /// The scopes gadg.at signs in with: its gadgets and inbox, and gadgets' data spaces
     /// (any collection: a gadget's own records and the lexicons it writes privately).
-    public static let gadgatBaseScope = [
+    public static let gadgatBaseScope = ([
         "atproto",
         "blob:*/*",
         "space:at.gadg.space?authority=self&collection=at.gadg.gadget&action=read&action=create&action=update&action=delete&manage=create&manage=update&manage=delete",
-        "space:at.gadg.space?authority=*&collection=at.gadg.gadget&action=read",
+        "space:at.gadg.space?authority=*&collection=*&action=read&action=create&action=update&action=delete",
         "space:at.gadg.inbox?authority=self&collection=at.gadg.notice&action=read&action=delete&manage=create&manage=update",
         "space:at.gadg.inbox?authority=*&collection=at.gadg.notice&action=create&action=delete",
         "space:at.gadg.data?authority=self&collection=*&action=read&action=create&action=update&action=delete&manage=create&manage=update&manage=delete",
         "space:at.gadg.data?authority=*&collection=*&action=read&action=create&action=update&action=delete",
-    ].joined(separator: " ")
+    ] + groupScopes).joined(separator: " ")
+
+    /// Reading the atmosphere groups the user is in: their profile (`meta`) and who's in
+    /// them (`members`), in the standard's namespace and the reference host's. Writing
+    /// in a group is in gadg.at's own space there (`at.gadg.space`, above).
+    public static let groupScopes = AtmosphereGroup.Namespace.allCases.flatMap { ns in
+        ["meta", "members"].map { "space:\(ns.rawValue).\($0)?authority=*&collection=*&action=read" }
+    }
+
+    /// Whether a granted scope string covers reading groups (sessions from before groups don't).
+    public static func scopeCoversGroups(_ granted: String) -> Bool {
+        let parts = Set(granted.split(separator: " ").map(String.init))
+        return groupScopes.allSatisfy(parts.contains) && parts.contains("space:at.gadg.space?authority=*&collection=*&action=read&action=create&action=update&action=delete")
+    }
 
     /// Public writes a gadget may be granted ("publish" in its manifest), asked for
     /// only when one is: a PDS accepts only scopes listed verbatim in the client

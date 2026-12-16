@@ -39,7 +39,7 @@ public struct GadgetBlocklist: Codable, Sendable, Equatable {
     }
 
     public func blocks(_ gadget: RemoteGadget) -> Bool {
-        blocks(cid: gadget.cid, source: gadget.sourceCID, author: gadget.link.did)
+        blocks(cid: gadget.cid, source: gadget.sourceCID, author: gadget.link.repo)
     }
 
     /// An installed gadget, by the version it came from (and its source, if recorded).

@@ -32,32 +32,52 @@ public enum Gadgat {
 
 /// `https://gadg.at/<did>/<audience>/<rkey>`: a universal link into the host. It grants
 /// nothing by itself: a member installs, anyone else can ask for access.
+///
+/// In an atmosphere group the space's authority (`did`) is the group, and the gadget is in
+/// the repo of the member who published it (`author`, `?by=<did>` in the link).
 public struct GadgetLink: Hashable, Codable, Sendable, CustomStringConvertible {
     public let did: String
     public let audience: String
     public let rkey: String
+    /// Who published it, when that isn't the space's authority (a group's gadget).
+    public let author: String?
 
-    public init(did: String, audience: String, rkey: String) {
+    public init(did: String, audience: String, rkey: String, author: String? = nil) {
         self.did = did
         self.audience = audience
         self.rkey = rkey
+        self.author = author == did ? nil : author
     }
 
     public init(_ uri: SpaceRecordURI) {
-        self.init(did: uri.space.authority, audience: uri.space.skey, rkey: uri.rkey)
+        self.init(did: uri.space.authority, audience: uri.space.skey, rkey: uri.rkey, author: uri.repo)
     }
 
     public init?(url: URL) {
         guard url.scheme == "https", url.host == Gadgat.host else { return nil }
         let parts = url.path.split(separator: "/").map(String.init)
         guard parts.count == 3, parts[0].hasPrefix("did:"), !parts[1].isEmpty, !parts[2].isEmpty else { return nil }
-        self.init(did: parts[0], audience: parts[1], rkey: parts[2])
+        let by = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "by" }?.value
+        if let by, !IdentityResolver.isDID(by) { return nil }
+        self.init(did: parts[0], audience: parts[1], rkey: parts[2], author: by)
     }
 
-    public var url: URL { URL(string: "https://\(Gadgat.host)/\(did)/\(audience)/\(rkey)")! }
+    /// The repo the gadget is in: its author's.
+    public var repo: String { author ?? did }
+    /// Whether it's in an atmosphere group (published by a member into the group's space).
+    public var isInGroup: Bool { author != nil }
+    public var url: URL {
+        URL(string: "https://\(Gadgat.host)/\(did)/\(audience)/\(rkey)" + (author.map { "?by=\($0)" } ?? ""))!
+    }
     public var space: SpaceRef { SpaceRef(authority: did, type: Gadgat.audienceType, skey: audience) }
-    public var uri: SpaceRecordURI { SpaceRecordURI(space: space, repo: did, collection: Gadgat.gadgetCollection, rkey: rkey) }
+    public var uri: SpaceRecordURI { SpaceRecordURI(space: space, repo: repo, collection: Gadgat.gadgetCollection, rkey: rkey) }
     public var description: String { url.absoluteString }
+    /// The part of a group's space that keeps this gadget's data (members' records for it
+    /// carry it as a prefix of their keys).
+    public var dataPartition: String {
+        let clean = repo.replacingOccurrences(of: "did:plc:", with: "").replacingOccurrences(of: "did:web:", with: "web-")
+        return "\(clean).\(rkey)"
+    }
 }
 
 /// One version of a gadget: its record URI and CID (what an install pins, what a remix
@@ -88,7 +108,12 @@ public struct RemoteGadget: Sendable {
     /// The group data space its data is shared in (members' copies sync with it), if
     /// it was shared with its data.
     public let dataSpace: SpaceRef?
+    /// In a group, the part of the group's space that keeps this gadget's data.
+    public let dataPartition: String?
     let previewCID: String?
+
+    /// Where its data syncs, as the data store keeps it (`<space>#<partition>` in a group).
+    public var dataTarget: String? { dataSpace.map { DataSync.Target(space: $0, partition: dataPartition).description } }
 
     public var version: GadgetVersion { GadgetVersion(uri: link.uri.description, cid: cid) }
 
@@ -100,7 +125,9 @@ public struct RemoteGadget: Sendable {
     public static func installID(_ link: GadgetLink) -> String {
         let did = link.did.replacingOccurrences(of: "did:plc:", with: "").replacingOccurrences(of: "did:web:", with: "web-")
         let clean = { (s: String) in String(s.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) && $0.isASCII || "-_".unicodeScalars.contains($0) ? Character($0) : "-" }) }
-        return "gadg.\(clean(did)).\(clean(link.audience)).\(clean(link.rkey))"
+        guard let author = link.author else { return "gadg.\(clean(did)).\(clean(link.audience)).\(clean(link.rkey))" }
+        let by = author.replacingOccurrences(of: "did:plc:", with: "").replacingOccurrences(of: "did:web:", with: "web-")
+        return "gadg.\(clean(did)).\(clean(link.audience)).\(clean(by)).\(clean(link.rkey))"
     }
 
     init(link: GadgetLink, record: SpaceRecord) throws {
@@ -175,9 +202,16 @@ public struct RemoteGadget: Sendable {
         self.forkedFrom = fork
         self.sourceCID = source
         self.previewCID = (object["preview"] as? [String: Any]).flatMap(Self.blobCID)
-        // Only a data space of the gadget's own author: a record can't point members at someone else's.
-        self.dataSpace = (object["dataSpace"] as? String).flatMap(SpaceRef.init).flatMap {
-            $0.authority == link.did && $0.type == DataSync.spaceType ? $0 : nil
+        // Only a data space of the gadget's own author: a record can't point members at
+        // someone else's. In a group, only this gadget's own part of the group's space.
+        let target = (object["dataSpace"] as? String).map { DataSync.Target($0) }
+        if link.isInGroup {
+            let valid = target.flatMap { $0.space == link.space && $0.partition == link.dataPartition ? $0 : nil }
+            self.dataSpace = valid?.space
+            self.dataPartition = valid?.partition
+        } else {
+            self.dataSpace = target?.space.flatMap { $0.authority == link.did && $0.type == DataSync.spaceType && target?.partition == nil ? $0 : nil }
+            self.dataPartition = nil
         }
     }
 
@@ -283,7 +317,7 @@ public struct Gadgets: Sendable {
     /// link); otherwise a new one. `forkedFrom` is the version it was remixed from.
     public func publish(_ app: MiniApp, to audience: SpaceRef, replacing rkey: String? = nil,
                         preview: Data? = nil, forkedFrom: GadgetVersion? = nil,
-                        dataSpace: SpaceRef? = nil) async throws -> (link: GadgetLink, version: GadgetVersion) {
+                        dataSpace: SpaceRef? = nil, dataTarget: String? = nil) async throws -> (link: GadgetLink, version: GadgetVersion) {
         let source = try JSONSerialization.data(withJSONObject: ["files": app.sources], options: [.sortedKeys])
         guard source.count <= Gadgat.maxSourceBytes else { throw GadgetError.badSource("over \(Gadgat.maxSourceBytes / 1_000_000) MB") }
         let m = app.manifest
@@ -321,7 +355,7 @@ public struct Gadgets: Sendable {
         if let forkedFrom { record["forkedFrom"] = ["uri": forkedFrom.uri, "cid": forkedFrom.cid] }
         if !m.data.isEmpty { record["data"] = m.data.mapValues(\.any) }
         if !m.lexicons.isEmpty { record["lexicons"] = m.lexicons.mapValues(\.rawValue) }
-        if let dataSpace { record["dataSpace"] = dataSpace.description }
+        if let target = dataTarget ?? dataSpace?.description { record["dataSpace"] = target }
         let written = try await spaces.putRecord(audience, collection: Gadgat.gadgetCollection, rkey: rkey, record: record)
         guard let uri = SpaceRecordURI(written.uri) else { throw URLError(.cannotParseResponse) }
         return (GadgetLink(uri), GadgetVersion(uri: written.uri, cid: written.cid))
@@ -483,18 +517,24 @@ public struct Gadgets: Sendable {
 
     /// One gadget, current version. Throws `.notAMember` if the user can't read it yet.
     public func fetch(_ link: GadgetLink) async throws -> RemoteGadget {
+        if link.isInGroup {
+            let credential = link.repo == (await me) ? nil : try await credential(link.space)
+            let records = try await spaces.records(link.space, repo: link.repo, collection: Gadgat.gadgetCollection, credential: credential, limit: 200)
+            guard let record = records.first(where: { $0.rkey == link.rkey }) else { throw GadgetError.notFound(link) }
+            return try RemoteGadget(link: link, record: record)
+        }
         guard let found = try await gadgets(in: link.space).first(where: { $0.link.rkey == link.rkey }) else { throw GadgetError.notFound(link) }
         return found
     }
 
     /// The installable app: its source (checked against the record's CID) and preview.
     public func download(_ gadget: RemoteGadget) async throws -> (app: MiniApp, preview: Data?) {
-        let credential = gadget.link.did == (await me) ? nil : try await credential(gadget.link.space)
-        let data = try await spaces.blob(gadget.link.space, repo: gadget.link.did, cid: gadget.sourceCID, credential: credential)
+        let credential = gadget.link.repo == (await me) ? nil : try await credential(gadget.link.space)
+        let data = try await spaces.blob(gadget.link.space, repo: gadget.link.repo, cid: gadget.sourceCID, credential: credential)
         let app = MiniApp(manifest: gadget.manifest, sources: try Self.sources(data, main: gadget.manifest.main))
         var preview: Data?
         if let cid = gadget.previewCID {
-            preview = try? await spaces.blob(gadget.link.space, repo: gadget.link.did, cid: cid, credential: credential)
+            preview = try? await spaces.blob(gadget.link.space, repo: gadget.link.repo, cid: cid, credential: credential)
             if (preview?.count ?? 0) > Gadgat.maxPreviewBytes { preview = nil }
         }
         return (app, preview)
@@ -503,8 +543,8 @@ public struct Gadgets: Sendable {
     /// The preview picture, if it has one (for the install sheet, before installing).
     public func preview(_ gadget: RemoteGadget) async -> Data? {
         guard let cid = gadget.previewCID else { return nil }
-        let credential = gadget.link.did == (await me) ? nil : try? await credential(gadget.link.space)
-        let data = try? await spaces.blob(gadget.link.space, repo: gadget.link.did, cid: cid, credential: credential)
+        let credential = gadget.link.repo == (await me) ? nil : try? await credential(gadget.link.space)
+        let data = try? await spaces.blob(gadget.link.space, repo: gadget.link.repo, cid: cid, credential: credential)
         return (data?.count ?? 0) <= Gadgat.maxPreviewBytes ? data : nil
     }
 

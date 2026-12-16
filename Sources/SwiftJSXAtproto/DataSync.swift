@@ -13,6 +13,39 @@ public final class DataSync: GadgetDataService, @unchecked Sendable {
     public static let spaceType = "at.gadg.data"
     public static let recordCollection = DataSchema.recordCollection
 
+    /// Where a store syncs: a space, and in an atmosphere group's space (which all the
+    /// group's gadgets share) the gadget's part of it, kept as `<space>#<partition>`.
+    /// Records in a partition have keys `<partition>~<key>`.
+    public struct Target: Hashable, Sendable, CustomStringConvertible {
+        public let space: SpaceRef?
+        public let partition: String?
+
+        public init(space: SpaceRef, partition: String? = nil) {
+            self.space = space
+            self.partition = partition
+        }
+
+        public init(_ text: String) {
+            let parts = text.split(separator: "#", maxSplits: 1).map(String.init)
+            space = parts.first.flatMap(SpaceRef.init)
+            partition = parts.count > 1 && Self.isPartition(parts[1]) ? parts[1] : nil
+        }
+
+        public var description: String { (space?.description ?? "") + (partition.map { "#\($0)" } ?? "") }
+
+        static func isPartition(_ text: String) -> Bool {
+            !text.isEmpty && text.count <= 200 && text.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "-_.:".contains($0)) }
+        }
+
+        func key(_ rkey: String) -> String { partition.map { "\($0)~\(rkey)" } ?? rkey }
+
+        /// A record's key without the partition, or nil if it's another gadget's.
+        func local(_ rkey: String) -> String? {
+            guard let partition else { return rkey.contains("~") ? nil : rkey }
+            return rkey.hasPrefix(partition + "~") ? String(rkey.dropFirst(partition.count + 1)) : nil
+        }
+    }
+
     public let resolver: IdentityResolver
     /// Whether the user let `gadget` (its id) publish `collection` publicly. The host
     /// asks when installing; default: no.
@@ -101,12 +134,14 @@ public final class DataSync: GadgetDataService, @unchecked Sendable {
         guard let account = current else { return }
         let did = await account.did
         let spaces = Spaces(account: account, resolver: resolver)
-        let space = try await target(store, did: did, spaces: spaces)
-        store.setStatus(["state": "syncing", "shared": space.authority != did || space.skey != Self.personalKey(store)])
-        store.setSyncTarget(space: space.description, did: did)
-        try await push(store, space: space, spaces: spaces)
-        try await pull(store, space: space, did: did, spaces: spaces)
-        store.setStatus(["state": "synced", "shared": space.authority != did || space.skey != Self.personalKey(store)])
+        let target = try await target(store, did: did, spaces: spaces)
+        guard let space = target.space else { return }
+        let shared = space.authority != did || space.skey != Self.personalKey(store)
+        store.setStatus(["state": "syncing", "shared": shared])
+        store.setSyncTarget(space: target.description, did: did)
+        try await push(store, target: target, spaces: spaces)
+        try await pull(store, target: target, did: did, spaces: spaces)
+        store.setStatus(["state": "synced", "shared": shared])
     }
 
     /// The gadget is being deleted: deletes its own data space from the PDS (signed
@@ -134,24 +169,26 @@ public final class DataSync: GadgetDataService, @unchecked Sendable {
         store.directory.lastPathComponent
     }
 
-    private func target(_ store: GadgetDataStore, did: String, spaces: Spaces) async throws -> SpaceRef {
+    private func target(_ store: GadgetDataStore, did: String, spaces: Spaces) async throws -> Target {
         let current = store.syncTarget
-        let space: SpaceRef
-        if let text = current.space, let ref = SpaceRef(text), ref.authority != current.did || current.did == did {
-            space = ref  // a group's space, or this account's own
+        let target: Target
+        if let text = current.space, case let parsed = Target(text), let ref = parsed.space, ref.authority != current.did || current.did == did {
+            target = parsed  // a group's space, or this account's own
         } else {
-            space = SpaceRef(authority: did, type: Self.spaceType, skey: Self.personalKey(store))
+            target = Target(space: SpaceRef(authority: did, type: Self.spaceType, skey: Self.personalKey(store)))
         }
-        if space.authority == did, lock.withLock({ !created.contains(space.description) }) {
+        if let space = target.space, space.authority == did, space.type == Self.spaceType, lock.withLock({ !created.contains(space.description) }) {
             try await spaces.create(type: Self.spaceType, skey: space.skey, policy: Spaces.memberPolicy())
             lock.withLock { _ = created.insert(space.description) }
         }
-        return space
+        return target
     }
 
-    private func push(_ store: GadgetDataStore, space: SpaceRef, spaces: Spaces) async throws {
+    private func push(_ store: GadgetDataStore, target: Target, spaces: Spaces) async throws {
+        guard let space = target.space else { return }
         for (collection, id, version) in store.pendingWrites() {
-            let (nsid, rkey) = Self.remote(collection, id)
+            let (nsid, local) = Self.remote(collection, id)
+            let rkey = target.key(local)
             if DataSchema.isTypeName(collection) {
                 var record: [String: Any] = ["$type": Self.recordCollection, "type": collection, "updatedAt": version.updatedAt]
                 if version.deleted == true { record["deleted"] = true } else { record["value"] = version.value?.any ?? NSNull() }
@@ -176,7 +213,8 @@ public final class DataSync: GadgetDataService, @unchecked Sendable {
         DataSchema.isTypeName(collection) ? (recordCollection, "\(collection):\(id)") : (collection, id)
     }
 
-    private func pull(_ store: GadgetDataStore, space: SpaceRef, did: String, spaces: Spaces) async throws {
+    private func pull(_ store: GadgetDataStore, target: Target, did: String, spaces: Spaces) async throws {
+        guard let space = target.space else { return }
         let schema = store.schema
         let lexicons = schema.lexicons.filter { $0.value != .read }.keys.sorted()
         let personal = space.authority == did && space.skey == Self.personalKey(store)
@@ -193,19 +231,21 @@ public final class DataSync: GadgetDataService, @unchecked Sendable {
             // My own records: read as the owner of my repo (no credential needed).
             let cred = writer == did && space.authority == did ? nil : credential
             for item in try await spaces.records(space, repo: writer, collection: Self.recordCollection, credential: writer == did ? nil : cred) {
-                guard let value = try JSONSerialization.jsonObject(with: item.value) as? [String: Any],
+                guard let rkey = target.local(item.rkey),
+                      let value = try JSONSerialization.jsonObject(with: item.value) as? [String: Any],
                       let type = value["type"] as? String, DataSchema.isTypeName(type),
-                      item.rkey.hasPrefix(type + ":") else { continue }
-                let id = String(item.rkey.dropFirst(type.count + 1))
+                      rkey.hasPrefix(type + ":") else { continue }
+                let id = String(rkey.dropFirst(type.count + 1))
                 records[type, default: [:]][id] = .init(value: value["deleted"] as? Bool == true ? nil : JSONValue(any: value["value"]),
                                                         updatedAt: value["updatedAt"] as? String ?? "",
                                                         deleted: value["deleted"] as? Bool == true ? true : nil, cid: item.cid)
             }
             for nsid in lexicons {
                 for item in try await spaces.records(space, repo: writer, collection: nsid, credential: writer == did ? nil : cred) {
-                    guard let value = try JSONSerialization.jsonObject(with: item.value) as? [String: Any] else { continue }
+                    guard let rkey = target.local(item.rkey),
+                          let value = try JSONSerialization.jsonObject(with: item.value) as? [String: Any] else { continue }
                     let stamp = value["updatedAt"] as? String ?? value["createdAt"] as? String ?? ""
-                    records[nsid, default: [:]][item.rkey] = .init(value: JSONValue(any: value), updatedAt: stamp, deleted: nil, cid: item.cid)
+                    records[nsid, default: [:]][rkey] = .init(value: JSONValue(any: value), updatedAt: stamp, deleted: nil, cid: item.cid)
                 }
             }
             store.replaceWriter(writer, records: records, isMe: writer == did)
@@ -240,8 +280,14 @@ public final class DataSync: GadgetDataService, @unchecked Sendable {
 
     /// Follows a group data space someone shared (an installed gadget's).
     public func join(_ store: GadgetDataStore, space: SpaceRef) async throws {
+        try await join(store, target: Target(space: space))
+    }
+
+    /// Follows where a gadget's data is kept: a data space someone shared, or its part
+    /// of an atmosphere group's space (`RemoteGadget.dataTarget`).
+    public func join(_ store: GadgetDataStore, target: Target) async throws {
         guard let account = current else { throw DataError.signedOut }
-        store.setSyncTarget(space: space.description, did: await account.did)
+        store.setSyncTarget(space: target.description, did: await account.did)
         try await sync(store)
     }
 
