@@ -531,7 +531,7 @@ final class Scene2DModel {
 
     private func applyParticles(_ entry: Entry, _ emitter: SKEmitterNode, _ node: Node) {
         let key = Self.key(node.prop("preset"), node.prop("color"), node.prop("colors"), node.prop("birthRate"), node.prop("size"),
-                           node.prop("speed"), node.prop("lifeSpan"), node.prop("emitting"), node.prop("burst"), node.prop("spread"))
+                           node.prop("speed"), node.prop("lifeSpan"), node.prop("emitting"), node.prop("burst"), node.prop("count"), node.prop("spread"))
         guard key != entry.particlesKey else { return }
         let first = entry.particlesKey.isEmpty
         entry.particlesKey = key
@@ -556,9 +556,10 @@ final class Scene2DModel {
         if let spread = Self.point(node.prop("spread")) { emitter.particlePositionRange = CGVector(dx: spread.x, dy: -spread.y) }
         emitter.targetNode = scene.world
         if let burst = node.double("burst") {
-            // Each new burst value fires that many at once (not on the first render: "burst={0}").
-            emitter.numParticlesToEmit = Int(burst)
-            emitter.particleBirthRate = first || burst == 0 ? 0 : max(CGFloat(burst) * 20, 200)
+            // Each new burst value fires `count` (or that many) at once (not on the first render: "burst={0}").
+            let count = node.double("count") ?? burst
+            emitter.numParticlesToEmit = Int(count)
+            emitter.particleBirthRate = first || burst == 0 || count <= 0 ? 0 : max(CGFloat(count) * 20, 200)
             emitter.resetSimulation()
         } else if (node.prop("emitting") as? Bool) == false {
             emitter.particleBirthRate = 0

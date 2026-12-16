@@ -45,7 +45,7 @@ export default function App() {
         <Plane size={[1.8, 1.3]} cornerRadius={0.08} material={{ color: "#475569", roughness: 0.8 }} physics="static" />
         {things.map((t) => <Body key={t.id} thing={t} />)}
         <Light type="directional" position={[1.5, 3, 2]} intensity={3000} castsShadow />
-        <Particles preset="confetti" position={[0, 1.8, 0]} emitting={false} burst={party * 80} />
+        <Particles preset="confetti" position={[0, 1.8, 0]} emitting={false} burst={party} count={80} />
       </Scene3D>
       <HStack spacing={12} padding={16}>
         <Button title="Block" systemImage="cube.fill" buttonStyle="borderedProminent" onPress={() => drop("box")} />

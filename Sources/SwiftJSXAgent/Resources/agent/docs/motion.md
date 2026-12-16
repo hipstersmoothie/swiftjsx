@@ -29,7 +29,7 @@ export default function App() {
   - `preset`: "confetti", "sparkles", "fireworks", "hearts", "snow", "rain", "bubbles", "fire", "smoke", "explosion".
   - `emoji` makes each particle an emoji ("🌸", "⭐️", "🍂"); `size` sets its points. `color` / `colors` tint the others.
   - `origin`: "top", "center", "bottom" or `[x, y]` from 0 to 1.
-  - It emits all the time (`emitting={false}` pauses it), or give `burst={n}`: n particles each time the number changes (bump a counter).
+  - It emits all the time (`emitting={false}` pauses it), or give `burst={hits} count={40}`: 40 particles each time `hits` changes (bump a counter). Without `count`, `burst={n}` fires n.
   - `birthRate` and `speed` scale the preset.
 - Hero transitions: give the view in both states the same `matchedId` and change state inside `withAnimation`. The view grows and moves from one place to the other (a thumbnail into a full card, a tab underline sliding). Only one view with a given id should be on screen at a time.
 - `textEffect` on a Text animates its letters: `{ type: "wave" | "bounce" | "shimmer" | "jitter" | "rainbow" | "typewriter" | "fadeIn", speed, amount, duration }`.

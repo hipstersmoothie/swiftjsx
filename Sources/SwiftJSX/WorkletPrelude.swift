@@ -365,13 +365,27 @@ extension WorkletRuntime {
           const since = f.last === null ? null : ms - f.last;
           f.last = ms;
           const dt = since === null ? 1 / 60 : Math.min(Math.max(since / 1000, 0), 0.05);
+          const read = new Set();
           try {
-            f.fn({ timestamp: ms, timeSincePreviousFrame: since, timeSinceFirstFrame: ms - f.first, dt });
+            tracked(read, () => f.fn({ timestamp: ms, timeSincePreviousFrame: since, timeSinceFirstFrame: ms - f.first, dt }));
+            touchObjects(read);
           } catch (e) {
             f.active = false;
             __host.log("useFrameCallback stopped: " + (e && e.stack ? e.message + "\n" + e.stack : e));
             throw e;
           }
+        }
+      }
+      /**
+       * A game loop changes its state objects in place (`game.value.x += 1`): every object
+       * it read counts as changed, so the styles, canvases and reactions reading it update.
+       */
+      function touchObjects(read) {
+        for (const id of read) {
+          const s = shared.get(id);
+          if (!s || !s.value || typeof s.value !== "object" || changed.has(id)) continue;
+          changed.set(id, { animation: null, previous: s.value });
+          dirty.add(id);
         }
       }
       function frame(now) {
@@ -787,7 +801,9 @@ extension WorkletRuntime {
           const c = canvases.get(node);
           if (!c || !c.update) return;
           const size = { width, height };
-          for (let i = 0; i < steps; i++) c.update(dt, time - (steps - 1 - i) * dt, size);
+          const read = new Set();
+          tracked(read, () => { for (let i = 0; i < steps; i++) c.update(dt, time - (steps - 1 - i) * dt, size); });
+          touchObjects(read);
         },
         message(m) {
           switch (m.type) {

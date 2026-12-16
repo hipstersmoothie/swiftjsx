@@ -13,6 +13,8 @@ import SwiftJSXCompiler
     @Test func frameCallbacksRunEveryFrame() async throws {
         let runtime = try fixture("Games", threading: .background)
         #expect(await eventually { runtime.texts().contains("frames 10 dt true") })
+        // A value changed in place (`pos.value.x += 1`) still re-runs what reads it.
+        #expect(await eventually { runtime.texts().contains("moved 5") }, "\(runtime.texts()) \(String(describing: runtime.error))")
         #expect(runtime.error == nil)
     }
 

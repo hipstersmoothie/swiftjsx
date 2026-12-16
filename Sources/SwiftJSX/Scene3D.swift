@@ -157,8 +157,9 @@ final class SceneModel {
     }
     /// USDZ models still downloading.
     private(set) var loadingModels = 0
-    /// Syncs done, for tests and measuring.
+    /// Syncs done, and entities whose props were applied, for tests and measuring.
     private(set) var syncs = 0
+    private(set) var applied = 0
 
     final class Entry {
         let entity: Entity
@@ -172,6 +173,9 @@ final class SceneModel {
         var lightKey = ""
         var tapKey = ""
         var modelSource: String?
+        /// The node it shows, and its `name` prop (camera follow, contacts).
+        weak var node: Node?
+        var name: String?
         init(_ entity: Entity) { self.entity = entity }
     }
 
@@ -221,32 +225,100 @@ final class SceneModel {
 
     // MARK: Following the nodes
 
+    /// What changed since the last sync: the tree's shape (children added, removed or
+    /// moved), the scene's own props, and which entities' props. Each is observed on its
+    /// own, so an animated style moving one entity every frame updates only that entity.
+    private var structureDirty = true
+    private var sceneDirty = true
+    private var dirtyNodes: Set<Int> = []
+    private var receiversDirty = true
+
     /// Applies the nodes now, then again (once per main-queue turn) whenever
     /// anything they read changes.
     func sync() {
         guard let node else { return }
         syncs += 1
-        withObservationTracking {
+        if structureDirty {
+            structureDirty = false
+            var placed: [(node: Node, parent: Int?)] = []
+            // Only the shape is observed here (children and their types), not props.
+            withObservationTracking {
+                walk(node.children, nil, into: &placed)
+            } onChange: { [weak self] in
+                self?.mark { $0.structureDirty = true }
+            }
             var seen: Set<Int> = []
-            names = [:]
-            apply(children: node.children, to: root, seen: &seen)
+            for (child, parentID) in placed {
+                seen.insert(child.id)
+                let isNew = entries[child.id] == nil
+                let entry = entries[child.id] ?? make(child)
+                entry.node = child
+                let parent = parentID.flatMap { entries[$0]?.entity } ?? root
+                if entry.entity.parent !== parent { parent.addChild(entry.entity) }
+                if isNew { dirtyNodes.insert(child.id) }
+            }
             for (id, entry) in entries where !seen.contains(id) {
                 entry.entity.removeFromParent()
                 byEntity[ObjectIdentifier(entry.entity)] = nil
+                if let name = entry.name, names[name] == id { names[name] = nil }
                 entries[id] = nil
+                dirtyNodes.remove(id)
             }
-            applyScene(node)
+            receiversDirty = true
+        }
+        if sceneDirty {
+            sceneDirty = false
+            withObservationTracking { applyScene(node) } onChange: { [weak self] in
+                self?.mark { $0.sceneDirty = true }
+            }
+        }
+        let ids = dirtyNodes
+        dirtyNodes = []
+        for id in ids { observe(id) }
+        if receiversDirty {
+            receiversDirty = false
             applyLightReceivers()
+        }
+    }
+
+    private func walk(_ children: [Node], _ parent: Int?, into placed: inout [(node: Node, parent: Int?)]) {
+        for child in children where Self.entityTypes.contains(child.type) {
+            placed.append((child, parent))
+            if child.type == "Group" { walk(child.children, child.id, into: &placed) }
+        }
+    }
+
+    /// Applies one entity's props, and observes them for its next change.
+    private func observe(_ id: Int) {
+        guard let entry = entries[id], let node = entry.node else { return }
+        applied += 1
+        let geometry = entry.geometryKey
+        withObservationTracking {
+            update(entry, node)
+            let name = node.string("name")
+            if name != entry.name {
+                if let old = entry.name, names[old] == id { names[old] = nil }
+                entry.name = name
+            }
+            if let name { names[name] = id }
         } onChange: { [weak self] in
-            DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    guard let self, !self.scheduled else { return }
-                    self.scheduled = true
-                    DispatchQueue.main.async {
-                        MainActor.assumeIsolated {
-                            self.scheduled = false
-                            self.sync()
-                        }
+            self?.mark { $0.dirtyNodes.insert(id) }
+        }
+        if entry.geometryKey != geometry { receiversDirty = true }
+    }
+
+    /// Notes a change (observation callbacks come from any thread) and syncs once, on a later main-queue turn.
+    private nonisolated func mark(_ change: @escaping @MainActor (SceneModel) -> Void) {
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                change(self)
+                guard !self.scheduled else { return }
+                self.scheduled = true
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        self.scheduled = false
+                        self.sync()
                     }
                 }
             }
@@ -277,17 +349,6 @@ final class SceneModel {
             var simulation = root.components[PhysicsSimulationComponent.self] ?? PhysicsSimulationComponent()
             simulation.gravity = gravity
             root.components.set(simulation)
-        }
-    }
-
-    private func apply(children: [Node], to parent: Entity, seen: inout Set<Int>) {
-        for child in children where Self.entityTypes.contains(child.type) {
-            seen.insert(child.id)
-            if let name = child.string("name") { names[name] = child.id }
-            let entry = entries[child.id] ?? make(child)
-            if entry.entity.parent !== parent { parent.addChild(entry.entity) }
-            update(entry, child)
-            if child.type == "Group" { apply(children: child.children, to: entry.entity, seen: &seen) }
         }
     }
 
@@ -353,7 +414,7 @@ final class SceneModel {
         }
         if node.type == "Particles" {
             let key = Self.key(node.prop("preset"), node.prop("color"), node.prop("colors"), node.prop("birthRate"), node.prop("size"),
-                               node.prop("speed"), node.prop("lifeSpan"), node.prop("emitting"), node.prop("burst"), node.prop("spread"))
+                               node.prop("speed"), node.prop("lifeSpan"), node.prop("emitting"), node.prop("burst"), node.prop("count"), node.prop("spread"))
             if key != entry.particlesKey { entry.particlesKey = key; applyParticles(entity, node) }
         }
     }
@@ -425,6 +486,7 @@ final class SceneModel {
                     loaded.position = -loaded.visualBounds(relativeTo: nil).center
                 }
                 entity.addChild(loaded)
+                self?.applyLightReceivers()
             } catch {
                 self?.warn(id, "Model \(src): \(error.localizedDescription)")
             }
@@ -603,13 +665,15 @@ final class SceneModel {
         if let life = node.double("lifeSpan") { emitter.mainEmitter.lifeSpan = life }
         if let spread = vector(node.prop("spread")) { emitter.emitterShapeSize = spread }
         emitter.isEmitting = (node.prop("emitting") as? Bool) ?? true
-        // `burst`: a number that changes for each burst (a counter): that many particles at once.
+        // `burst`: a number that changes for each burst (a counter): `count` particles at once, or
+        // that many when there's no `count`.
         let burst = node.prop("burst")
         let previous = bursts[node.id]
         bursts[node.id] = burst
         let existing = entity.components[ParticleEmitterComponent.self]
         entity.components.set(emitter)
-        if let count = (burst as? NSNumber)?.intValue, count > 0, previous == nil || Self.key(previous) != Self.key(burst) {
+        if let fires = (burst as? NSNumber)?.intValue, fires > 0, previous == nil || Self.key(previous) != Self.key(burst) {
+            let count = node.double("count").map { Int($0) } ?? fires
             var fired = entity.components[ParticleEmitterComponent.self] ?? emitter
             fired.burstCount = count
             fired.burst()

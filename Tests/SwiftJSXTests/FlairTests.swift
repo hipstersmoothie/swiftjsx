@@ -34,6 +34,15 @@ import SwiftJSXCompiler
         #expect(emitter?.numParticlesToEmit == 20 && (emitter?.particleBirthRate ?? 0) > 0)
         #expect(emitter?.particleColorBlendFactor == 0, "hearts are emoji")
         #expect(ParticleScene.emojiTexture("🎉").size().width > 0)
+        // `burst` as a counter with a fixed `count`: the same number every time.
+        let counted = ParticleScene(size: CGSize(width: 300, height: 400))
+        counted.apply(Node(id: 2, type: "ParticleView", props: ["preset": "sparkles", "burst": 0, "count": 30]))
+        let quiet = counted.children.compactMap { $0 as? SKEmitterNode }.first
+        #expect(quiet?.particleBirthRate == 0, "nothing on the first render")
+        for hits in [1, 2, 3] {
+            counted.apply(Node(id: 2, type: "ParticleView", props: ["preset": "sparkles", "burst": hits, "count": 30]))
+            #expect(quiet?.numParticlesToEmit == 30 && (quiet?.particleBirthRate ?? 0) > 0)
+        }
     }
 
     @Test func fromAGuest() async throws {

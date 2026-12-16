@@ -103,7 +103,7 @@ export default function App() {
         <ZStack>
           <MeshGradient columns={3} rows={3} animated speed={playing ? 1.6 : 0.5}
             colors={["#0f0a1f", "#2e1065", "#0f172a", "#4c1d95", "#831843", "#1e1b4b", "#0f0a1f", "#312e81", "#0f0a1f"]} ignoresSafeArea />
-          <ParticleView preset="sparkles" burst={kicks % 2 === 0 ? 24 : 25} origin={[0.5, 0.22]} colors={["#f0abfc", "#fde68a", "#a5f3fc"]} ignoresSafeArea />
+          <ParticleView preset="sparkles" burst={kicks} count={24} origin={[0.5, 0.22]} colors={["#f0abfc", "#fde68a", "#a5f3fc"]} ignoresSafeArea />
           <ScrollView>
             <VStack spacing={16} padding={16}>
               <Transport playing={playing} kicks={kicks} bpm={beat.bpm} hits={hits}

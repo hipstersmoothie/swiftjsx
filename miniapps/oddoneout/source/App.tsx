@@ -148,7 +148,7 @@ function Game({ profile, setProfile, onRetry }: { profile: Profile; setProfile: 
           </HStack>
         </VStack>
       </ScrollView>
-      <ParticleView emoji={burst.emoji} burst={burst.n === 0 ? 0 : 14 + (burst.n % 2)} origin="bottom" size={34} speed={1.4}
+      <ParticleView emoji={burst.emoji} burst={burst.n} count={14} origin="bottom" size={34} speed={1.4}
         allowsHitTesting={false} ignoresSafeArea />
       <Sheet isPresented={editing} onDismiss={() => setEditing(false)} detents={["medium"]}>
         <ProfileEditor profile={profile} onSave={(p) => { setProfile(p); setEditing(false); }} />

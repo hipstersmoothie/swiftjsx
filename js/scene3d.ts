@@ -134,7 +134,8 @@ export const Light = host<Entity3D & { type?: "directional" | "point" | "spot"; 
  * Particles: `preset` "confetti", "sparkles", "fire", "fireworks", "snow",
  * "rain", "sparks", "impact"; `color` or two `colors` to pick between;
  * `birthRate`, `size`, `speed`, `lifeSpan`, `spread` (emitter size [x, y, z]);
- * `emitting={false}` pauses; `burst={n}` fires n at once each time it changes.
+ * `emitting={false}` pauses; `burst={n}` fires n at once each time it changes, or
+ * `count` each time when given (`burst={hits} count={40}`: bump a counter).
  */
 export const Particles = host<
   Entity3D & {
@@ -148,5 +149,7 @@ export const Particles = host<
     spread?: Vec3;
     emitting?: boolean;
     burst?: number;
+    /** Particles per burst; `burst` is then just a counter. */
+    count?: number;
   }
 >("Particles");

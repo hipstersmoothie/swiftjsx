@@ -34,6 +34,7 @@ import SwiftJSXCompiler
         let model = SceneModel()
         model.attach(scene, runtime: runtime)
         #expect(model.entries.count == 7, "\(model.entries.count)")
+        let (firstApplied, firstSyncs) = (model.applied, model.syncs)
         let box = try #require(scene.children.first { $0.type == "Box" })
         let entity = try #require(model.entity(for: box.id) as? ModelEntity)
         #expect(entity.model?.materials.first is PhysicallyBasedMaterial)
@@ -43,6 +44,8 @@ import SwiftJSXCompiler
         let before = entity.orientation
         #expect(await eventually { entity.orientation != before }, "the box didn't turn")
         #expect(model.syncs > 1)
+        // Only the entity the worklet moves is applied again, not all seven each frame.
+        #expect(model.applied - firstApplied <= model.syncs - firstSyncs, "\(model.applied - firstApplied) applies in \(model.syncs - firstSyncs) syncs")
     }
 
     /// Widgets get a still picture of the scene (RealityRenderer), drawn without a runtime.

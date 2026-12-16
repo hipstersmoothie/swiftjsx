@@ -41,7 +41,7 @@ final class ParticleScene: SKScene {
 
     static func key(_ node: Node) -> String {
         Scene2DModel.key(node.prop("preset"), node.prop("emoji"), node.prop("color"), node.prop("colors"), node.prop("origin"),
-                         node.prop("burst"), node.prop("emitting"), node.prop("birthRate"), node.prop("size"), node.prop("speed"))
+                         node.prop("burst"), node.prop("count"), node.prop("emitting"), node.prop("birthRate"), node.prop("size"), node.prop("speed"))
     }
 
     @MainActor func apply(_ node: Node) {
@@ -85,8 +85,9 @@ final class ParticleScene: SKScene {
         let burst = node.double("burst")
         if let burst {
             if burst != lastBurst, !spec.first || burst > 0 {
-                emitter.numParticlesToEmit = Int(max(burst, 1))
-                emitter.particleBirthRate = max(CGFloat(burst) * 10, 300)
+                let count = node.double("count") ?? burst
+                emitter.numParticlesToEmit = Int(max(count, 1))
+                emitter.particleBirthRate = max(CGFloat(count) * 10, 300)
                 emitter.resetSimulation()
             } else if spec.first {
                 emitter.particleBirthRate = 0

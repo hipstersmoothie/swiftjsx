@@ -2,7 +2,7 @@
 // art and the pixel font, game input and chiptune sounds from worklets.
 import { useState } from "react";
 import {
-  render, VStack, Text, Button, Canvas, useSharedValue, useFrameCallback, useGamepad, runOnJS, playSfx,
+  render, VStack, Text, Button, Canvas, useSharedValue, useFrameCallback, useAnimatedReaction, useGamepad, runOnJS, playSfx,
 } from "swiftjsx";
 
 const SPRITES = { hero: { palette: "arcade", frames: [[".8.", "888", "8.8"], ["888", ".8.", "8.8"]] } };
@@ -27,14 +27,20 @@ function App() {
   const frames = useSharedValue(0);
   const game = useSharedValue({ steps: 0, time: 0, x: 0 });
   const pad = useGamepad({ onPress: (button) => setPress("pressed " + button) });
+  const [moved, setMoved] = useState("still");
+  const pos = useSharedValue({ x: 0 });
+  // Changed in place by the frame callback: the reaction still sees it.
+  useAnimatedReaction(() => pos.value.x >= 5, (far, was) => { if (far && !was) runOnJS(setMoved)("moved " + pos.value.x); });
   const loop = useFrameCallback((f) => {
     frames.value = frames.value + 1;
+    if (pos.value.x < 5) pos.value.x += 1;
     if (frames.value === 10) runOnJS(setLog)("frames 10 dt " + (f.dt > 0 && f.dt <= 0.05));
   });
   return (
     <VStack>
       <Text>{log}</Text>
       <Text>{press}</Text>
+      <Text>{moved}</Text>
       <Button title="stop" onPress={() => loop.setActive(false)} />
       <Canvas
         accessibilityIdentifier="game"

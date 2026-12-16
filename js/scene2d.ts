@@ -176,7 +176,8 @@ export const Label2D = host<Sprite2DBase & {
  * Particles: `preset` "sparkles", "confetti", "fire", "smoke", "snow",
  * "rain", "explosion", "trail", "bubbles"; `color` or `colors`;
  * `birthRate`, `size`, `speed`, `lifeSpan`, `spread` [w, h];
- * `emitting={false}` pauses; `burst={n}` fires n at once each time it changes
+ * `emitting={false}` pauses; `burst={n}` fires n at once each time it changes, or `count`
+ * each time when given (`burst={hits} count={30}`: bump a counter)
  * (put it where the hit was). "explosion" fires once when it appears: render it with a
  * new `key` per hit. Particles stay in the world as it moves (trails).
  */
@@ -192,6 +193,8 @@ export const Particles2D = host<
     spread?: Vec2;
     emitting?: boolean;
     burst?: number;
+    /** Particles per burst; `burst` is then just a counter. */
+    count?: number;
     /** Hard square particles (8-bit sparks and debris) instead of soft dots. */
     pixel?: boolean;
   }

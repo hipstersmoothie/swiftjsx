@@ -16,7 +16,8 @@ export type ParticlePreset =
  * A see-through layer of particles over (or behind) other views; touches pass
  * through. Put it in a ZStack or `overlay`. `emoji` uses an emoji as the
  * particle ("🎉", "🌸", "⭐️"). `origin` "top" | "center" | "bottom" or [x, y]
- * from 0 to 1. Continuous, or `burst={n}` fires n each time the number changes.
+ * from 0 to 1. Continuous, or `burst={n}` fires n each time the number changes
+ * (`count` each time when given: `burst={wins} count={80}`).
  */
 export const ParticleView = host<
   Modifiers & {
@@ -26,6 +27,8 @@ export const ParticleView = host<
     colors?: ColorValue[];
     origin?: "top" | "center" | "bottom" | [number, number];
     burst?: number;
+    /** Particles per burst; `burst` is then just a counter. */
+    count?: number;
     emitting?: boolean;
     birthRate?: number;
     /** Emoji size in points (28). */
