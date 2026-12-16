@@ -1,0 +1,56 @@
+{
+  "id": "dev.swiftjsx.bookclub",
+  "name": "Book Club",
+  "version": "1.0.0",
+  "description": "For an atmosphere group: whose turn it is to pick, the book you're reading, everyone's progress, who's coming to the next meeting, and the club's shelf. useGroup, shared useCollection",
+  "sdkVersion": 1,
+  "icon": {
+    "symbol": "books.vertical.fill",
+    "color": "orange"
+  },
+  "main": "App.tsx",
+  "permissions": [],
+  "network": [],
+  "data": {
+    "book": {
+      "type": "object",
+      "description": "A book the club read or is reading.",
+      "required": ["title", "author", "pickedBy", "startedAt"],
+      "properties": {
+        "title": { "type": "string", "maxLength": 200 },
+        "author": { "type": "string", "maxLength": 200 },
+        "pickedBy": { "type": "string", "maxLength": 200, "description": "The DID of the member whose pick it was (\"me\" before sign-in)." },
+        "startedAt": { "type": "string", "format": "datetime" },
+        "finishedAt": { "type": "string", "format": "datetime" },
+        "rating": { "type": "integer", "minimum": 1, "maximum": 5 }
+      }
+    },
+    "progress": {
+      "type": "object",
+      "description": "How far one member is in a book (one per member and book).",
+      "required": ["bookId", "percent"],
+      "properties": {
+        "bookId": { "type": "string", "maxLength": 100 },
+        "percent": { "type": "integer", "minimum": 0, "maximum": 100 }
+      }
+    },
+    "meeting": {
+      "type": "object",
+      "description": "The next meeting (one record, \"next\").",
+      "required": ["at"],
+      "properties": {
+        "at": { "type": "string", "format": "datetime" },
+        "place": { "type": "string", "maxLength": 200 }
+      }
+    },
+    "rsvp": {
+      "type": "object",
+      "description": "Whether a member is coming to a meeting (one per member and meeting).",
+      "required": ["meetingAt", "going"],
+      "properties": {
+        "meetingAt": { "type": "string", "format": "datetime" },
+        "going": { "type": "boolean" }
+      }
+    }
+  }
+}

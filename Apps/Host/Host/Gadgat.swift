@@ -249,6 +249,7 @@ final class GadgatAccount {
         groupHasGadgets = [:]
         groupGadgets = [:]
         groupMembers = [:]
+        displayNames = [:]
         groupsNeedSignIn = false
     }
 
@@ -292,6 +293,11 @@ final class GadgatAccount {
             for did in Set(notices.map(\.author) + shared.map(\.link.repo) + members.values.flatMap { $0 } + groupPeople) where handles[did] == nil {
                 handles[did] = await resolver.verifiedHandle(did)
             }
+            if dev == nil {
+                let missing = groupMembers.values.flatMap { $0.map(\.did) }.filter { displayNames[$0] == nil }
+                if !missing.isEmpty { displayNames.merge(await Follows().displayNames(missing)) { $1 } }
+            }
+            updateGadgetGroups()
         } catch {
             self.error = "\(error)"
         }
@@ -451,6 +457,46 @@ final class GadgatAccount {
         }
     }
 
+    /// Members' Bluesky display names, for gadgets (`useGroup`).
+    private(set) var displayNames: [String: String] = [:]
+
+    /// The group a gadget is in: the one it was installed from, or published to.
+    func groupDID(forApp id: String) -> String? {
+        let meta = GadgetMeta.load(storage, id)
+        if let link = meta.installedFrom?.link, link.isInGroup { return link.did }
+        return meta.published.compactMap(\.link).first(where: \.isInGroup)?.did
+    }
+
+    /// The group as a gadget sees it (`useGroup()`): name, topics and members, admins first.
+    func gadgetGroup(_ group: AtmosphereGroup) -> [String: Any] {
+        let roster = (groupMembers[group.did] ?? []).sorted {
+            ($0.isAdmin ? 0 : 1, handles[$0.did] ?? $0.did) < ($1.isAdmin ? 0 : 1, handles[$1.did] ?? $1.did)
+        }
+        return [
+            "did": group.did, "handle": group.handle ?? NSNull(), "name": group.name,
+            "description": group.profile.description ?? NSNull(), "topics": group.profile.topics,
+            "members": roster.map { member -> [String: Any] in
+                ["did": member.did, "handle": handles[member.did] ?? NSNull(), "name": displayNames[member.did] ?? NSNull(),
+                 "isAdmin": member.isAdmin]
+            },
+        ]
+    }
+
+    /// Tells `app` which group it's for (`useGroup`).
+    func setGroup(_ group: AtmosphereGroup, for app: MiniApp) {
+        GadgetDataStore.at(storage.dataDirectory(for: app)).setGroup(gadgetGroup(group))
+    }
+
+    /// Tells every gadget in a group who's in it now (`useGroup`). Kept with the gadget's
+    /// data, so it's there offline; a group that's gone from the list keeps its last roster.
+    func updateGadgetGroups() {
+        guard !groups.isEmpty else { return }
+        for app in storage.installedApps() {
+            guard let did = groupDID(forApp: app.id), let group = groups.first(where: { $0.did == did }) else { continue }
+            setGroup(group, for: app)
+        }
+    }
+
     /// A group's picture (avatar or banner), loaded once.
     func loadImage(_ group: AtmosphereGroup, cid: String) async {
         guard groupImages[cid] == nil, let atmosphere, let data = try? await atmosphere.image(group, cid: cid),
@@ -480,6 +526,7 @@ final class GadgatAccount {
             try await dataSync.join(store, target: DataSync.Target(target))
         }
         await refreshGroups()
+        setGroup(group, for: app)
         return published.link
     }
 
@@ -522,6 +569,7 @@ final class GadgatAccount {
             store.configure(app.manifest)
             do { try await dataSync.join(store, target: DataSync.Target(target)) } catch { self.error = "Couldn't load its shared data yet: \(error)" }
         }
+        if remote.link.isInGroup, let group = groups.first(where: { $0.did == remote.link.did }) { setGroup(group, for: app) }
         shared.removeAll { $0.installID == app.id }
         updates[app.id] = nil
         // Remembered in the account, so the user's other phones offer it too.

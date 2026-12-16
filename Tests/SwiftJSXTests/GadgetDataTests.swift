@@ -86,6 +86,57 @@ import SwiftJSXCompiler
         #expect(saved.contains("Milk"))
     }
 
+    /// `useGroup()`: null until the host says which group, then live (members, who's me),
+    /// and kept with the data for the next launch.
+    @Test func aGadgetSeesItsGroupLive() async throws {
+        let storage = HostStorage(root: root)
+        let app = MiniApp(manifest: manifest("local.group"), sources: ["App.tsx": """
+        import { useGroup, Text, VStack } from "swiftjsx";
+        export default function App() {
+          const group = useGroup();
+          if (!group) return <Text>no group</Text>;
+          return (
+            <VStack>
+              <Text>{group.name + " · " + group.members.length + " members"}</Text>
+              {group.members.map((m) => <Text key={m.did}>{(m.name ?? "@" + m.handle) + (m.isAdmin ? " (admin)" : "") + (m.isMe ? " (me)" : "")}</Text>)}
+              <Text>{"topics " + group.topics.join(", ")}</Text>
+            </VStack>
+          );
+        }
+        """])
+        let store = GadgetDataStore.at(storage.dataDirectory(for: app))
+        store.reset()
+        let compiler = GuestCompiler(mode: .production, cacheDirectory: storage.buildCache)
+        defer { compiler.close() }
+        let running = try await RunningMiniApp.launch(app, compiler: compiler, storage: storage)
+        defer { running.close() }
+        #expect(await eventually { running.runtime.texts().contains("no group") }, "\(running.runtime.texts()) \(running.runtime.error ?? "")")
+
+        func member(_ did: String, _ handle: String, name: String? = nil, admin: Bool = false) -> [String: Any] {
+            ["did": did, "handle": handle, "name": name ?? NSNull(), "isAdmin": admin]
+        }
+        store.setGroup(["did": "did:plc:club", "handle": "club.test", "name": "Tuesday Book Club", "description": NSNull(),
+                        "topics": ["books", "sci-fi"],
+                        "members": [member("did:plc:bob", "bob.test", admin: true), member("did:plc:alice", "alice.test", name: "Alice")]])
+        #expect(await eventually { running.runtime.texts().contains("Tuesday Book Club · 2 members") }, "\(running.runtime.texts())")
+        #expect(running.runtime.texts().contains("@bob.test (admin)"))
+        #expect(running.runtime.texts().contains("Alice"))
+        #expect(running.runtime.texts().contains("topics books, sci-fi"))
+
+        // Someone joins.
+        store.setGroup(["did": "did:plc:club", "handle": "club.test", "name": "Tuesday Book Club", "description": NSNull(), "topics": [],
+                        "members": [member("did:plc:bob", "bob.test", admin: true), member("did:plc:alice", "alice.test", name: "Alice"),
+                                    member("did:plc:carol", "carol.test")]])
+        #expect(await eventually { running.runtime.texts().contains("Tuesday Book Club · 3 members") })
+
+        // Kept on disk with the data.
+        store.save()
+        GadgetDataStore.forget(storage.dataDirectory(for: app))
+        let reloaded = GadgetDataStore.at(storage.dataDirectory(for: app))
+        #expect(reloaded.group?["name"] as? String == "Tuesday Book Club")
+        #expect((reloaded.group?["members"] as? [[String: Any]])?.count == 3)
+    }
+
     @Test func theWorkspaceIsTypedFromTheManifest() async throws {
         let session = EditSession(app: .blank(id: "local.typed"), storage: HostStorage(root: root))
         defer { session.close() }

@@ -485,6 +485,27 @@ enum Automation {
                     start = .now
                     let link = try await account.publish(copy, to: group, preview: nil, shareData: GadgetSheet.keepsData(copy.manifest))
                     log("gadgat: published \(copy.manifest.name) for \(group.name) in \(ms(start.duration(to: .now))): \(link.url.absoluteString)")
+                    // Open it in the group (useGroup), with a book and a meeting for the club.
+                    let store = GadgetDataStore.at(library.storage.dataDirectory(for: copy))
+                    if name == "bookclub", store.items("book").isEmpty {
+                        let other = account.groupMembers[group.did]?.first { $0.did != account.did }?.did ?? (account.did ?? "me")
+                        let book = try store.put("book", value: ["title": "The Left Hand of Darkness", "author": "Ursula K. Le Guin",
+                                                                 "pickedBy": other, "startedAt": GadgetDataStore.timestamp(Date().addingTimeInterval(-9 * 86400))])
+                        let myKey = account.did.map { String($0.filter { $0.isASCII && ($0.isLetter || $0.isNumber) }.suffix(40)) } ?? "me"
+                        _ = try store.put("progress", id: "\(book.id)-\(myKey)",
+                                          value: ["bookId": book.id, "percent": 40])
+                        let meetingAt = GadgetDataStore.timestamp(Date().addingTimeInterval(5 * 86400))
+                        _ = try store.put("meeting", id: "next", value: ["at": meetingAt, "place": "Powell's, the Rose Room"])
+                    }
+                    log("gadgat: \(copy.manifest.name)'s group: \(store.group?["name"] as? String ?? "none"), members \((store.group?["members"] as? [[String: Any]])?.compactMap { $0["handle"] as? String } ?? [])")
+                    if let running = await library.open(copy) {
+                        _ = await until { running.runtime.lastCommit != nil || running.runtime.error != nil }
+                        try? await Task.sleep(for: .seconds(3))
+                        log("gadgat: opened \(copy.manifest.name), error: \(running.runtime.error ?? "none")")
+                        saveScreenshot("gadgat-group-gadget.png")
+                        library.closeRunning()
+                        try? await Task.sleep(for: .seconds(1))
+                    }
                 }
                 try? await Task.sleep(for: .seconds(2))
                 saveScreenshot("gadgat-groups.png")

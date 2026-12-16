@@ -5708,9 +5708,9 @@
                 context.scale(dpr, dpr);
                 context.clearRect(0, 0, canvasFlow.width / dpr, canvasFlow.height / dpr);
                 var mergedNodes = groupAndSortNodes(nodeToData2);
-                mergedNodes.forEach(function(group) {
-                  drawGroupBorders(context, group);
-                  drawGroupLabel(context, group);
+                mergedNodes.forEach(function(group2) {
+                  drawGroupBorders(context, group2);
+                  drawGroupLabel(context, group2);
                 });
                 if (canvas !== null) {
                   if (nodeToData2.size === 0 && canvas.matches(":popover-open")) {
@@ -5748,8 +5748,8 @@
                   return maxCountA - maxCountB;
                 });
               }
-              function drawGroupBorders(context, group) {
-                group.forEach(function(_ref3) {
+              function drawGroupBorders(context, group2) {
+                group2.forEach(function(_ref3) {
                   var color = _ref3.color, rect = _ref3.rect;
                   context.beginPath();
                   context.strokeStyle = color;
@@ -5757,13 +5757,13 @@
                   context.stroke();
                 });
               }
-              function drawGroupLabel(context, group) {
-                var mergedName = group.map(function(_ref4) {
+              function drawGroupLabel(context, group2) {
+                var mergedName = group2.map(function(_ref4) {
                   var displayName = _ref4.displayName, count = _ref4.count;
                   return displayName ? "".concat(displayName).concat(count > 1 ? " x".concat(count) : "") : "";
                 }).filter(Boolean).join(", ");
                 if (mergedName) {
-                  drawLabel(context, group[0].rect, mergedName, group[0].color);
+                  drawLabel(context, group2[0].rect, mergedName, group2[0].color);
                 }
               }
               function draw(nodeToData2, agent2) {
@@ -35101,6 +35101,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     geolocation: () => geolocation,
     getContacts: () => getContacts,
     getEvents: () => getEvents,
+    getGroup: () => getGroup,
     haptic: () => haptic,
     health: () => health,
     hot: () => hot,
@@ -35163,6 +35164,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     useDeviceMotion: () => useDeviceMotion,
     useEnvironment: () => useEnvironment,
     useGeolocation: () => useGeolocation,
+    useGroup: () => useGroup,
     useKeepAwake: () => useKeepAwake,
     useMicrophone: () => useMicrophone,
     useMusic: () => useMusic,
@@ -40293,11 +40295,11 @@ ${error.stack}` : String(error));
   }
   function useCollection(name) {
     const $ = (0, import_compiler_runtime15.c)(7);
-    if ($[0] !== "cd13e196340fb1f5a6024630f73143f2517a7b36ace88187377158f812b57888") {
+    if ($[0] !== "7b2f0a8f2bcf27fea17da3035936050a5c2f613dfb1bd7c439ded8e971c1661c") {
       for (let $i = 0; $i < 7; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "cd13e196340fb1f5a6024630f73143f2517a7b36ace88187377158f812b57888";
+      $[0] = "7b2f0a8f2bcf27fea17da3035936050a5c2f613dfb1bd7c439ded8e971c1661c";
     }
     let t0;
     if ($[1] !== name) {
@@ -40349,11 +40351,11 @@ ${error.stack}` : String(error));
   }
   function useSyncStatus() {
     const $ = (0, import_compiler_runtime15.c)(1);
-    if ($[0] !== "cd13e196340fb1f5a6024630f73143f2517a7b36ace88187377158f812b57888") {
+    if ($[0] !== "7b2f0a8f2bcf27fea17da3035936050a5c2f613dfb1bd7c439ded8e971c1661c") {
       for (let $i = 0; $i < 1; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "cd13e196340fb1f5a6024630f73143f2517a7b36ace88187377158f812b57888";
+      $[0] = "7b2f0a8f2bcf27fea17da3035936050a5c2f613dfb1bd7c439ded8e971c1661c";
     }
     return (0, import_react15.useSyncExternalStore)(_temp16, currentStatus);
   }
@@ -40363,6 +40365,38 @@ ${error.stack}` : String(error));
   }
   function syncNow() {
     host4("data.sync", {});
+  }
+  var group;
+  var groupListeners = /* @__PURE__ */ new Set();
+  var listeningForGroup = false;
+  function currentGroup() {
+    if (typeof __host === "undefined") return null;
+    if (!listeningForGroup) {
+      listeningForGroup = true;
+      listen("group", (payload) => {
+        group = payload;
+        groupListeners.forEach((l) => l());
+      });
+    }
+    if (group === void 0) group = host4("group.get", {});
+    return group ?? null;
+  }
+  function useGroup() {
+    const $ = (0, import_compiler_runtime15.c)(1);
+    if ($[0] !== "7b2f0a8f2bcf27fea17da3035936050a5c2f613dfb1bd7c439ded8e971c1661c") {
+      for (let $i = 0; $i < 1; $i += 1) {
+        $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
+      }
+      $[0] = "7b2f0a8f2bcf27fea17da3035936050a5c2f613dfb1bd7c439ded8e971c1661c";
+    }
+    return (0, import_react15.useSyncExternalStore)(_temp28, currentGroup);
+  }
+  function _temp28(listener) {
+    groupListeners.add(listener);
+    return () => groupListeners.delete(listener);
+  }
+  function getGroup() {
+    return currentGroup();
   }
   async function listPublicRecords(collection2, options = {}) {
     return hostAsync("public.list", {
@@ -40374,11 +40408,11 @@ ${error.stack}` : String(error));
   }
   function usePublicRecords(collection2, t0) {
     const $ = (0, import_compiler_runtime15.c)(16);
-    if ($[0] !== "cd13e196340fb1f5a6024630f73143f2517a7b36ace88187377158f812b57888") {
+    if ($[0] !== "7b2f0a8f2bcf27fea17da3035936050a5c2f613dfb1bd7c439ded8e971c1661c") {
       for (let $i = 0; $i < 16; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "cd13e196340fb1f5a6024630f73143f2517a7b36ace88187377158f812b57888";
+      $[0] = "7b2f0a8f2bcf27fea17da3035936050a5c2f613dfb1bd7c439ded8e971c1661c";
     }
     let t1;
     if ($[1] !== t0) {
@@ -40408,7 +40442,7 @@ ${error.stack}` : String(error));
     if ($[4] !== collection2 || $[5] !== limit || $[6] !== repo) {
       t3 = () => {
         let live2 = true;
-        setState(_temp28);
+        setState(_temp34);
         listPublicRecords(collection2, {
           repo,
           limit
@@ -40446,7 +40480,7 @@ ${error.stack}` : String(error));
     (0, import_react15.useEffect)(t3, t4);
     let t5;
     if ($[13] === /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel")) {
-      t5 = () => setGeneration(_temp34);
+      t5 = () => setGeneration(_temp42);
       $[13] = t5;
     } else {
       t5 = $[13];
@@ -40464,10 +40498,10 @@ ${error.stack}` : String(error));
     }
     return t6;
   }
-  function _temp34(n) {
+  function _temp42(n) {
     return n + 1;
   }
-  function _temp28(s) {
+  function _temp34(s) {
     return {
       ...s,
       loading: true
@@ -41436,7 +41470,7 @@ ${error.stack}` : String(error));
     }
     asked = true;
     listen("roomInvite", _temp211);
-    nativeCall("roomInvite", {}).then(_temp42, _temp62);
+    nativeCall("roomInvite", {}).then(_temp43, _temp62);
   }
   function _temp62() {
     incoming = null;
@@ -41445,7 +41479,7 @@ ${error.stack}` : String(error));
   function _temp52(l_1) {
     return l_1();
   }
-  function _temp42(link_0) {
+  function _temp43(link_0) {
     if (incoming === void 0 || typeof link_0 === "string") {
       incoming = link_0 ?? null;
     }

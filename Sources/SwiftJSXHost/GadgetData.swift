@@ -203,6 +203,8 @@ public final class GadgetDataStore: GuestBridge, @unchecked Sendable {
         /// The DID that "self" stood for when it last synced.
         var syncedAs: String?
         var lastSync: String?
+        /// The atmosphere group the gadget is for (`useGroup`), as the host last saw it.
+        var group: JSONValue?
     }
 
     public let directory: URL
@@ -433,6 +435,44 @@ public final class GadgetDataStore: GuestBridge, @unchecked Sendable {
         scheduleSave()
     }
 
+    // MARK: The group (`useGroup`)
+
+    /// The atmosphere group the gadget is for, as the gadget sees it (`useGroup()`):
+    /// `{ did, handle, name, description, topics, members: [{ did, handle, name, isAdmin }] }`.
+    /// Kept with its data, so it's there offline and in widgets.
+    public var group: [String: Any]? {
+        lock.withLock { state.group }.flatMap { $0.any as? [String: Any] }
+    }
+
+    /// Sets (or clears, nil) the gadget's group; the host calls it when the gadget is made
+    /// for, published to or installed from a group, and when its roster changes.
+    public func setGroup(_ group: [String: Any]?) {
+        let value = group.map { JSONValue(any: $0) }
+        let changed = lock.withLock { () -> Bool in
+            guard state.group != value else { return false }
+            state.group = value
+            return true
+        }
+        guard changed else { return }
+        scheduleSave()
+        broadcast("group", groupJSON())
+    }
+
+    /// The group with `me` (this phone's user) filled in, or null.
+    private func groupJSON() -> Any {
+        guard var out = group else { return NSNull() }
+        let me = Self.service?.account()?.did
+        out["me"] = me ?? NSNull()
+        if let members = out["members"] as? [[String: Any]] {
+            out["members"] = members.map { member -> [String: Any] in
+                var member = member
+                member["isMe"] = me != nil && member["did"] as? String == me
+                return member
+            }
+        }
+        return out
+    }
+
     /// Every collection with records (for the sync to list).
     public var collections: [String] { lock.withLock { Array(state.items.keys) } }
 
@@ -524,6 +564,8 @@ public final class GadgetDataStore: GuestBridge, @unchecked Sendable {
             return NSNull()
         case "data.status":
             return statusJSON()
+        case "group.get":
+            return groupJSON()
         case "data.sync":
             Self.service?.storeChanged(self)
             return NSNull()

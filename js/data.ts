@@ -220,6 +220,81 @@ export function syncNow(): void {
   host("data.sync", {});
 }
 
+// MARK: The group (atmosphere groups)
+
+/** Someone in the gadget's group. */
+export type GroupMember = {
+  did: string;
+  /** Their handle ("alice.bsky.social"), once the host has looked it up. */
+  handle: string | null;
+  /** Their display name, when known; else show the handle. */
+  name: string | null;
+  /** An admin of the group. */
+  isAdmin: boolean;
+  /** This phone's user. */
+  isMe: boolean;
+};
+
+/** The atmosphere group a gadget was made for or shared in (a book club, a team, a family). */
+export type Group = {
+  did: string;
+  handle: string | null;
+  /** The group's name ("Tuesday Night Book Club"). */
+  name: string;
+  description: string | null;
+  /** What it's about ("books", "sci-fi"). */
+  topics: string[];
+  /** Everyone in it, admins first. */
+  members: GroupMember[];
+  /** This phone's user's DID (null when signed out). */
+  me: string | null;
+};
+
+let group: Group | null | undefined;
+const groupListeners = new Set<() => void>();
+let listeningForGroup = false;
+
+function currentGroup(): Group | null {
+  if (typeof __host === "undefined") return null;
+  if (!listeningForGroup) {
+    listeningForGroup = true;
+    listen("group", (payload: Group | null) => {
+      group = payload;
+      groupListeners.forEach((l) => l());
+    });
+  }
+  if (group === undefined) group = host("group.get", {});
+  return group ?? null;
+}
+
+/**
+ * The atmosphere group the gadget is for, live: its name, topics and members,
+ * and which member is this phone's user. null when the gadget isn't in a group
+ * (made for yourself, or shared with people one by one), so handle that.
+ * Members match the `author` of collection items (both are DIDs).
+ *
+ * ```tsx
+ * const group = useGroup();
+ * if (!group) return <Text>Publish this to a group to see who's in it.</Text>;
+ * const picker = group.members[weekNumber % group.members.length];
+ * <Text>{picker.isMe ? "Your pick this week!" : `${picker.name ?? "@" + picker.handle} picks this week`}</Text>
+ * ```
+ */
+export function useGroup(): Group | null {
+  return useSyncExternalStore(
+    (listener) => {
+      groupListeners.add(listener);
+      return () => groupListeners.delete(listener);
+    },
+    currentGroup,
+  );
+}
+
+/** The group outside components (widgets, Shortcuts actions, event handlers). */
+export function getGroup(): Group | null {
+  return currentGroup();
+}
+
 // MARK: Public records (existing lexicons)
 
 export type PublicRecord<T> = { uri: string; cid: string; value: T };

@@ -513,6 +513,10 @@ shares its data.
   through its own console. The group page tells an admin what to create and others to ask
   one. Doing it from the app (the reference host's `createSpace` with service auth, or
   the group OAuth flow) is a follow-up.
+- **A gadget knows its group:** `useGroup()` (name, description, topics, members with
+  handle, display name, admin and "me"), null outside a group. The host fills it in from
+  the roster when the gadget is made for, published to or installed from a group, and
+  again on each refresh; it's kept with the gadget's data.
 - **Making a gadget for a group:** "Make a Gadget for <group>" on its page opens the
   create screen with the group's name, description and topics given to the agent (as data)
   and its data kept in `useCollection`; Save offers to publish it to the group, data shared.
@@ -737,6 +741,9 @@ Next:
    location, links, gadgets, members), "Make a Gadget for <group>", and publishing into a
    group with its data shared, all tested on the local PDS with a stand-in group. Next: try
    it against the reference host (opensocial.fyi) with a test group once Andrew is OK with
-   that, set up the group's gadg.at space from the app instead of the host's console, and
-   give gadgets the group (`useGroup()`: who's in it, its name) so a book club gadget can
-   show whose turn it is to pick.
+   that, and set up the group's gadg.at space from the app instead of the host's console.
+   **Gadgets see their group** (done, 2026-12-15): `useGroup()` gives its name, topics and
+   members (handles, Bluesky display names, admins, which one is me), live and kept with
+   the gadget's data for offline and widgets; the agent has docs "groups"; the Book Club
+   example uses it (whose pick, everyone's progress, RSVPs). Member pictures aren't passed
+   yet (they'd need the network policy, open question 3).

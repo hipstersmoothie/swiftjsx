@@ -41,4 +41,25 @@ public struct Follows: Sendable {
         } while cursor != nil && people.count < limit
         return Array(people.prefix(limit))
     }
+
+    /// The Bluesky display names of `dids` (those that have one), 25 to a request. Public;
+    /// a failed request just leaves its people out.
+    public func displayNames(_ dids: [String]) async -> [String: String] {
+        var out: [String: String] = [:]
+        let unique = Array(Set(dids)).sorted()
+        for start in stride(from: 0, to: unique.count, by: 25) {
+            var components = URLComponents(url: appView.appendingPathComponent("xrpc/app.bsky.actor.getProfiles"), resolvingAgainstBaseURL: false)!
+            components.queryItems = unique[start..<min(start + 25, unique.count)].map { URLQueryItem(name: "actors", value: $0) }
+            var request = URLRequest(url: components.url!)
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            guard let data = try? XRPC.check(try await XRPC.send(request, session: session), "getProfiles"),
+                  let object = try? XRPC.object(data) else { continue }
+            for profile in object["profiles"] as? [[String: Any]] ?? [] {
+                guard let did = profile["did"] as? String, let name = profile["displayName"] as? String,
+                      !name.trimmingCharacters(in: .whitespaces).isEmpty else { continue }
+                out[did] = String(name.prefix(64))
+            }
+        }
+        return out
+    }
 }

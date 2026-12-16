@@ -61,6 +61,8 @@ final class Editor: Identifiable {
         self.script = agent == nil ? script : []
         let isNew = app.sources.count <= 1 && app.manifest.forkedFrom == nil && !library.mine.contains { $0.id == app.id }
         if let group, let agent { agent.addNote(Self.note(for: group)) }
+        // Its preview shows the real group (`useGroup`).
+        if let group { library.account.setGroup(group, for: session.app) }
         messages = [Message(role: .agent, text: agent != nil
             ? (isNew ? (group.map { "What would you like to make for \($0.name)?" } ?? "What would you like to make?")
                      : "What would you like to change in \(app.manifest.name)?")
@@ -77,7 +79,7 @@ final class Editor: Identifiable {
         if let description = group.profile.description { lines.append("description: \(String(description.prefix(600)).debugDescription)") }
         if !group.profile.topics.isEmpty { lines.append("topics: \(group.profile.topics.joined(separator: ", ").debugDescription)") }
         if let location = group.profile.location { lines.append("location: \(location.debugDescription)") }
-        lines.append("Fit the app to this group; keep its data in useCollection so members share it.)")
+        lines.append("Fit the app to this group; keep its data in useCollection so members share it. useGroup() gives the group's name and members and which one is this phone's user (docs \"groups\"): use it for whose turn it is, who added what, who's coming.)")
         return lines.joined(separator: "\n")
     }
 
