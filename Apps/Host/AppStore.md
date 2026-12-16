@@ -50,10 +50,18 @@ PRIVATE BY DESIGN
 gadg.at doesn't collect your data: no analytics, no ads, no tracking.
 ```
 
-**Screenshots (6.9", 1320 x 2868):** the library, "Make me a tip calculator" and a change
-(`--agent-demo`), Beat Pad playing, Starfall mid-round. `HostUITests/AppStoreShotsUITests`
-takes the library and gadget ones. Release builds leave out the Pokédex example
-(Nintendo's trademark, guideline 5.2.1), so take the library shot from a Release build.
+**Screenshots.** App Store Connect's iPhone slot is "iPhone with Dynamic Island (medium
+display)", 1206 x 2622 (it turned down 6.9" 1320 x 2868), so take them on an iPhone 17 Pro Max
+simulator and scale down with `sips -z 2622 1206`. Six, light mode, status bar at 9:41: the
+library (Jump Back In full), "Make me a tip calculator" and a change in progress
+(`--agent-demo`'s `agent-demo-1.png` and `agent-demo-3-working.png`), Beat Pad playing,
+Starfall mid-round, Sketchbook drawing. `HostUITests/AppStoreShotsUITests` takes the library
+and gadget ones (run it with `-configuration Release`: Release builds leave out the Pokédex
+example, Nintendo's trademark, guideline 5.2.1).
+
+iPad 13" (2064 x 2752, iPad Pro 13-inch simulator): the library from the same test, and
+Beat Pad, Starfall and Recipes from `--open <name>` (`simctl io screenshot` a few seconds in;
+the test's taps are placed for iPhone).
 
 **Availability:** free; every country or region except China mainland (it would need an
 AIGC declaration and a security assessment).
@@ -73,7 +81,7 @@ AIGC declaration and a security assessment).
 
 > - Open the gadgets that come with it: Beat Pad, Starfall, Lens, Sketchbook, Recipes,
 >   Todos, and the rest. Do they open quickly and feel right?
-> - Add an AI key in Settings and ask for something new. Then ask for changes.
+> - Add an AI key (Account > Agent Settings) and ask for something new. Then ask for changes.
 > - Add a gadget's widget to your Home Screen, or run one of its actions from Shortcuts.
 > - Sign in with a Bluesky account, share a gadget with a friend, and open their link.
 > - With a friend nearby, open Odd One Out on both phones and play a round.
@@ -94,11 +102,14 @@ AIGC declaration and a security assessment).
 > their authors blocked; gadg.at's takedown list (https://gadg.at/blocklist.json) stops a
 > gadget from opening for everyone.
 >
-> To try it without an AI key: open any gadget in the library. To make one, add a key in
-> Settings (or use the one below) and tap +.
+> No sign-in is needed. On first launch, tap Skip, then Not Now. To try it: open any gadget
+> under "Made with gadg.at" in the library. Making a new gadget (+) uses the person's own AI
+> key (Account > Agent Settings), so none is included; the bundled gadgets show what the app
+> runs.
 
-A reviewer key: decide whether to give one (a capped OpenRouter key costs a few dollars),
-or leave it at the bundled gadgets.
+Decided (Dec 2026): no reviewer key; review runs on the bundled gadgets. The same notes go
+in the version's App Review Information. Contact: Andrew Lisowski, support@gadg.at
+(forwarded by ImprovMX; MX at marque.at).
 
 ## Export compliance
 
