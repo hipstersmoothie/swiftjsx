@@ -18,7 +18,7 @@ import SwiftJSXHost
 
     @Test func everyMiniAppIsAValidPackageThatBuildsAndTypeChecks() async throws {
         let apps = try Self.all()
-        #expect(apps.count == 23)
+        #expect(apps.count == 28)
         let compiler = GuestCompiler(mode: .production)
         let checker = TypeChecker()
         for (name, app) in apps {

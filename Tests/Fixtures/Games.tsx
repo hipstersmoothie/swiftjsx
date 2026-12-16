@@ -6,6 +6,19 @@ import {
 } from "swiftjsx";
 
 const SPRITES = { hero: { palette: "arcade", frames: [[".8.", "888", "8.8"], ["888", ".8.", "8.8"]] } };
+// A helper that calls itself, and two that call each other.
+function fact(n: number): number {
+  "worklet";
+  return n <= 1 ? 1 : n * fact(n - 1);
+}
+function isEven(n: number): boolean {
+  "worklet";
+  return n === 0 ? true : isOdd(n - 1);
+}
+function isOdd(n: number): boolean {
+  "worklet";
+  return n === 0 ? false : isEven(n - 1);
+}
 const TILES = { level: { tileSize: 8, legend: { "#": "#ab5236" }, tiles: ["....", "####"] } };
 
 function App() {
@@ -40,6 +53,7 @@ function App() {
           ctx.font = "8px pixel";
           ctx.textShadow = "#000";
           ctx.fillText("HI " + game.value.steps, 1, 30);
+          ctx.fillText("F " + fact(5) + " " + isEven(4), 1, 40);
           ctx.roughness = 2;
           ctx.strokeRect(0, 0, size.width, size.height);
         }}

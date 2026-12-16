@@ -433,11 +433,18 @@ extension WorkletRuntime {
         return { kind: "timing", easing: s.type, duration: s.duration ?? 0.35, delay: s.delay };
       }
 
+      // The worklets being compiled, outermost first: `{ __workletRef: n }` is the
+      // n-th of them (a helper that calls itself, or helpers that call each other).
+      const compiling = [];
       function hydrate(v) {
         if (Array.isArray(v)) return v.map(hydrate);
         if (v && typeof v === "object") {
           if ("__shared" in v) return entry(v.__shared).proxy;
           if ("__worklet" in v) return compile(v.__worklet);
+          if ("__workletRef" in v) {
+            const slot = compiling[v.__workletRef];
+            return (...args) => slot.fn(...args);
+          }
           if ("__jsFunction" in v) {
             const id = v.__jsFunction;
             const call = (...args) => { calls.push([id, args]); };
@@ -470,7 +477,14 @@ extension WorkletRuntime {
           factory = new Function(...keys, "return (" + w.code + ");");
           factories.set(key, factory);
         }
-        return factory(...keys.map((k) => hydrate(closure[k])));
+        const slot = { fn: null };
+        compiling.push(slot);
+        try {
+          slot.fn = factory(...keys.map((k) => hydrate(closure[k])));
+        } finally {
+          compiling.pop();
+        }
+        return slot.fn;
       }
 
       /** Runs fn, recording the shared values it reads into `into`. */

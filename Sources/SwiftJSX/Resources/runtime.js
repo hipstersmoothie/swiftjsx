@@ -35256,11 +35256,11 @@ Content-Type: ${value.type || "application/octet-stream"}\r
   }
   function useSharedValue(initial) {
     const $ = (0, import_compiler_runtime.c)(6);
-    if ($[0] !== "7c45b11a5228485135fc34d7d87bbacc5b304084bf39653768861cb0658d120e") {
+    if ($[0] !== "21500eab365812a6dfa00d795220cadf681e83596b8a3b4fc4bfcde9653ce5a3") {
       for (let $i = 0; $i < 6; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "7c45b11a5228485135fc34d7d87bbacc5b304084bf39653768861cb0658d120e";
+      $[0] = "21500eab365812a6dfa00d795220cadf681e83596b8a3b4fc4bfcde9653ce5a3";
     }
     let t0;
     if ($[1] !== initial) {
@@ -35399,11 +35399,11 @@ Content-Type: ${value.type || "application/octet-stream"}\r
   var newReactionId = () => nextReaction++;
   function useDerivedValue(fn) {
     const $ = (0, import_compiler_runtime.c)(7);
-    if ($[0] !== "7c45b11a5228485135fc34d7d87bbacc5b304084bf39653768861cb0658d120e") {
+    if ($[0] !== "21500eab365812a6dfa00d795220cadf681e83596b8a3b4fc4bfcde9653ce5a3") {
       for (let $i = 0; $i < 7; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "7c45b11a5228485135fc34d7d87bbacc5b304084bf39653768861cb0658d120e";
+      $[0] = "21500eab365812a6dfa00d795220cadf681e83596b8a3b4fc4bfcde9653ce5a3";
     }
     const shared = useSharedValue(void 0);
     const worklet = fn;
@@ -35439,11 +35439,11 @@ Content-Type: ${value.type || "application/octet-stream"}\r
   }
   function useAnimatedReaction(prepare, react) {
     const $ = (0, import_compiler_runtime.c)(6);
-    if ($[0] !== "7c45b11a5228485135fc34d7d87bbacc5b304084bf39653768861cb0658d120e") {
+    if ($[0] !== "21500eab365812a6dfa00d795220cadf681e83596b8a3b4fc4bfcde9653ce5a3") {
       for (let $i = 0; $i < 6; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "7c45b11a5228485135fc34d7d87bbacc5b304084bf39653768861cb0658d120e";
+      $[0] = "21500eab365812a6dfa00d795220cadf681e83596b8a3b4fc4bfcde9653ce5a3";
     }
     const [id] = (0, import_react.useState)(newReactionId);
     if (!prepare.__worklet || !react.__worklet) {
@@ -35528,15 +35528,21 @@ Content-Type: ${value.type || "application/octet-stream"}\r
   function isWorkletProp(v) {
     return typeof v === "function" && !!v.__worklet || !!v && typeof v === "object" && "__animatedStyle" in v;
   }
-  function serializeWorkletProp(v, ids) {
+  function serializeWorkletProp(v, ids, sending = []) {
     const fn = typeof v === "function" ? v : v.__animatedStyle;
+    const depth = sending.indexOf(fn);
+    if (depth >= 0) return {
+      __workletRef: depth
+    };
     const {
       code,
       closure: read
     } = fn.__worklet;
     const closure = read();
     const out = {};
-    for (const key in closure) out[key] = serializeCaptured(closure[key], ids);
+    sending.push(fn);
+    for (const key in closure) out[key] = serializeCaptured(closure[key], ids, sending);
+    sending.pop();
     return {
       __worklet: {
         code,
@@ -35544,7 +35550,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
       }
     };
   }
-  function serializeCaptured(v, ids) {
+  function serializeCaptured(v, ids, sending) {
     if (v instanceof Shared) return {
       __shared: v.__shared
     };
@@ -35553,7 +35559,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
       if (fn.__builtin) return {
         __builtin: fn.__builtin
       };
-      if (fn.__worklet) return serializeWorkletProp(fn, ids);
+      if (fn.__worklet) return serializeWorkletProp(fn, ids, sending);
       let id = functionIds.get(fn);
       if (id === void 0) functionIds.set(fn, id = nextFunction++);
       jsFunctions.set(id, fn);
@@ -35563,13 +35569,13 @@ Content-Type: ${value.type || "application/octet-stream"}\r
         name: fn.name || "anonymous"
       };
     }
-    if (Array.isArray(v)) return v.map((x) => serializeCaptured(x, ids));
+    if (Array.isArray(v)) return v.map((x) => serializeCaptured(x, ids, sending));
     if (v && typeof v === "object") {
       if (Object.getPrototypeOf(v) !== Object.prototype) {
         throw new Error(`A worklet captured a ${v.constructor?.name ?? "non-plain"} object; worklets can capture plain data, shared values and functions.`);
       }
       const out = {};
-      for (const key in v) out[key] = serializeCaptured(v[key], ids);
+      for (const key in v) out[key] = serializeCaptured(v[key], ids, sending);
       return out;
     }
     return v;

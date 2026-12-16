@@ -28,6 +28,8 @@ import SwiftJSXCompiler
         // Three fixed steps ran before the draw.
         let text = try #require(commands.first { $0.first as? String == "ptext" })
         #expect(text[1] as? String == "HI 3")
+        // Recursive and mutually recursive worklet helpers.
+        #expect(commands.contains { $0.first as? String == "ptext" && $0[1] as? String == "F 120 true" }, "\(commands.filter { $0.first as? String == "ptext" })")
         // A rough rectangle is several wobbly strokes, not one.
         #expect(kinds.filter { $0 == "stroke" }.count >= 2)
         let sprite = try #require(commands.first { $0.first as? String == "sprite" })

@@ -352,34 +352,40 @@ export function isWorkletProp(v: unknown): boolean {
 }
 
 /** `{ __worklet: { code, closure } }`, with captured values made sendable. JS functions it captures are added to `ids`. */
-export function serializeWorkletProp(v: unknown, ids: Set<number>): unknown {
+export function serializeWorkletProp(v: unknown, ids: Set<number>, sending: WorkletFunction[] = []): unknown {
   const fn = (typeof v === "function" ? v : (v as AnimatedStyle).__animatedStyle) as WorkletFunction;
+  // A helper that calls itself (or helpers that call each other) captures a worklet
+  // already being sent: refer back to it instead of sending it forever.
+  const depth = sending.indexOf(fn);
+  if (depth >= 0) return { __workletRef: depth };
   const { code, closure: read } = fn.__worklet!;
   const closure = read();
   const out: Record<string, unknown> = {};
-  for (const key in closure) out[key] = serializeCaptured(closure[key], ids);
+  sending.push(fn);
+  for (const key in closure) out[key] = serializeCaptured(closure[key], ids, sending);
+  sending.pop();
   return { __worklet: { code, closure: out } };
 }
 
-function serializeCaptured(v: unknown, ids: Set<number>): unknown {
+function serializeCaptured(v: unknown, ids: Set<number>, sending: WorkletFunction[]): unknown {
   if (v instanceof Shared) return { __shared: v.__shared };
   if (typeof v === "function") {
     const fn = v as WorkletFunction;
     if (fn.__builtin) return { __builtin: fn.__builtin };
-    if (fn.__worklet) return serializeWorkletProp(fn, ids);
+    if (fn.__worklet) return serializeWorkletProp(fn, ids, sending);
     let id = functionIds.get(fn);
     if (id === undefined) functionIds.set(fn, (id = nextFunction++));
     jsFunctions.set(id, fn);
     ids.add(id);
     return { __jsFunction: id, name: fn.name || "anonymous" };
   }
-  if (Array.isArray(v)) return v.map((x) => serializeCaptured(x, ids));
+  if (Array.isArray(v)) return v.map((x) => serializeCaptured(x, ids, sending));
   if (v && typeof v === "object") {
     if (Object.getPrototypeOf(v) !== Object.prototype) {
       throw new Error(`A worklet captured a ${v.constructor?.name ?? "non-plain"} object; worklets can capture plain data, shared values and functions.`);
     }
     const out: Record<string, unknown> = {};
-    for (const key in v) out[key] = serializeCaptured((v as Record<string, unknown>)[key], ids);
+    for (const key in v) out[key] = serializeCaptured((v as Record<string, unknown>)[key], ids, sending);
     return out;
   }
   return v;
