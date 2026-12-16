@@ -289,11 +289,42 @@
     footer { padding: 34px 0 46px; color: var(--muted); font-size: 14px; display: flex; flex-wrap: wrap; gap: 10px 28px; justify-content: space-between; }
     footer a { color: inherit; text-decoration-color: var(--pink); text-underline-offset: 3px; }
 
+
+    /* Groups */
+    .groups { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 54px; align-items: center; }
+    .gcard { padding: 0; overflow: hidden; rotate: 1.5deg; max-width: 430px; justify-self: center; width: 100%; }
+    .gbanner { height: 104px; background: linear-gradient(120deg, var(--purple), var(--pink) 60%, var(--orange)); border-bottom: 2.5px solid var(--line); position: relative; }
+    .gbanner::after { content: "📚 ☕ 📖 ✨"; position: absolute; right: 16px; top: 14px; font-size: 22px; letter-spacing: 6px; opacity: .9; }
+    .gbody { padding: 0 20px 20px; }
+    .gava { width: 76px; height: 76px; margin-top: -40px; border-radius: 50%; border: 2.5px solid var(--line); background: var(--yellow); display: grid; place-items: center; font-size: 36px; box-shadow: 3px 3px 0 var(--shadow); position: relative; }
+    .gname { font: 600 25px/1.1 var(--display); margin-top: 10px; }
+    .ghandle { color: var(--muted); font-size: 14px; }
+    .gtopics { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+    .gtopics span { font: 500 13px/1 var(--display); padding: 6px 10px; border-radius: 999px; background: color-mix(in srgb, var(--purple) 22%, transparent); }
+    .gmembers { display: flex; align-items: center; margin-top: 10px; }
+    .gmembers small { margin-left: 20px; color: var(--muted); font-weight: 600; font-size: 14px; }
+    .gapp { margin-top: 16px; border: 2.5px solid var(--line); border-radius: 20px; padding: 14px; background: var(--bg); }
+    .gapp-top { display: flex; align-items: center; gap: 10px; font: 600 16px/1.1 var(--display); }
+    .gapp-top .appicon { width: 34px; height: 34px; border-radius: 10px; border: 2px solid var(--line); background: var(--orange); display: grid; place-items: center; font-size: 18px; }
+    .gpick { margin-top: 12px; display: flex; align-items: center; gap: 10px; }
+    .gpick .ava { margin: 0; width: 36px; height: 36px; font-size: 18px; flex: none; }
+    .gpick b { font: 600 17px/1.15 var(--display); display: block; } .gpick small { color: var(--muted); font-size: 13px; }
+    .gprog { display: grid; grid-template-columns: 54px 1fr 38px; gap: 8px; align-items: center; font-size: 13.5px; margin-top: 8px; }
+    .gprog .bar { height: 9px; border-radius: 9px; background: color-mix(in srgb, var(--ink) 12%, transparent); overflow: hidden; }
+    .gprog .bar i { display: block; height: 100%; background: var(--teal); border-radius: 9px; transition: width .6s cubic-bezier(.2, .9, .3, 1.1); }
+    .gprog em { font-style: normal; color: var(--muted); text-align: right; }
+    .gbtns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .gbtns button { border: 2.5px solid var(--line); border-radius: 999px; padding: 7px 13px; font: 500 14px/1 var(--display); background: var(--card); box-shadow: 2px 2px 0 var(--shadow); transition: transform .2s cubic-bezier(.3, 1.8, .5, 1); }
+    .gbtns button:active { transform: translate(2px, 2px); box-shadow: none; }
+    .gbtns button[aria-pressed="true"] { background: var(--lime); color: var(--on); }
+    .gcount { margin-top: 10px; color: var(--muted); font-size: 13.5px; }
+
     @media (max-width: 940px) {
       .hero { grid-template-columns: 1fr; gap: 44px; padding-bottom: 50px; }
       .steps, .facts { grid-template-columns: 1fr; } .step:nth-child(2) { margin-top: 0; }
       .bento { grid-template-columns: 1fr 1fr; } .b-widget, .b-siri { grid-column: span 1; } .b-live, .b-native, .b-more, .b-offline { grid-column: span 2; } .b-offline { flex-direction: column; align-items: stretch; gap: 22px; }
       .share { grid-template-columns: 1fr; gap: 40px; } .share .knock { order: 2; } section { padding: 56px 0; }
+      .groups { grid-template-columns: 1fr; gap: 40px; }
       .rphones { gap: 14px; } .rscreen { border-width: 6px; border-radius: 28px; padding: 13px 10px 15px; }
     }
     @media (max-width: 600px) {
@@ -442,6 +473,45 @@
               <li class="reveal"><i style="--c: var(--pink)">🎨</i><div><b>Remix anything</b><span>Gadgets come with their source, so a friend can ask for their own twist on yours.</span></div></li>
               <li class="reveal"><i style="--c: var(--purple)">🦋</i><div><b>Kept in your account</b><span>Sign in with your Bluesky (AT Protocol) account. Your gadgets are stored there, not with us.</span></div></li>
             </ul>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="groups">
+          <div>
+            <p class="kicker reveal">Groups</p>
+            <h2 class="display reveal">Little apps for the groups you're in.</h2>
+            <p class="sub reveal">Your book club, your climbing crew, the family group chat. gadg.at works with <b>Atmosphere groups</b>, groups on the AT Protocol that belong to the people in them, not to any one app. Anyone in a group can make a gadget just for it, and everyone in the group gets it.</p>
+            <ul class="points">
+              <li class="reveal"><i style="--c: var(--orange)">🎨</i><div><b>Decorated by the group</b><span>Each group gets its own page in gadg.at, with its banner, picture, name and topics, and the gadgets made for it.</span></div></li>
+              <li class="reveal"><i style="--c: var(--teal)">👋</i><div><b>Knows who's in it</b><span>A gadget can see the group's members, so it can say whose turn it is, who's coming and who added what.</span></div></li>
+              <li class="reveal"><i style="--c: var(--blue)">🤝</i><div><b>One set of data, everyone's</b><span>The whole group sees and edits the same lists, picks and RSVPs, each on their own phone.</span></div></li>
+              <li class="reveal"><i style="--c: var(--pink)">🔑</i><div><b>Join the group, get its gadgets</b><span>Membership is the group's, so someone new gets every gadget right away, and someone who leaves loses access.</span></div></li>
+            </ul>
+          </div>
+          <div class="gcard sticker reveal" aria-label="A book club's group page in gadg.at, with a gadget made for it">
+            <div class="gbanner"></div>
+            <div class="gbody">
+              <div class="gava">📚</div>
+              <p class="gname">Tuesday Night Book Club</p>
+              <p class="ghandle">@tuesday.books</p>
+              <div class="gtopics"><span>books</span><span>sci-fi</span><span>tea</span></div>
+              <div class="gmembers" id="g-members"><span class="ava" style="--c: var(--pink)">🐻</span><span class="ava" style="--c: var(--yellow)">🦊</span><span class="ava" style="--c: var(--teal)">🐸</span><span class="ava" style="--c: var(--blue)">🐧</span><small>4 members</small></div>
+              <div class="gapp">
+                <div class="gapp-top"><span class="appicon">📖</span>Book Club <small style="color: var(--muted); font: 400 13px var(--body)">made by Sam for the group</small></div>
+                <div class="gpick"><span class="ava" id="g-pick-ava" style="--c: var(--teal)">🐸</span><span><b id="g-pick">Riley picks next</b><small id="g-after">After Sam's pick, The Left Hand of Darkness</small></span></div>
+                <div class="gprog"><span>You</span><span class="bar"><i id="g-you" style="width: 40%"></i></span><em id="g-you-n">40%</em></div>
+                <div class="gprog"><span>Sam</span><span class="bar"><i style="width: 85%"></i></span><em>85%</em></div>
+                <div class="gprog"><span>Riley</span><span class="bar"><i style="width: 20%"></i></span><em>20%</em></div>
+                <div class="gbtns">
+                  <button type="button" id="g-read">📖 Read a chapter</button>
+                  <button type="button" id="g-rsvp" aria-pressed="false">🙋 I'm in Tuesday</button>
+                  <button type="button" id="g-next">➡️ Next book</button>
+                </div>
+                <p class="gcount" id="g-count" aria-live="polite">2 of 4 coming Tuesday at 7</p>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -838,7 +908,7 @@
     // ---- Ideas ----
     const IDEAS = [
       ['🍅', 'A pomodoro timer'], ['🇪🇸', 'Flashcards to learn Spanish'], ['💸', 'An expense tracker with a chart'], ['🎲', 'A 3D dice roller with real physics'], ['🪴', 'An AR plant I can water'], ['🛒', 'A shopping list Siri can add to'], ['🔥', 'Habit streaks with confetti'], ['📸', 'A photo journal'], ['🐦', 'A game where I flap through pipes'],
-      ['🌦️', 'The weather where my sister lives'], ['👟', 'My steps this week, as a chart'], ['🎨', 'A sketchpad'], ['🍳', 'Dinner from what’s in my fridge'], ['📏', 'Kilometers to miles, fast'], ['🃏', 'A shiny trading card of my profile'], ['🧮', 'A scientific calculator'], ['☄️', 'An arcade game with comets'], ['✅', 'A to-do list with a widget'], ['🏁', 'A tap race against my friends']
+      ['🌦️', 'The weather where my sister lives'], ['👟', 'My steps this week, as a chart'], ['🎨', 'A sketchpad'], ['🍳', 'Dinner from what’s in my fridge'], ['📏', 'Kilometers to miles, fast'], ['🃏', 'A shiny trading card of my profile'], ['🧮', 'A scientific calculator'], ['☄️', 'An arcade game with comets'], ['✅', 'A to-do list with a widget'], ['🏁', 'A tap race against my friends'], ['📚', 'Whose turn it is to pick for our book club']
     ];
     const pills = list => list.map(([e, t]) => `<span class="idea"><span>${e}</span>${t}</span>`).join('');
     const fill = (id, list) => { $(id).innerHTML = pills(list) + (reduced ? '' : `<span aria-hidden="true" style="display: contents">${pills(list)}</span>`); };
@@ -850,6 +920,42 @@
       const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
       reveals.forEach(r => io.observe(r));
     } else reveals.forEach(r => r.classList.add('in'));
+  })();
+  </script>
+  <script>
+  (() => {
+    'use strict';
+    // The groups section's little book club: read, RSVP, pass the pick round the members.
+    const $ = (s) => document.querySelector(s);
+    const read = $('#g-read'), rsvp = $('#g-rsvp'), next = $('#g-next');
+    if (!read || !rsvp || !next) return;
+    let you = 40, going = false, turn = 2;
+    const members = [{ n: 'You', e: '🐻', c: 'var(--pink)' }, { n: 'Sam', e: '🦊', c: 'var(--yellow)' }, { n: 'Riley', e: '🐸', c: 'var(--teal)' }, { n: 'Jo', e: '🐧', c: 'var(--blue)' }];
+    const books = ['The Left Hand of Darkness', 'Piranesi', 'Kindred', 'The Dispossessed', 'Station Eleven'];
+    let book = 0;
+    read.addEventListener('click', () => {
+      you = Math.min(100, you + 15);
+      $('#g-you').style.width = you + '%';
+      $('#g-you-n').textContent = you + '%';
+      if (you === 100) read.textContent = '🎉 Finished it';
+    });
+    rsvp.addEventListener('click', () => {
+      going = !going;
+      rsvp.setAttribute('aria-pressed', String(going));
+      $('#g-count').textContent = (going ? 3 : 2) + ' of 4 coming Tuesday at 7' + (going ? ', you too' : '');
+    });
+    next.addEventListener('click', () => {
+      const picked = members[turn];
+      turn = (turn + 1) % members.length;
+      book = (book + 1) % books.length;
+      const up = members[turn];
+      $('#g-pick').textContent = up.n === 'You' ? "It's your pick!" : up.n + ' picks next';
+      $('#g-after').textContent = 'After ' + (picked.n === 'You' ? 'your' : picked.n + "'s") + ' pick, ' + books[book];
+      const ava = $('#g-pick-ava');
+      ava.textContent = up.e; ava.style.setProperty('--c', up.c);
+      ava.classList.remove('join'); void ava.offsetWidth; ava.classList.add('join');
+      you = 0; $('#g-you').style.width = '0%'; $('#g-you-n').textContent = '0%'; read.textContent = '📖 Read a chapter';
+    });
   })();
   </script>
 </body>
