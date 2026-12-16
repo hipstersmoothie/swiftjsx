@@ -154,16 +154,18 @@ static float bayer4(float2 p) {
     half4 base = layer.sample(position);
     float3 glow = float3(0.0);
     float total = 0.0;
-    for (int ring = 1; ring <= 2; ring++) {
-        float r = radius * float(ring) / 2.0;
-        float weight = ring == 1 ? 1.0 : 0.6;
-        for (int i = 0; i < 8; i++) {
-            float a = (float(i) + (ring == 2 ? 0.5 : 0.0)) * 0.7853982;
-            half4 s = layer.sample(position + float2(cos(a), sin(a)) * r);
-            float luma = dot(float3(s.rgb), float3(0.299, 0.587, 0.114));
-            glow += float3(s.rgb) * smoothstep(threshold, threshold + 0.25, luma) * weight;
-            total += weight;
-        }
+    // 32 samples on a golden-angle spiral (a Vogel disk), turned a random amount per
+    // pixel and weighted like a gaussian: a smooth halo at any radius, never copies.
+    float spin = hash21(floor(position)) * 6.2831853;
+    for (int i = 0; i < 32; i++) {
+        float t = (float(i) + 0.5) / 32.0;
+        float r = sqrt(t) * radius;
+        float a = float(i) * 2.3999632 + spin;
+        float weight = exp(-3.0 * t);
+        half4 s = layer.sample(position + float2(cos(a), sin(a)) * r);
+        float luma = dot(float3(s.rgb), float3(0.299, 0.587, 0.114));
+        glow += float3(s.rgb) * smoothstep(threshold, threshold + 0.25, luma) * weight;
+        total += weight;
     }
     glow = glow / total * intensity * 2.2;
     return half4(min(base.rgb + half3(glow), half3(1.0)), max(base.a, half(min(1.0, dot(glow, float3(0.33))))));
