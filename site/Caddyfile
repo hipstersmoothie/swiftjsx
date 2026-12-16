@@ -11,6 +11,9 @@
 	header @json Content-Type application/json
 	header /oauth/client-metadata.json Access-Control-Allow-Origin *
 
+	# The handle @gadg.at: the gadg.at atproto account's DID (it also publishes the at.gadg.* lexicons).
+	header /.well-known/atproto-did Content-Type text/plain
+
 	# Share links (/<did>/<space key>/<rkey>) get the fallback page; the URL stays as it is.
 	@share path_regexp ^/did:
 	rewrite @share /share.html
