@@ -309,6 +309,8 @@ enum Automation {
             let start = ContinuousClock.now
             editor.send(step.prompt)
             _ = await until(timeout: .seconds(60)) { agent.isRunning }
+            try? await Task.sleep(for: .milliseconds(450))
+            if agent.isRunning { saveScreenshot("agent-demo-\(index + 1)-working.png") }
             _ = await until(timeout: .seconds(60)) { !agent.isRunning }
             log("agent demo step \(index + 1): \(ms(start.duration(to: .now))), \(agent.turns.last?.steps ?? 0) model calls, outcome \(agent.turns.last.map { "\($0.outcome)" } ?? "?"), problems \(editor.session.problems.count)")
             try? await Task.sleep(for: .seconds(1.5))

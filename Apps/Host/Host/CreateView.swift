@@ -26,6 +26,8 @@ final class Editor: Identifiable {
     @ObservationIgnored private weak var library: Library?
 
     nonisolated let id = UUID()
+    /// When the conversation began (the time at its top).
+    let startedAt = Date()
     var nextStep: ScriptStep? { stepsDone < script.count ? script[stepsDone] : nil }
 
     /// The helper model (Settings: on-device by default), for small jobs.
@@ -163,52 +165,71 @@ final class Editor: Identifiable {
 
 struct CreateView: View {
     let editor: Editor
-    @State private var tab = Tab.chat
-    @State private var openFile: String?
-    @State private var tree = ""
-    @State private var screenshot: UIImage?
+    @State private var showDetails = false
+    @State private var detail = Detail.problems
+    /// How much of the screen the preview takes; the handle under it drags it.
+    @State private var previewShare: CGFloat = 0.46
+    @State private var dragStart: CGFloat?
+    @State private var sent = 0
+    @FocusState private var composing: Bool
 
-    enum Tab: String, CaseIterable { case chat = "Chat", problems = "Problems", tree = "View Tree", files = "Files" }
+    /// The developer panels, behind the gadget's name at the top (like a contact's details).
+    enum Detail: String, CaseIterable, Identifiable { case problems = "Problems", tree = "View Tree", files = "Files"; var id: String { rawValue } }
 
     private var session: EditSession { editor.session }
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                preview
-                    .frame(maxHeight: .infinity)
-                Picker("Panel", selection: $tab) {
-                    ForEach(Tab.allCases, id: \.self) { tab in
-                        Text(tab == .problems && !session.problems.isEmpty ? "Problems (\(session.problems.count))" : tab.rawValue)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
-                .padding(.vertical, 8)
-                panel
-                    .frame(height: 260)
-                composer
-            }
-            .navigationTitle(editor.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { editor.close() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { editor.save() }
-                        .disabled(session.running == nil || editor.agent?.isRunning == true)
-                }
-                if let agent = editor.agent {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Undo", systemImage: "arrow.uturn.backward") { Task { await agent.undo() } }
-                            .disabled(agent.turns.isEmpty || agent.isRunning)
-                    }
+        // No NavigationStack here: the gadget's own Navigator in the preview has to be the
+        // outermost one, or its titles and toolbar land in this screen's bar.
+        VStack(spacing: 0) {
+            topBar
+            GeometryReader { geometry in
+                VStack(spacing: 0) {
+                    preview
+                        .frame(height: max(140, geometry.size.height * previewShare))
+                    handle(height: geometry.size.height)
+                    chat
                 }
             }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { composer }
+        .sheet(isPresented: $showDetails) { DetailSheet(session: session, title: editor.title, detail: $detail) }
         .task { await editor.start() }
         .onDisappear { editor.session.close() }
+        .sensoryFeedback(.impact(weight: .light), trigger: sent)
+        .sensoryFeedback(.success, trigger: editor.agent?.turns.count ?? 0)
+    }
+
+    /// Close and the gadget's name (like a contact at the top of Messages), Undo and Save.
+    private var topBar: some View {
+        ZStack {
+            HStack(spacing: 8) {
+                Button("Close") { editor.close() }
+                    .modifier(BarButton())
+                Spacer()
+                if let agent = editor.agent {
+                    Button("Undo", systemImage: "arrow.uturn.backward") { Task { await agent.undo() } }
+                        .labelStyle(.iconOnly)
+                        .modifier(BarButton())
+                        .disabled(agent.turns.isEmpty || agent.isRunning)
+                }
+                Button("Save") { editor.save() }
+                    .fontWeight(.semibold)
+                    .modifier(BarButton())
+                    .disabled(session.running == nil || editor.agent?.isRunning == true)
+            }
+            Button {
+                detail = session.problems.isEmpty ? .files : .problems
+                showDetails = true
+            } label: {
+                ChatHeader(icon: session.app.manifest.icon, name: editor.title, problems: session.problems.count)
+                    .frame(maxWidth: 150)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 2)
+        .padding(.bottom, 6)
     }
 
     // MARK: Preview
@@ -224,55 +245,251 @@ struct CreateView: View {
                 ContentUnavailableView("Nothing to show yet", systemImage: "hammer", description: Text("The app appears here once it builds."))
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(.separator))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.separator))
         .overlay(alignment: .topTrailing) {
             if session.isBusy && session.runtime != nil {
                 ProgressView().padding(10)
             }
         }
         .padding(.horizontal, 12)
-        .padding(.top, 8)
+        .padding(.top, 4)
     }
 
-    // MARK: Panels
+    /// The grabber between the preview and the conversation.
+    private func handle(height: CGFloat) -> some View {
+        Capsule()
+            .fill(Color(.systemGray3))
+            .frame(width: 36, height: 5)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 7)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture()
+                    .onChanged { value in
+                        let start = dragStart ?? previewShare
+                        dragStart = start
+                        previewShare = min(0.78, max(0.18, start + value.translation.height / max(height, 1)))
+                    }
+                    .onEnded { _ in dragStart = nil }
+            )
+            .accessibilityLabel("Resize the preview")
+            .accessibilityAdjustableAction { direction in
+                previewShare = min(0.78, max(0.18, previewShare + (direction == .increment ? 0.1 : -0.1)))
+            }
+    }
 
-    @ViewBuilder private var panel: some View {
-        switch tab {
-        case .chat: chat
-        case .problems: problems
-        case .tree: viewTree
-        case .files: files
-        }
+    // MARK: Conversation
+
+    private var items: [ChatItem] {
+        ChatItem.build(messages: editor.messages, transcript: editor.agent?.transcript ?? [],
+                       running: editor.agent?.isRunning == true && editor.agent?.question == nil,
+                       choices: editor.agent?.question?.choices ?? [])
     }
 
     private var chat: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(editor.messages) { message in
-                    MessageBubble(message: message)
-                }
-                if let agent = editor.agent {
-                    ForEach(agent.transcript) { entry in
-                        EntryRow(entry: entry)
+        let items = items
+        return ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 0) {
+                    VStack(spacing: 1) {
+                        Text(editor.agent?.model.name ?? "Scripted demo").fontWeight(.medium)
+                        Text("Today \(editor.startedAt.formatted(date: .omitted, time: .shortened))")
                     }
-                    if agent.isRunning && agent.question == nil {
-                        ProgressView().frame(maxWidth: .infinity, alignment: .leading)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 4)
+                    .padding(.bottom, 10)
+                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                        row(item, next: index + 1 < items.count ? items[index + 1] : nil)
+                            .padding(.top, spacing(before: item, after: index > 0 ? items[index - 1] : nil))
+                            .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
                     }
-                    if !agent.turns.isEmpty || agent.isRunning {
+                    if let agent = editor.agent, !agent.isRunning, agent.usage.total > 0 {
                         Text(usageLine(agent))
                             .font(.caption2)
                             .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .center)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            .padding(.top, 4)
                     }
+                    Color.clear.frame(height: 1).id("end")
+                }
+                .padding(.horizontal, 14)
+                .padding(.bottom, 8)
+                .animation(.spring(duration: 0.35, bounce: 0.15), value: items.map(\.id))
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .defaultScrollAnchor(.bottom)
+            .defaultScrollAnchor(.bottom, for: .sizeChanges)
+            .onChange(of: items.map(\.id)) {
+                withAnimation(.spring(duration: 0.35)) { proxy.scrollTo("end", anchor: .bottom) }
+            }
+            .onChange(of: composing) {
+                if composing { withAnimation { proxy.scrollTo("end", anchor: .bottom) } }
+            }
+        }
+    }
+
+    @ViewBuilder private func row(_ item: ChatItem, next: ChatItem?) -> some View {
+        switch item {
+        case .bubble(_, let mine, let text):
+            // The tail goes on the last bubble of a run from the same side.
+            ChatBubble(text: text, mine: mine, tail: next?.mine != mine)
+        case .work(_, let steps, let status):
+            WorkSummary(steps: steps, status: status)
+        case .typing(let activity):
+            TypingBubble(activity: activity)
+        case .system(_, let text):
+            SystemLine(text: text)
+        }
+    }
+
+    /// Messages' rhythm: bubbles in a run sit close; a change of speaker gets room.
+    private func spacing(before item: ChatItem, after previous: ChatItem?) -> CGFloat {
+        guard let previous else { return 0 }
+        if let mine = item.mine, let was = previous.mine { return mine == was ? 2 : 10 }
+        return 8
+    }
+
+    private func usageLine(_ agent: Agent) -> String {
+        var parts = ["\(Self.tokens(agent.usage.total)) tokens"]
+        if agent.model.prices != nil || agent.usage.reportedCost != nil { parts.append(String(format: "$%.3f", agent.cost)) }
+        let total = UsageLog.total(appID: session.app.id)
+        if total.cost > agent.cost + 0.0005 { parts.append(String(format: "$%.2f for this app", total.cost)) }
+        return parts.joined(separator: " · ")
+    }
+
+    static func tokens(_ n: Int) -> String {
+        n >= 1_000_000 ? String(format: "%.1fM", Double(n) / 1_000_000) : n >= 1_000 ? String(format: "%.1fk", Double(n) / 1_000) : "\(n)"
+    }
+
+    // MARK: Composer
+
+    @State private var draft = ""
+
+    @ViewBuilder private var composer: some View {
+        VStack(spacing: 8) {
+            if let agent = editor.agent {
+                if let question = agent.question, !question.choices.isEmpty {
+                    ChipRow(chips: question.choices) { choice in
+                        sent += 1
+                        agent.answer(choice)
+                    }
+                } else if !agent.isRunning, draft.isEmpty, !editor.ideas.isEmpty {
+                    ChipRow(chips: editor.ideas, symbol: "sparkles", label: "Idea") { idea in draft = idea }
+                }
+                messageField(agent)
+            } else {
+                scriptedComposer
+            }
+        }
+        .padding(.top, 8)
+        .padding(.bottom, 8)
+        .background(.bar)
+    }
+
+    private func messageField(_ agent: Agent) -> some View {
+        let empty = draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let isNew = agent.turns.isEmpty && editor.messages.count <= 1
+        return HStack(alignment: .bottom, spacing: 0) {
+            TextField(agent.question != nil ? "Your answer" : isNew ? "Describe your app" : "Describe a change",
+                      text: $draft, axis: .vertical)
+                .lineLimit(1...6)
+                .focused($composing)
+                .padding(.leading, 14)
+                .padding(.trailing, 6)
+                .padding(.vertical, 8)
+                .submitLabel(.send)
+                .onSubmit { submit(agent) }
+            Group {
+                if agent.isRunning && agent.question == nil {
+                    Button("Stop", systemImage: "stop.circle.fill") { agent.cancel() }
+                        .foregroundStyle(Color(.systemGray))
+                } else {
+                    Button("Send", systemImage: "arrow.up.circle.fill") { submit(agent) }
+                        .foregroundStyle(empty ? Color(.systemGray3) : .blue)
+                        .disabled(empty)
                 }
             }
-            .padding(.horizontal)
-            .padding(.bottom, 8)
+            .labelStyle(.iconOnly)
+            .font(.system(size: 28))
+            .padding(.trailing, 4)
+            .padding(.bottom, 3)
+            .contentTransition(.symbolEffect(.replace))
         }
-        // Follows the conversation as it grows.
-        .defaultScrollAnchor(.bottom)
-        .defaultScrollAnchor(.bottom, for: .sizeChanges)
+        .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).strokeBorder(Color(.systemGray4), lineWidth: 1))
+        .padding(.horizontal, 12)
+    }
+
+    private func submit(_ agent: Agent) {
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        draft = ""
+        sent += 1
+        if agent.question != nil { agent.answer(text) } else { editor.send(text) }
+    }
+
+    private var scriptedComposer: some View {
+        VStack(spacing: 8) {
+            if let step = editor.nextStep {
+                HStack(spacing: 8) {
+                    ChipRow(chips: [step.prompt], symbol: "text.bubble", label: "Send") { _ in
+                        sent += 1
+                        Task { await editor.playNext() }
+                    }
+                    Button("Play All", systemImage: "play.circle.fill") { Task { await editor.playAll() } }
+                        .labelStyle(.iconOnly)
+                        .font(.system(size: 28))
+                        .padding(.trailing, 12)
+                }
+            } else {
+                Text(editor.script.isEmpty ? "No scripted edits for this app." : "That's the whole script. Save the app to add it to your library.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.horizontal)
+            }
+        }
+        .disabled(session.isBusy || editor.isPlaying)
+    }
+}
+
+/// Problems, the view tree and the files, behind the gadget's name at the top of the
+/// create screen (like a contact's details in Messages).
+private struct DetailSheet: View {
+    let session: EditSession
+    let title: String
+    @Binding var detail: CreateView.Detail
+    @Environment(\.dismiss) private var dismiss
+    @State private var openFile: String?
+    @State private var tree = ""
+    @State private var screenshot: UIImage?
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                Picker("Panel", selection: $detail) {
+                    ForEach(CreateView.Detail.allCases) { detail in
+                        Text(detail == .problems && !session.problems.isEmpty ? "Problems (\(session.problems.count))" : detail.rawValue).tag(detail)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .padding()
+                switch detail {
+                case .problems: problems
+                case .tree: viewTree
+                case .files: files
+                }
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 
     private var problems: some View {
@@ -294,6 +511,7 @@ struct CreateView: View {
                 }
             }
         }
+        .frame(maxHeight: .infinity)
     }
 
     /// What the agent's tools will see: the view tree as text, and a screenshot.
@@ -344,151 +562,14 @@ struct CreateView: View {
         }
     }
 
-    private func usageLine(_ agent: Agent) -> String {
-        var parts = ["\(agent.model.name)", "\(Self.tokens(agent.usage.total)) tokens"]
-        if agent.model.prices != nil || agent.usage.reportedCost != nil { parts.append(String(format: "$%.3f", agent.cost)) }
-        let total = UsageLog.total(appID: session.app.id)
-        if total.cost > agent.cost + 0.0005 { parts.append(String(format: "$%.2f for this app", total.cost)) }
-        return parts.joined(separator: " · ")
-    }
-
-    static func tokens(_ n: Int) -> String {
-        n >= 1_000_000 ? String(format: "%.1fM", Double(n) / 1_000_000) : n >= 1_000 ? String(format: "%.1fk", Double(n) / 1_000) : "\(n)"
-    }
-
     private func captureTree() {
         tree = session.runtime?.viewTree().outline() ?? ""
     }
 
-    // MARK: Composer
-
-    @State private var draft = ""
-
-    @ViewBuilder private var composer: some View {
-        if let agent = editor.agent {
-            agentComposer(agent)
-        } else {
-            scriptedComposer
-        }
-    }
-
-    private func agentComposer(_ agent: Agent) -> some View {
-        VStack(spacing: 8) {
-            if let question = agent.question, !question.choices.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack {
-                        ForEach(question.choices, id: \.self) { choice in
-                            Button(choice) { agent.answer(choice) }
-                                .buttonStyle(.bordered)
-                        }
-                    }
-                }
-            }
-            if agent.question == nil, !agent.isRunning, draft.isEmpty, !editor.ideas.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack {
-                        ForEach(editor.ideas, id: \.self) { idea in
-                            Button(idea, systemImage: "sparkles") { draft = idea }
-                                .buttonStyle(.bordered)
-                                .font(.callout)
-                        }
-                    }
-                }
-                .accessibilityLabel("Ideas")
-            }
-            HStack(spacing: 10) {
-                TextField(agent.question != nil ? "Your answer" : "Describe what you want", text: $draft, axis: .vertical)
-                    .lineLimit(1...4)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .onSubmit { submit(agent) }
-                if agent.isRunning && agent.question == nil {
-                    Button("Stop", systemImage: "stop.circle.fill") { agent.cancel() }
-                        .labelStyle(.iconOnly)
-                        .font(.title2)
-                } else {
-                    Button("Send", systemImage: "arrow.up.circle.fill") { submit(agent) }
-                        .labelStyle(.iconOnly)
-                        .font(.title2)
-                        .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            }
-        }
-        .padding(.horizontal)
-        .padding(.vertical, 10)
-        .background(.bar)
-    }
-
-    private func submit(_ agent: Agent) {
-        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
-        draft = ""
-        if agent.question != nil { agent.answer(text) } else { editor.send(text) }
-    }
-
-    private var scriptedComposer: some View {
-        HStack(spacing: 10) {
-            if let step = editor.nextStep {
-                Button {
-                    Task { await editor.playNext() }
-                } label: {
-                    Text(step.prompt)
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .background(.fill.tertiary, in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Send: \(step.prompt)")
-                Button("Play All", systemImage: "play.fill") { Task { await editor.playAll() } }
-                    .labelStyle(.iconOnly)
-            } else {
-                Text(editor.script.isEmpty ? "No scripted edits for this app." : "That's the whole script. Save the app to add it to your library.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-        .disabled(session.isBusy || editor.isPlaying)
-        .padding(.horizontal)
-        .padding(.vertical, 10)
-        .background(.bar)
-    }
 }
 
 private struct FileName: Identifiable {
     let id: String
-}
-
-/// One entry of the agent's transcript.
-private struct EntryRow: View {
-    let entry: Agent.Entry
-
-    var body: some View {
-        switch entry.kind {
-        case .person(let text):
-            MessageBubble(message: .init(role: .person, text: text))
-        case .reply(let text):
-            if !text.isEmpty { MessageBubble(message: .init(role: .agent, text: text)) }
-        case .activity(let text, let isError):
-            Label(text, systemImage: isError ? "exclamationmark.triangle" : "wrench.and.screwdriver")
-                .font(.caption)
-                .foregroundStyle(isError ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
-        case .status(let text, let isError):
-            Label(text, systemImage: isError ? "xmark.octagon" : "checkmark.circle")
-                .font(.caption)
-                .lineLimit(2)
-                .foregroundStyle(isError ? AnyShapeStyle(.red) : AnyShapeStyle(.green))
-        case .notice(let text):
-            Text(text)
-                .font(.footnote)
-                .padding(8)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.yellow.opacity(0.15), in: RoundedRectangle(cornerRadius: 10))
-        }
-    }
 }
 
 /// What the agent has cost, per app (kept on this phone).
@@ -516,21 +597,13 @@ enum UsageLog {
     }
 }
 
-private struct MessageBubble: View {
-    let message: Editor.Message
-
-    var body: some View {
-        let isPerson = message.role == .person
-        VStack(alignment: isPerson ? .trailing : .leading, spacing: 3) {
-            Text(message.text)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(isPerson ? AnyShapeStyle(.tint) : AnyShapeStyle(.fill.secondary), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .foregroundStyle(isPerson ? .white : .primary)
-            if let status = message.status {
-                Text(status).font(.caption2).foregroundStyle(.secondary)
-            }
+/// The top bar's buttons: Liquid Glass where there is some, bordered before iOS 26.
+private struct BarButton: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.buttonStyle(.glass).controlSize(.large)
+        } else {
+            content.buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
         }
-        .frame(maxWidth: .infinity, alignment: isPerson ? .trailing : .leading)
     }
 }
