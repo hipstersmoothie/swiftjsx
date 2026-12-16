@@ -24,7 +24,7 @@ export function ScoreBox({ label, value, identifier, gains = [] }: ScoreBoxProps
       padding={{ horizontal: 12, vertical: 6 }}
       frame={{ minWidth: 74 }}
       background={palette.scoreBox}
-      cornerRadius={6}
+      cornerRadius={12}
       accessibilityElement="contain"
     >
       <Text font={{ size: 12, weight: "bold" }} foregroundStyle={palette.scoreLabel}>
@@ -140,8 +140,9 @@ export function GameButton({ title, icon, onPress, disabled, accessibilityLabel,
         spacing={6}
         padding={{ horizontal: title ? 14 : 0 }}
         frame={{ width, height, minWidth: height }}
-        background={palette.button}
-        cornerRadius={8}
+        background={{ gradient: ["#9B83FF", palette.button], start: "top", end: "bottom" }}
+        cornerRadius={12}
+        shadow={{ radius: 0, y: 3, color: "#4A33C2" }}
         opacity={disabled ? 0.45 : 1}
       >
         {icon ? <Image systemName={icon} font={{ size: 15, weight: "bold" }} foregroundStyle={palette.buttonText} /> : null}
@@ -173,7 +174,7 @@ export function EndCard({ kind, score, onPrimary, onSecondary, canUndo }: EndCar
     <VStack
       spacing={18}
       frame={{ maxWidth: "infinity", maxHeight: "infinity" }}
-      background={won ? "#EDC22E80" : { light: "#EEE4DABA", dark: "#1C1A17C0" }}
+      background={won ? "#FFC03DB3" : "#120F2AD0"}
       cornerRadius={8}
       transition="opacity"
       accessibilityElement="contain"

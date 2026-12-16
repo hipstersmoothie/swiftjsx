@@ -1,3 +1,4 @@
+import ObjectiveC
 import XCTest
 
 /// Plays a gadget from a script, for checking games by eye and recording them
@@ -26,10 +27,25 @@ import XCTest
             throw XCTSkip("No PLAY_SCRIPT")
         }
         continueAfterFailure = true
+        Self.skipWaitingForIdle()
         app = XCUIApplication()
         if let name = script["show"] as? String { app.launchArguments = ["--show", name] }
         app.launch()
         run(script["steps"] as? [[String: Any]] ?? [])
+    }
+
+    /// A game animates every frame, so it never goes idle, and XCUITest waits for
+    /// idle before every tap (seconds each). Games don't need it: skip the wait.
+    private static var skipped = false
+    private static func skipWaitingForIdle() {
+        guard !skipped, let process = NSClassFromString("XCUIApplicationProcess") else { return }
+        skipped = true
+        let noop: @convention(block) (AnyObject, Bool) -> Void = { _, _ in }
+        let noop2: @convention(block) (AnyObject, Bool, Bool) -> Void = { _, _, _ in }
+        for (name, block) in [("waitForQuiescenceIncludingAnimationsIdle:", imp_implementationWithBlock(noop)),
+                              ("waitForQuiescenceIncludingAnimationsIdle:isPreEvent:", imp_implementationWithBlock(noop2))] {
+            if let method = class_getInstanceMethod(process, NSSelectorFromString(name)) { method_setImplementation(method, block) }
+        }
     }
 
     private func run(_ steps: [[String: Any]]) {

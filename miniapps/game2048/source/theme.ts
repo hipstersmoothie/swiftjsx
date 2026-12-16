@@ -1,40 +1,43 @@
-// The classic 2048 look (Gabriele Cirulli's original palette), with darker
-// surroundings in dark mode. Tiles keep their colors in both.
-import type { AnimationSpec, Color, ColorValue } from "swiftjsx";
+// A night-candy look: glossy tiles that climb a hue ramp (mint → sky → violet →
+// pink → coral → gold) and start to glow from 128, on a deep indigo board.
+// One dark theme in both modes, so the tiles always pop.
+import type { AnimationSpec, Color, ColorValue, Fill } from "swiftjsx";
 
 export const palette = {
-  page: { light: "#FAF8EF", dark: "#1C1A17" },
-  board: { light: "#BBADA0", dark: "#3A332C" },
-  cell: { light: "#CDC1B4", dark: "#4A423A" },
-  text: { light: "#776E65", dark: "#E6DDD1" },
-  subtext: { light: "#9C8F83", dark: "#A89C8F" },
-  scoreBox: { light: "#BBADA0", dark: "#3A332C" },
-  scoreLabel: { light: "#EEE4DA", dark: "#CDC1B4" },
-  button: "#8F7A66",
-  buttonPressed: "#7F6A56",
-  buttonText: "#F9F6F2",
-  gain: { light: "#776E65E6", dark: "#EDC22EE6" },
+  page: "#120F2A",
+  board: "#FFFFFF14",
+  cell: "#FFFFFF0D",
+  text: "#F4F1FF",
+  subtext: "#A79FD6",
+  scoreBox: "#FFFFFF17",
+  scoreLabel: "#B9B0F0",
+  button: "#7C5CFF",
+  buttonPressed: "#6A4AF0",
+  buttonText: "#FFFFFF",
+  gain: "#FFE27A",
 } satisfies Record<string, ColorValue>;
 
-type TileStyle = { background: Color; foreground: Color; glow: number };
+/** Behind everything: a deep night with a violet glow at the top. */
+export const PAGE_FILL: Fill = { gradient: ["#2A1E6B", "#120F2A", "#0B0920"], start: "top", end: "bottom" };
 
-const DARK_TEXT: Color = "#776E65";
-const LIGHT_TEXT: Color = "#F9F6F2";
+type TileStyle = { background: Color; top: Color; edge: Color; foreground: Color; glow: number };
+
+const tile = (top: Color, background: Color, edge: Color, glow = 0, foreground: Color = "#FFFFFF"): TileStyle => ({ top, background, edge, foreground, glow });
 
 const tiles: Record<number, TileStyle> = {
-  2: { background: "#EEE4DA", foreground: DARK_TEXT, glow: 0 },
-  4: { background: "#EDE0C8", foreground: DARK_TEXT, glow: 0 },
-  8: { background: "#F2B179", foreground: LIGHT_TEXT, glow: 0 },
-  16: { background: "#F59563", foreground: LIGHT_TEXT, glow: 0 },
-  32: { background: "#F67C5F", foreground: LIGHT_TEXT, glow: 0 },
-  64: { background: "#F65E3B", foreground: LIGHT_TEXT, glow: 0 },
-  128: { background: "#EDCF72", foreground: LIGHT_TEXT, glow: 0.2 },
-  256: { background: "#EDCC61", foreground: LIGHT_TEXT, glow: 0.3 },
-  512: { background: "#EDC850", foreground: LIGHT_TEXT, glow: 0.4 },
-  1024: { background: "#EDC53F", foreground: LIGHT_TEXT, glow: 0.5 },
-  2048: { background: "#EDC22E", foreground: LIGHT_TEXT, glow: 0.6 },
+  2: tile("#E9FFF7", "#C9F5E6", "#8FD9C0", 0, "#2D5B50"),
+  4: tile("#D9F3FF", "#B6E6FF", "#7FC3E8", 0, "#244C66"),
+  8: tile("#7FE0D0", "#3CC6B2", "#20947F"),
+  16: tile("#6FC4FF", "#3A9BFF", "#246BC7"),
+  32: tile("#9C8CFF", "#7563FF", "#4E3DD1"),
+  64: tile("#C78BFF", "#A35BFF", "#7433D6"),
+  128: tile("#FF8FD8", "#FF5DBE", "#D1338F", 0.3),
+  256: tile("#FF9AA0", "#FF6673", "#D13C4A", 0.4),
+  512: tile("#FFB582", "#FF8A47", "#D6602A", 0.5),
+  1024: tile("#FFD87A", "#FFC03D", "#D6941A", 0.6),
+  2048: tile("#FFF2A8", "#FFD93D", "#E0A800", 0.8, "#6B4A00"),
 };
-const SUPER: TileStyle = { background: "#3C3A32", foreground: LIGHT_TEXT, glow: 0 };
+const SUPER: TileStyle = tile("#5B5B7A", "#2E2E48", "#14142A", 0.6);
 
 export const tileStyle = (value: number): TileStyle => tiles[value] ?? SUPER;
 
@@ -52,7 +55,7 @@ export function boardGeometry(side: number, size: number) {
   return {
     gap,
     cell,
-    radius: Math.max(3, cell * 0.07),
+    radius: Math.max(4, cell * 0.16),
     /** Top-leading corner of row/column `i`. */
     origin: (i: number) => gap + i * (cell + gap),
   };

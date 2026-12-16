@@ -2,7 +2,7 @@
   "id": "dev.swiftjsx.game2048",
   "name": "2048",
   "version": "1.0.0",
-  "description": "Swipe worklets, sliding tiles, undo",
+  "description": "Swipe worklets, sliding glossy tiles with glow, merge notes on a pentatonic scale, board thumps, undo",
   "sdkVersion": 1,
   "icon": {
     "symbol": "square.grid.2x2.fill",

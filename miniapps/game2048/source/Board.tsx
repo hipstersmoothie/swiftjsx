@@ -212,7 +212,7 @@ function TileFace({ value, g }: { value: number; g: BoardGeometry }) {
   const style = tileStyle(value);
   return (
     <Text
-      font={{ size: tileFontSize(value, g.cell), weight: "bold" }}
+      font={{ size: tileFontSize(value, g.cell), weight: "heavy", design: "rounded" }}
       foregroundStyle={style.foreground}
       lineLimit={1}
       minimumScaleFactor={0.5}
@@ -221,9 +221,10 @@ function TileFace({ value, g }: { value: number; g: BoardGeometry }) {
       contentTransition="identity"
       padding={{ horizontal: g.cell * 0.06 }}
       frame={{ width: g.cell, height: g.cell }}
-      background={style.background}
+      background={{ gradient: [style.top, style.background], start: "top", end: "bottom" }}
       cornerRadius={g.radius}
-      shadow={style.glow > 0 ? { radius: g.cell * 0.18 * style.glow, color: "#F3D774B0" } : undefined}
+      // A darker lip under each tile (it looks pressable), and a glow from 128 up.
+      shadow={style.glow > 0 ? { radius: g.cell * 0.22 * style.glow, color: style.background } : { radius: 0, y: Math.max(2, g.cell * 0.05), color: style.edge }}
       animation={SLIDE}
       transition="scale"
     >
