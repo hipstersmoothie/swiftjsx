@@ -6,11 +6,19 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   VStack, HStack, ZStack, Text, Button, Spacer, Image,
   Scene2D, Sprite, Shape2D, Label2D, Particles2D,
-  playSound, playNotes, haptic, playHaptics, celebrate, usePersistentState, type ColorValue,
+  playSound, playNotes, playNote, useSong, haptic, playHaptics, celebrate, usePersistentState, type ColorValue, type Song,
 } from "swiftjsx";
 import { WIDTH, HEIGHT, PEGS, CUPS, CUP_W, CUP_TOP, COMETS_PER_GAME, layout, type Spot } from "./board";
 
 type Phase = "title" | "playing" | "over";
+
+/** Planets ring as comets bounce down: a pentatonic scale, higher at the top. */
+const SCALE = ["E6", "D6", "C6", "A5", "G5", "E5", "D5", "C5", "A4", "G4", "E4", "D4", "C4"];
+/** A slow, starry bed under the game. */
+const SKY_SONG: Song = { bpm: 84, steps: 2, tracks: [
+  { instrument: "sine", notes: "C5 E5 G5 B5 | A4 C5 E5 G5 | F4 A4 C5 E5 | G4 B4 D5 G5 ", volume: 0.3 },
+  { instrument: "triangle", notes: "C3 - - - | A2 - - - | F2 - - - | G2 - - - ", volume: 0.5 },
+] };
 type Comet = { id: number; x: number; born: number };
 type Burst = { n: number; x: number; y: number; color: ColorValue };
 type Pop = { id: number; x: number; y: number; text: string; color: ColorValue };
@@ -32,6 +40,11 @@ export default function App() {
   const caught = useRef(new Map<number, number>());
   const lastTick = useRef(0);
   const live = phase === "playing";
+  // Juice: the field shakes for big landings and freezes for a beat on a big catch.
+  const [shake, setShake] = useState(0);
+  const [stop, setStop] = useState(0);
+  const [muted, setMuted] = usePersistentState("muted", false);
+  useSong(SKY_SONG, { volume: 0.22, playing: !muted && phase !== "title" });
 
   const drop = (x: number) => {
     const id = nextId.current++;
@@ -90,7 +103,8 @@ export default function App() {
       const now = Date.now();
       if (live && now - lastTick.current > 45) {
         lastTick.current = now;
-        playSound("tick", { volume: 0.35, pitch: 1.5 - at.y / HEIGHT + Math.random() * 0.1 });
+        const step = Math.min(SCALE.length - 1, Math.max(0, Math.floor((at.y / HEIGHT) * SCALE.length)));
+        playNote(SCALE[step], { instrument: "marimba", volume: 0.35, duration: 0.4 });
       }
       return;
     }
@@ -102,8 +116,11 @@ export default function App() {
       setBurst({ n: burst.n + 1, x: star.x, y: star.y, color: "#fde047" });
       caught.current.set(comet.id, (caught.current.get(comet.id) ?? 0) + 1);
       if (live) {
-        playSound("coin", { pitch: 1 + (caught.current.get(comet.id) ?? 0) * 0.12 });
-        haptic("light");
+        const streak = caught.current.get(comet.id) ?? 0;
+        playSound("pickup", { pitch: 1 + streak * 0.12 });
+        haptic(streak > 1 ? "medium" : "light");
+        // Every catch past the first lands with a beat of hit-stop.
+        if (streak > 1) setStop((n) => n + 1);
         popText(star.x, star.y - 24, `×${(caught.current.get(comet.id) ?? 0) + 1}`, "#fde047");
       }
       if (remaining.length === 0) {
@@ -128,8 +145,9 @@ export default function App() {
       remove(comet);
       setBurst({ n: burst.n + 1, x: sky.vortex.x, y: sky.vortex.y, color: "#c084fc" });
       if (live) {
-        playSound("whoosh", { pitch: 0.7 });
+        playSound("warp", { volume: 0.7 });
         haptic("warning");
+        setShake((n) => n + 1);
         popText(sky.vortex.x, sky.vortex.y - 26, "swallowed", "#c084fc");
       }
       return;
@@ -147,6 +165,7 @@ export default function App() {
         if (CUPS[cup] >= 100 || multiplier > 2) {
           playSound("success");
           haptic("success");
+          setShake((n) => n + 1);
         } else {
           playSound("pop", { pitch: 0.9 + Math.random() * 0.2 });
           haptic("soft");
@@ -198,13 +217,17 @@ export default function App() {
           <Text font="caption2" fontWeight="bold" foregroundStyle="white/50">BEST</Text>
           <Text font={{ size: 20, weight: "bold", design: "rounded" }} foregroundStyle="#fde047" monospacedDigit>{String(best)}</Text>
         </VStack>
+        <Button onPress={() => setMuted(!muted)} accessibilityLabel={muted ? "Music on" : "Music off"} pressedScale={0.9}>
+          <Image systemName={muted ? "speaker.slash.fill" : "music.note"} foregroundStyle="white/60" frame={{ width: 28, height: 28 }} />
+        </Button>
       </HStack>
 
       <ZStack>
         <Scene2D frame={{ width: WIDTH, height: HEIGHT }} cornerRadius={24} bounds="walls" gravity={[0, 5.5]}
+          shake={{ trigger: shake, amount: 7, duration: 0.35 }} hitStop={{ trigger: stop, duration: 0.08 }}
           background={{ gradient: ["#0b1026", "#1e1b4b", "#312e81"] }} onTap={tap}
           border={{ color: "white/10", width: 1 }}>
-          <Particles2D preset="snow" position={[WIDTH / 2, -10]} color="white" birthRate={5} size={3} zIndex={-1} />
+          <Particles2D preset="snow" pixel position={[WIDTH / 2, -10]} color="#ffffffb0" birthRate={4} size={2} zIndex={-1} />
           <Label2D text="tap up here to drop a comet" fontSize={12} color="#ffffff55" position={[WIDTH / 2, 40]}
             visible={phase === "playing" && left === COMETS_PER_GAME} />
 

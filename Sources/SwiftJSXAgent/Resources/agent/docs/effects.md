@@ -47,7 +47,7 @@ export default function App() {
     - `{ type: "dither", levels, size, colors }`: ordered-dither pixels (`colors` maps them onto your palette).
     - `{ type: "bloom", threshold, intensity, radius }`: bright parts glow, for neon.
     - `{ type: "paper", amount, tint }`: paper grain and fibers.
-    - `{ type: "sketch", amount, fps }`: pencil edges that boil a few times a second.
+    - `{ type: "sketch", amount, fps }`: pencil edges that boil a few times a second. It wobbles everything in the view, so put it on a background shape rather than on text.
     - `{ type: "posterize", levels }`.
     - `{ type: "ink", thickness, strength, color }`: inked outlines.
   - They work on any view, including a `Canvas`. A `Scene2D` takes `post="crt"` instead (docs "games").

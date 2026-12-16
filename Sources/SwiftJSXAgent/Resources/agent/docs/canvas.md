@@ -58,7 +58,7 @@ const pad = useGamepad();
 
 - `resolution={160}` (a width) or `[160, 240]` draws at that many pixels, scaled up sharp and letterboxed: instant 8-bit. Coordinates are in those pixels. `pixelated={false}` keeps it smooth.
 - `sprites` and `tilemaps` (PixelArt, docs "pixel") are drawn with `ctx.drawSprite(name, x, y, { frame, flipX, rotation, scale, alpha, anchor })` and `ctx.drawTilemap(name, x, y)`.
-- `ctx.font = "8px pixel"` is the built-in pixel font (sizes in 8s stay crisp); `ctx.textShadow = "#000"` and `ctx.textOutline` help text read over action.
+- `ctx.font = "8px pixel"` is the built-in pixel font (sizes in 8s stay crisp); `ctx.textShadow = "#000"` and `ctx.textOutline` help it read over action. Other text takes a family after the size: "20px rounded", "24px Marker Felt", "18px Noteworthy" (handwriting), "16px monospaced".
 - Hand-drawn: `ctx.roughness = 1.5` makes every stroke and fill wobble like ink, `ctx.hachure = 6` fills with pencil hatching (`hachureAngle`), `ctx.sketchSeed` keeps the wobble steady between frames.
 - From a worklet you can call `playSound`, `playSfx`, `playNote(s)` directly; tell React about events (score, game over) with `runOnJS(setScore)(n)`, not every frame. Helpers the worklets call need a "worklet" directive.
 - Juice: offset the draw (`ctx.translate`) by a decaying random amount for screen shake, skip a few updates for hit-stop, flash white for a frame, and keep particles as a plain array in the game state. `paused` stops the update loop.
