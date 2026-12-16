@@ -1,0 +1,14 @@
+{
+  "id": "dev.swiftjsx.pulsar",
+  "name": "Pulsar",
+  "version": "1.0.0",
+  "description": "Orbit a pulsing core and blast the geometric swarm out of the dark: a glowing vector arcade shooter with combos, novas and slow motion",
+  "sdkVersion": 1,
+  "icon": {
+    "symbol": "circle.hexagongrid.circle",
+    "color": "#120A3A"
+  },
+  "main": "App.tsx",
+  "permissions": [],
+  "network": []
+}
