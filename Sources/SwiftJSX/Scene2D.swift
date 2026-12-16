@@ -40,6 +40,12 @@ final class Scene2DModel {
         var velocityKey = ""
         var particlesKey = ""
         var labelKey = ""
+        var animationKey = ""
+        var tileKey = ""
+        /// Art frames (pixel art), for `frame` / `fps` / controller animations.
+        var frames: [SKTexture] = []
+        /// A built-in controller (`control`), stepped every frame.
+        var control: Controller2D?
         init(_ sprite: SKNode) { self.sprite = sprite }
     }
 
@@ -112,7 +118,7 @@ final class Scene2DModel {
         }
     }
 
-    static let spriteTypes: Set<String> = ["Sprite", "Shape2D", "Label2D", "Particles2D", "Group2D"]
+    static let spriteTypes: Set<String> = ["Sprite", "Shape2D", "Label2D", "Particles2D", "Group2D", "TileMap2D"]
 
     private func apply(children: [Node], to parent: SKNode, seen: inout Set<Int>) {
         for child in children where Self.spriteTypes.contains(child.type) {
@@ -133,6 +139,7 @@ final class Scene2DModel {
         case "Sprite", "Shape2D": sprite = SKSpriteNode()
         case "Label2D": sprite = SKLabelNode()
         case "Particles2D": sprite = SKEmitterNode()
+        case "TileMap2D": sprite = SKSpriteNode()
         default: sprite = SKNode()
         }
         let entry = Entry(sprite)
@@ -152,9 +159,37 @@ final class Scene2DModel {
         scene.zoom = CGFloat(max(float(camera["zoom"]) ?? 1, 0.05))
         scene.cameraPoint = Self.point(camera["position"])
         scene.wantsContacts = true
+        scene.pixelScale = CGFloat(node.double("pixelScale") ?? 3)
         let key = Self.key(scene.edges, scene.zoom, camera["position"])
         if key != sceneKey { sceneKey = key; scene.layout() }
+        // Juice: a new `shake` / `hitStop` value fires it.
+        let shake = node.prop("shake")
+        let shakeTrigger = (shake as? [String: Any])?["trigger"] ?? shake
+        let shakeKey = Self.key(shakeTrigger)
+        if shakeKey != lastShake {
+            if !lastShake.isEmpty, shakeTrigger != nil, !(shakeTrigger is NSNull) {
+                let spec = shake as? [String: Any] ?? [:]
+                scene.shake(amount: CGFloat(float(spec["amount"]) ?? 8), duration: Double(float(spec["duration"]) ?? 0.3))
+            }
+            lastShake = shakeKey
+        }
+        let stop = node.prop("hitStop")
+        let stopTrigger = (stop as? [String: Any])?["trigger"] ?? stop
+        let stopKey = Self.key(stopTrigger)
+        if stopKey != lastHitStop {
+            if !lastHitStop.isEmpty, stopTrigger != nil, !(stopTrigger is NSNull) {
+                scene.freeze(for: Double(float((stop as? [String: Any])?["duration"]) ?? 0.07))
+            }
+            lastHitStop = stopKey
+        }
+        let postKey = Self.key(node.prop("post"))
+        if postKey != self.postKey {
+            self.postKey = postKey
+            scene.setPost(node.prop("post"))
+        }
     }
+
+    private var lastShake = "", lastHitStop = "", postKey = ""
 
     private func update(_ entry: Entry, _ node: Node) {
         let sprite = entry.sprite
@@ -176,10 +211,19 @@ final class Scene2DModel {
             if let label = sprite as? SKLabelNode { applyLabel(entry, label, node) }
         case "Particles2D":
             if let emitter = sprite as? SKEmitterNode { applyParticles(entry, emitter, node) }
+        case "TileMap2D":
+            if let map = sprite as? SKSpriteNode { applyTileMap(entry, map, node) }
         default: break
         }
-        let physicsKey = Self.key(node.prop("physics"), entry.textureKey, node.prop("onContact"))
-        if physicsKey != entry.physicsKey {
+        if node.type == "Sprite" { applyAnimation(entry, node) }
+        if node.has("control") {
+            if entry.control == nil { entry.control = Controller2D(id: node.id) }
+            entry.control?.configure(node.prop("control"))
+        } else {
+            entry.control = nil
+        }
+        let physicsKey = Self.key(node.prop("physics"), entry.textureKey, node.prop("onContact"), node.has("control"))
+        if node.type != "TileMap2D", physicsKey != entry.physicsKey {
             entry.physicsKey = physicsKey
             applyPhysics(sprite, node)
         }
@@ -201,14 +245,38 @@ final class Scene2DModel {
         return CGSize(width: side, height: side)
     }
 
+    /// A sprite's size: `size`, or its pixel art at the scene's `pixelScale`.
+    func size(of node: Node) -> CGSize {
+        if !node.has("size"), !node.has("radius"), let art = node.dict("art"), let first = PixelArt.frames(art).first {
+            let w = CGFloat(first.map(\.count).max() ?? 0), h = CGFloat(first.count)
+            let scale = CGFloat(node.double("pixelScale") ?? Double(scene.pixelScale))
+            return CGSize(width: w * scale, height: h * scale)
+        }
+        return Self.size(node)
+    }
+
     private func applyLook(_ entry: Entry, _ sprite: SKSpriteNode, _ node: Node) {
-        let size = Self.size(node)
+        let size = size(of: node)
         let key = Self.key(node.type, node.prop("emoji"), node.prop("systemImage"), node.prop("image"), node.prop("shape"), node.prop("color"),
-                           node.prop("stroke"), node.prop("cornerRadius"), node.prop("points"), size.width, size.height)
+                           node.prop("stroke"), node.prop("cornerRadius"), node.prop("points"), size.width, size.height, node.prop("art"))
         guard key != entry.textureKey else { return }
         entry.textureKey = key
         sprite.size = size
         sprite.colorBlendFactor = 0
+        if let art = node.dict("art") {
+            let palette = PixelArt.palette(art["palette"])
+            entry.frames = PixelArt.frames(art).compactMap { rows in
+                PixelArt.image(rows: rows, palette: palette).map { image in
+                    let texture = SKTexture(cgImage: image)
+                    texture.filteringMode = .nearest
+                    return texture
+                }
+            }
+            entry.animationKey = ""
+            sprite.texture = entry.frames.first
+            return
+        }
+        entry.frames = []
         if let url = node.string("image").flatMap(URL.init(string:)) {
             if let refusal = runtime?.loadRefusal(url) { print("[swiftjsx] Scene2D: \(refusal)"); return }
             if let cached = textures[url.absoluteString] { sprite.texture = cached; return }
@@ -239,6 +307,95 @@ final class Scene2DModel {
         let texture = SKTexture(cgImage: rendered)
         textures[key] = texture
         sprite.texture = texture
+    }
+
+    /// Which art frame shows: `frame` (an index), `fps` (loops all frames, or `frames` [i, …]),
+    /// or the controller's state (`control.animations`). `flipX` mirrors it.
+    private func applyAnimation(_ entry: Entry, _ node: Node) {
+        guard let sprite = entry.sprite as? SKSpriteNode else { return }
+        if entry.control == nil || !(entry.control?.flips ?? false) {
+            let flip: CGFloat = node.bool("flipX") ? -1 : 1
+            if sprite.xScale.sign != flip.sign || abs(abs(sprite.xScale) - CGFloat(node.double("scale") ?? 1)) > 0.001 {
+                sprite.xScale = flip * CGFloat(node.double("scale") ?? 1)
+            }
+        }
+        guard entry.frames.count > 1 else { return }
+        if entry.control?.animations.isEmpty == false { return }
+        let key = Self.key(node.prop("frame"), node.prop("fps"), node.prop("frameOrder"), entry.frames.count)
+        guard key != entry.animationKey else { return }
+        entry.animationKey = key
+        sprite.removeAction(forKey: "frames")
+        if let fps = node.double("fps"), fps > 0 {
+            let order = (node.prop("frameOrder") as? [Any])?.compactMap { ($0 as? NSNumber)?.intValue } ?? Array(entry.frames.indices)
+            let textures = order.map { entry.frames[(($0 % entry.frames.count) + entry.frames.count) % entry.frames.count] }
+            sprite.run(.repeatForever(.animate(with: textures, timePerFrame: 1 / fps)), withKey: "frames")
+        } else {
+            let i = Int(node.double("frame") ?? 0)
+            sprite.texture = entry.frames[((i % entry.frames.count) + entry.frames.count) % entry.frames.count]
+        }
+    }
+
+    // MARK: Tile maps
+
+    /// `<TileMap2D tiles legend tileSize>`: one picture of the level, and static
+    /// bodies for solid tiles (rows of them merged into one box each).
+    private func applyTileMap(_ entry: Entry, _ map: SKSpriteNode, _ node: Node) {
+        let key = Self.key(node.prop("tiles"), node.prop("legend"), node.prop("tileSize"), scene.pixelScale)
+        guard key != entry.tileKey else { return }
+        entry.tileKey = key
+        map.removeAllChildren()
+        let rows = (node.prop("tiles") as? [Any])?.compactMap { $0 as? String } ?? []
+        let legend = node.dict("legend") ?? [:]
+        // Each legend entry: a color, or { art, color, solid, sensor, name }.
+        var images: [Character: CGImage] = [:]
+        var artPixels = 0
+        for (k, v) in legend {
+            guard let ch = k.first, let spec = v as? [String: Any], let art = spec["art"] as? [String: Any],
+                  let rows = PixelArt.frames(art).first, let image = PixelArt.image(rows: rows, palette: PixelArt.palette(art["palette"])) else { continue }
+            images[ch] = image
+            artPixels = max(artPixels, image.width)
+        }
+        // Color-only tiles: 8 art pixels square, like the sprites.
+        let tile = node.cgFloat("tileSize") ?? CGFloat(artPixels > 0 ? artPixels : 8) * scene.pixelScale
+        let pixels = artPixels > 0 ? artPixels : 1
+        guard let image = PixelArt.tilemap(rows: rows, tile: pixels, legend: { images[$0] }, colors: { ch in
+            let spec = legend[String(ch)]
+            return PixelArt.cgColor((spec as? [String: Any])?["color"] ?? (spec is String ? spec : nil))
+        }) else { return }
+        let texture = SKTexture(cgImage: image)
+        texture.filteringMode = .nearest
+        let cols = rows.map(\.count).max() ?? 0
+        let size = CGSize(width: CGFloat(cols) * tile, height: CGFloat(rows.count) * tile)
+        map.texture = texture
+        map.size = size
+        // The map's position is its top-left corner.
+        map.anchorPoint = CGPoint(x: 0, y: 1)
+        // Solid and sensor tiles: horizontal runs of the same character become one body.
+        for (y, row) in rows.enumerated() {
+            let chars = Array(row)
+            var x = 0
+            while x < chars.count {
+                let ch = chars[x]
+                guard let spec = legend[String(ch)] as? [String: Any], (spec["solid"] as? Bool == true || spec["sensor"] as? Bool == true) else { x += 1; continue }
+                var end = x + 1
+                while end < chars.count, chars[end] == ch { end += 1 }
+                let body = SKNode()
+                body.name = spec["name"] as? String ?? "tile"
+                let width = CGFloat(end - x) * tile
+                body.position = CGPoint(x: CGFloat(x) * tile + width / 2, y: -(CGFloat(y) * tile + tile / 2))
+                let physics = SKPhysicsBody(rectangleOf: CGSize(width: width, height: tile))
+                physics.isDynamic = false
+                physics.friction = CGFloat(float(spec["friction"]) ?? 0.2)
+                physics.restitution = CGFloat(float(spec["bounce"]) ?? 0)
+                let sensor = spec["sensor"] as? Bool == true
+                physics.categoryBitMask = sensor ? Self.sensor : Self.solid
+                physics.collisionBitMask = sensor ? 0 : Self.solid
+                physics.contactTestBitMask = Self.solid | Self.sensor
+                body.physicsBody = physics
+                map.addChild(body)
+                x = end
+            }
+        }
     }
 
     @ViewBuilder
@@ -295,9 +452,23 @@ final class Scene2DModel {
     }
 
     private func applyLabel(_ entry: Entry, _ label: SKLabelNode, _ node: Node) {
-        let key = Self.key(node.prop("text"), node.prop("fontSize"), node.prop("color"), node.prop("fontWeight"))
+        let key = Self.key(node.prop("text"), node.prop("fontSize"), node.prop("color"), node.prop("fontWeight"), node.prop("font"), node.prop("shadow"))
         guard key != entry.labelKey else { return }
         entry.labelKey = key
+        label.removeAllChildren()
+        if node.string("font") == "pixel" {
+            // The pixel font: a crisp picture of the text, as a child of the (empty) label.
+            label.text = nil
+            let text = node.string("text") ?? ""
+            let color = PixelArt.cgColor(node.prop("color")) ?? PixelArt.cgColor("white")!
+            guard let image = PixelArt.text(text, color: color, shadow: node.prop("shadow") as? Bool == true ? PixelArt.cgColor("#000000") : PixelArt.cgColor(node.prop("shadow")), align: "center") else { return }
+            let texture = SKTexture(cgImage: image)
+            texture.filteringMode = .nearest
+            let unit = (node.cgFloat("fontSize") ?? 16) / 8
+            let picture = SKSpriteNode(texture: texture, size: CGSize(width: CGFloat(image.width) * unit, height: CGFloat(image.height) * unit))
+            label.addChild(picture)
+            return
+        }
         label.text = node.string("text") ?? ""
         label.fontSize = node.cgFloat("fontSize") ?? 24
         let weight = node.string("fontWeight") ?? "bold"
@@ -313,10 +484,14 @@ final class Scene2DModel {
     static let solid: UInt32 = 1, sensor: UInt32 = 2
 
     private func applyPhysics(_ sprite: SKNode, _ node: Node) {
-        guard let spec = node.prop("physics") else { sprite.physicsBody = nil; return }
+        // A controlled character gets an upright dynamic body unless it says otherwise.
+        guard let spec = node.prop("physics") ?? (node.has("control") ? ["mode": "dynamic", "rotates": false, "friction": 0] as [String: Any] : nil) else {
+            sprite.physicsBody = nil
+            return
+        }
         let options = spec as? [String: Any] ?? [:]
         let mode = spec as? String ?? options["mode"] as? String ?? "dynamic"
-        let size = Self.size(node)
+        let size = size(of: node)
         let shape = options["shape"] as? String
             ?? (node.string("shape") == "circle" || node.string("emoji") != nil ? "circle" : node.string("shape") == "polygon" ? "polygon" : "rect")
         let body: SKPhysicsBody
@@ -359,7 +534,8 @@ final class Scene2DModel {
         guard key != entry.particlesKey else { return }
         let first = entry.particlesKey.isEmpty
         entry.particlesKey = key
-        Self.configure(emitter, preset: node.string("preset") ?? "sparkles", texture: dotTexture)
+        Self.configure(emitter, preset: node.string("preset") ?? "sparkles", texture: node.bool("pixel") ? squareTexture : dotTexture)
+        if node.bool("pixel") { emitter.particleTexture = squareTexture; emitter.particleRotationRange = 0; emitter.particleRotationSpeed = 0 }
         if let color = platformColor(node.prop("color")) {
             emitter.particleColorSequence = nil
             emitter.particleColor = color
@@ -387,6 +563,14 @@ final class Scene2DModel {
             emitter.particleBirthRate = 0
         }
     }
+
+    /// A hard white square (`pixel` particles: 8-bit sparks and debris).
+    private lazy var squareTexture: SKTexture = {
+        var bytes = [UInt8](repeating: 255, count: 4 * 4 * 4)
+        let texture = PixelArt.makeImage(&bytes, width: 4, height: 4).map { SKTexture(cgImage: $0) } ?? SKTexture()
+        texture.filteringMode = .nearest
+        return texture
+    }()
 
     /// A soft white dot every preset tints.
     private lazy var dotTexture: SKTexture = {
@@ -456,6 +640,18 @@ final class Scene2DModel {
             e.particlePositionRange = CGVector(dx: 40, dy: 40); e.particleScale = 0.35; e.particleScaleRange = 0.25; e.particleBlendMode = .add
             e.particleColor = .systemYellow
             e.particleAlphaSequence = SKKeyframeSequence(keyframeValues: [0, 1, 0], times: [0, 0.3, 1])
+        }
+    }
+
+    // MARK: Controllers
+
+    /// Moves every sprite with a `control` from the game input, once a frame.
+    func stepControllers(dt: CGFloat) {
+        guard let runtime else { return }
+        let pad = runtime.gamepad.state
+        for (_, entry) in entries {
+            guard let control = entry.control else { continue }
+            control.step(entry, pad: pad, dt: dt, model: self)
         }
     }
 
@@ -565,11 +761,19 @@ final class GameScene: SKScene, @preconcurrency SKPhysicsContactDelegate {
     var zoom: CGFloat = 1
     var cameraPoint: CGPoint?
     var wantsContacts = true
+    /// Points per art pixel for `art` sprites and tilemaps without a size.
+    var pixelScale: CGFloat = 3
     private let walls = SKNode()
+    private var lastUpdate: TimeInterval?
+    private var shakeAmount: CGFloat = 0
+    private var shakeDecay: CGFloat = 0
+    private var shakeOffset = CGPoint.zero
+    private var frozenUntil: TimeInterval = 0
+    private var savedSpeed: CGFloat?
 
     override init(size: CGSize) {
         super.init(size: size)
-        anchorPoint = CGPoint(x: 0, y: 1)
+        anchorPoint = CGPoint(x: 0.5, y: 0.5)   // the camera frames the view; a centered anchor keeps `post` effects lined up
         scaleMode = .resizeFill
         backgroundColor = .clear
         addChild(world)
@@ -584,6 +788,7 @@ final class GameScene: SKScene, @preconcurrency SKPhysicsContactDelegate {
 
     override func didChangeSize(_ oldSize: CGSize) {
         super.didChangeSize(oldSize)
+        shader?.uniformNamed("u_size")?.vectorFloat2Value = vector_float2(Float(size.width), Float(size.height))
         layout()
     }
 
@@ -610,13 +815,119 @@ final class GameScene: SKScene, @preconcurrency SKPhysicsContactDelegate {
     }
 
     override func update(_ currentTime: TimeInterval) {
+        let dt = CGFloat(min(max(currentTime - (lastUpdate ?? currentTime), 0), 0.05))
+        lastUpdate = currentTime
+        // Hit-stop: physics holds still for a moment after a big hit.
+        if frozenUntil > 0, currentTime >= frozenUntil || frozenUntil - currentTime > 1 {
+            frozenUntil = 0
+            if let savedSpeed { physicsWorld.speed = savedSpeed; self.savedSpeed = nil }
+        }
+        MainActor.assumeIsolated { model?.stepControllers(dt: frozenUntil > 0 ? 0 : dt) }
+        cameraNode.position = CGPoint(x: cameraNode.position.x - shakeOffset.x, y: cameraNode.position.y - shakeOffset.y)
         if let follow, let target = world.childNode(withName: "//\(follow)") {
             let goal = target.convert(CGPoint.zero, to: self)
             // Eases toward it (a little lag reads as motion).
             cameraNode.position = CGPoint(x: cameraNode.position.x + (goal.x - cameraNode.position.x) * 0.15,
                                           y: cameraNode.position.y + (goal.y - cameraNode.position.y) * 0.15)
         }
+        if shakeAmount > 0.1 {
+            shakeOffset = CGPoint(x: CGFloat.random(in: -1...1) * shakeAmount, y: CGFloat.random(in: -1...1) * shakeAmount)
+            shakeAmount = max(0, shakeAmount - shakeDecay * dt)
+        } else {
+            shakeOffset = .zero
+        }
+        cameraNode.position = CGPoint(x: cameraNode.position.x + shakeOffset.x, y: cameraNode.position.y + shakeOffset.y)
     }
+
+    /// The camera shakes `amount` points, settling over `duration` seconds.
+    func shake(amount: CGFloat, duration: Double) {
+        shakeAmount = max(shakeAmount, amount)
+        shakeDecay = shakeAmount / CGFloat(max(duration, 0.05))
+    }
+
+    /// Hit-stop: physics pauses for `seconds` (a punchy impact).
+    func freeze(for seconds: Double) {
+        if savedSpeed == nil { savedSpeed = physicsWorld.speed }
+        physicsWorld.speed = 0
+        frozenUntil = (lastUpdate ?? 0) + seconds
+    }
+
+    // MARK: Post effects
+
+    /// `post`: "crt", "scanlines", "pixelate", "dither" or { type, … }: a shader over the whole scene.
+    func setPost(_ value: Any?) {
+        let spec = (value as? [String: Any]) ?? (value as? String).map { ["type": $0] } ?? [:]
+        guard let type = spec["type"] as? String, let source = Self.postShaders[type] else {
+            shader = nil
+            shouldEnableEffects = false
+            return
+        }
+        func number(_ key: String, _ fallback: Float) -> Float { float(spec[key]) ?? fallback }
+        let shader = SKShader(source: source)
+        // Uniform name → (the spec's key, its default).
+        let defaults: [String: (String, Float)] = type == "scanlines" ? ["intensity": ("intensity", 0.3), "spacing": ("spacing", 3)]
+            : type == "pixelate" ? ["px": ("size", 4)] : type == "dither" ? ["dot": ("size", 2), "levels": ("levels", 4)]
+            : ["curvature": ("curvature", 0.6), "scanlines": ("scanlines", 0.35), "spacing": ("spacing", 3),
+               "vignette": ("vignette", 0.6), "aberration": ("aberration", 1.2)]
+        var uniforms = [SKUniform(name: "u_size", vectorFloat2: vector_float2(Float(size.width), Float(size.height)))]
+        for (name, (key, fallback)) in defaults { uniforms.append(SKUniform(name: "u_\(name)", float: number(key, fallback))) }
+        shader.uniforms = uniforms
+        self.shader = shader
+        shouldEnableEffects = true
+    }
+
+    static let postShaders: [String: String] = [
+        "crt": """
+        void main() {
+            vec2 c = v_tex_coord * 2.0 - 1.0;
+            c *= 1.0 + u_curvature * 0.12 * dot(c, c);
+            // Outside the curved glass: black. (No early return: SpriteKit's translation needs one exit.)
+            float inside = step(abs(c.x), 1.0) * step(abs(c.y), 1.0);
+            vec2 p = clamp((c + 1.0) * 0.5, 0.0, 1.0);
+            float a = u_aberration / max(u_size.x, 1.0);
+            vec4 col = texture2D(u_texture, p);
+            col.r = texture2D(u_texture, p + vec2(a, 0.0)).r;
+            col.b = texture2D(u_texture, p - vec2(a, 0.0)).b;
+            float line = 0.5 + 0.5 * cos(p.y * u_size.y * 6.2831853 / max(u_spacing, 1.0));
+            float rim = smoothstep(1.45, 0.55, length(c));
+            col.rgb *= (1.0 - u_scanlines * (1.0 - line)) * mix(1.0, rim, u_vignette) * (1.0 + u_scanlines * 0.25);
+            gl_FragColor = vec4(col.rgb * inside, mix(1.0, col.a, inside));
+        }
+        """,
+        "scanlines": """
+        void main() {
+            vec4 col = texture2D(u_texture, v_tex_coord);
+            float line = 0.5 + 0.5 * cos(v_tex_coord.y * u_size.y * 6.2831853 / max(u_spacing, 1.0));
+            col.rgb *= 1.0 - u_intensity * (1.0 - line);
+            gl_FragColor = col;
+        }
+        """,
+        "pixelate": """
+        void main() {
+            vec2 cells = u_size / max(u_px, 1.0);
+            vec2 p = (floor(v_tex_coord * cells) + 0.5) / cells;
+            gl_FragColor = texture2D(u_texture, p);
+        }
+        """,
+        "dither": """
+        float bayer(vec2 p) {
+            int x = int(mod(p.x, 4.0)); int y = int(mod(p.y, 4.0)); int i = y * 4 + x;
+            float m = 0.0;
+            if (i == 0) m = 0.0; else if (i == 1) m = 8.0; else if (i == 2) m = 2.0; else if (i == 3) m = 10.0;
+            else if (i == 4) m = 12.0; else if (i == 5) m = 4.0; else if (i == 6) m = 14.0; else if (i == 7) m = 6.0;
+            else if (i == 8) m = 3.0; else if (i == 9) m = 11.0; else if (i == 10) m = 1.0; else if (i == 11) m = 9.0;
+            else if (i == 12) m = 15.0; else if (i == 13) m = 7.0; else if (i == 14) m = 13.0; else m = 5.0;
+            return (m + 0.5) / 16.0 - 0.5;
+        }
+        void main() {
+            vec4 col = texture2D(u_texture, v_tex_coord);
+            float n = max(u_levels - 1.0, 1.0);
+            float t = bayer(floor(v_tex_coord * u_size / max(u_dot, 1.0)));
+            col.rgb = floor(col.rgb * n + t + 0.5) / n;
+            gl_FragColor = col;
+        }
+        """,
+    ]
 
     func didBegin(_ contact: SKPhysicsContact) {
         let a = contact.bodyA.node, b = contact.bodyB.node, point = contact.contactPoint, impulse = contact.collisionImpulse

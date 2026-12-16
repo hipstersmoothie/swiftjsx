@@ -27,7 +27,7 @@ export const SHARED_MODULES = ["react", "react/jsx-runtime", "react/jsx-dev-runt
 
 // Keep in sync with JSXRuntime.productionBanner.
 const PRODUCTION_BANNER = "/* swiftjsx:production */";
-const WORKLET_HINT = /worklet|useAnimatedStyle|useDerivedValue|useAnimatedReaction|<Canvas/;
+const WORKLET_HINT = /worklet|useAnimatedStyle|useDerivedValue|useAnimatedReaction|useFrameCallback|<Canvas/;
 const SOURCE = /\.(tsx|ts|jsx|js|mts|mjs)$/;
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 

@@ -117,6 +117,10 @@ public final class JSXRuntime {
             report: { [weak self] message in self?.report(message) }
         )
         tree.worklets = worklets
+        worklets.command = { [weak self] name, args in
+            guard let self, AudioCommands.all[name] == .some(nil) else { return }
+            self.handleAudioCommand(name, args) { _ in }
+        }
         // Not named `engine`: Swift 6.3 binds the callbacks' `engine` (above) to it.
         let jsEngine = engine!
         appEvents = AppEvents(
@@ -162,6 +166,7 @@ public final class JSXRuntime {
         if guest != nil { images.close() }
         appEvents = nil
         worklets.close()
+        gamepadHub?.close()
         speaker?.close()
         speaker = nil
         device.close()
@@ -281,6 +286,17 @@ public final class JSXRuntime {
         let made = Speaker(runtime: self)
         speaker = made
         return made
+    }
+
+    /// Game input (`useGamepad`, `<VirtualPad>`, keyboards and controllers).
+    @ObservationIgnored private var gamepadHub: GamepadHub?
+    var gamepad: GamepadHub {
+        if let gamepadHub { return gamepadHub }
+        let hub = GamepadHub()
+        hub.push = { [weak self] id, value, final in self?.worklets.stream(id, value: value, final: final) }
+        hub.pressed = { [weak self] button in self?.emit("gamepad:press", button) }
+        gamepadHub = hub
+        return hub
     }
 
     @ObservationIgnored var multiplayer: MultiplayerDriver?
@@ -463,9 +479,11 @@ public final class JSXRuntime {
             case "setVelocity2D": engine.resolve(callback: callback, value: scene?.setVelocity(node.id, Scene2DModel.vector(args["velocity"]) ?? .zero) ?? false)
             default: engine.resolve(callback: callback, value: scene?.state(of: node.id) ?? NSNull())
             }
-        case "applyImpulse", "getTransform":
+        case "applyImpulse", "getTransform", "setVelocity3D":
             let scene = scenes.allObjects.compactMap(\.model).first { $0.entity(for: node.id) != nil }
-            if name == "applyImpulse" {
+            if name == "setVelocity3D" {
+                engine.resolve(callback: callback, value: scene?.setVelocity(node.id, vector(args["velocity"]) ?? .zero) ?? false)
+            } else if name == "applyImpulse" {
                 let pushed = scene?.applyImpulse(node.id, vector(args["impulse"]) ?? .zero, torque: vector(args["torque"])) ?? false
                 engine.resolve(callback: callback, value: pushed)
             } else {
@@ -568,6 +586,12 @@ public final class JSXRuntime {
             }
             motion?.start(id, interval: (args["interval"] as? NSNumber)?.doubleValue ?? 1.0 / 60)
             engine.resolve(callback: callback, value: motion?.isAvailable ?? false)
+        case "gamepadStart":
+            if let id = (args["id"] as? NSNumber)?.intValue { gamepad.start(id) }
+            engine.resolve(callback: callback, value: NSNull())
+        case "gamepadStop":
+            if let id = (args["id"] as? NSNumber)?.intValue { gamepadHub?.stop(id) }
+            engine.resolve(callback: callback, value: NSNull())
         case "motionStop":
             if let id = (args["id"] as? NSNumber)?.intValue { motion?.stop(id) }
             engine.resolve(callback: callback, value: NSNull())

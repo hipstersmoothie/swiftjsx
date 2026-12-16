@@ -20,6 +20,11 @@ public final class Node: Identifiable {
     public internal(set) var children: [Node] = []
     /// Bumped when shared values a `<Canvas draw>` worklet read change.
     var canvasVersion = 0
+    /// How many times each prop changed since the node was made: lets the main
+    /// thread reuse what it built from a big prop (a worklet, sprites) until it changes.
+    @ObservationIgnored private(set) var propVersions: [String: Int] = [:]
+    func propChanged(_ keys: some Sequence<String>) { for key in keys { propVersions[key, default: 0] += 1 } }
+    func version(_ key: String) -> Int { propVersions[key] ?? 0 }
     @ObservationIgnored weak var parent: Node?
 
     // Imperative requests from refs (`ref.current.focus()` / `.scrollTo()`).
@@ -319,6 +324,7 @@ public final class NodeTree {
                     }
                 }
                 upcomingAnimations[id] = nil
+                node.propChanged(changes.keys)
                 if changes.keys.contains("animatedStyle") { worklets?.setStyle(node, node.props["animatedStyle"]) }
                 node.updateDecorated()
             case "setText":

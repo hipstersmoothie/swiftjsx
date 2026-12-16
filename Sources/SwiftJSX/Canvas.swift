@@ -6,33 +6,147 @@ import SwiftUI
 /// that are replayed here into the GraphicsContext. It draws again when its
 /// size changes, when shared values it read change (so animations drive it),
 /// and every frame with `continuous` (`time` is seconds since it appeared).
+///
+/// For games: `update={(dt, time, size) => …}` is a worklet run at a fixed 60
+/// steps a second just before each draw (catching up after a slow frame, up
+/// to 4 steps), so the game's state and its picture never drift apart; it
+/// makes the canvas continuous. `paused` stops the steps. `resolution` (a
+/// width, or [width, height]) draws in a small grid of logical pixels scaled
+/// up to fit, sharp-edged (`pixelated`, on by default with a resolution).
+/// `sprites` and `tilemaps` are pixel art drawn with `ctx.drawSprite` and
+/// `ctx.drawTilemap`.
 struct CanvasHost: View {
     let node: Node
     @Environment(\.jsxRuntime) private var runtime
     @State private var appeared = Date()
+    @State private var clock = GameClock()
+
+    final class GameClock {
+        var last: Double?
+        var accumulator = 0.0
+    }
 
     var body: some View {
         let version = node.canvasVersion
-        if node.bool("continuous") {
-            TimelineView(.animation) { timeline in
-                canvas(version: version, time: timeline.date.timeIntervalSince(appeared))
+        if node.bool("continuous") || node.props["update"] != nil {
+            TimelineView(.animation(paused: node.bool("frozen"))) { timeline in
+                canvas(version: version, time: timeline.date.timeIntervalSince(appeared), live: true)
             }
         } else {
-            canvas(version: version, time: 0)
+            canvas(version: version, time: 0, live: false)
         }
     }
 
-    private func canvas(version: Int, time: Double) -> some View {
-        Canvas { context, size in
+    /// `resolution` 160 (a width) or [160, 144], as [w, h] (h 0: from the view's shape).
+    static func resolution(_ node: Node) -> SIMD2<Double> {
+        if let width = node.double("resolution") { return [width, 0] }
+        if let pair = node.prop("resolution") as? [Any], pair.count == 2 { return [Double(float(pair[0]) ?? 0), Double(float(pair[1]) ?? 0)] }
+        return .zero
+    }
+
+    /// The logical size and how it maps onto the view.
+    static func layout(_ node: Node, in size: CGSize) -> (logical: CGSize, scale: CGFloat, origin: CGPoint)? {
+        layout(resolution(node), in: size)
+    }
+
+    nonisolated static func layout(_ resolution: SIMD2<Double>, in size: CGSize) -> (logical: CGSize, scale: CGFloat, origin: CGPoint)? {
+        var w = CGFloat(resolution.x), h = CGFloat(resolution.y)
+        guard w >= 1, size.width >= 1, size.height >= 1 else { return nil }
+        if h < 1 {
+            // A width: the height follows the view's shape, in whole pixels.
+            let scale = size.width / w
+            h = (size.height / scale).rounded(.down)
+            return (CGSize(width: w, height: max(h, 1)), scale, CGPoint(x: 0, y: (size.height - h * scale) / 2))
+        }
+        let scale = min(size.width / w, size.height / h)
+        return (CGSize(width: w, height: h), scale, CGPoint(x: (size.width - w * scale) / 2, y: (size.height - h * scale) / 2))
+    }
+
+    @ViewBuilder
+    private func canvas(version: Int, time: Double, live: Bool) -> some View {
+        let pixelated = node.prop("pixelated") as? Bool ?? node.has("resolution")
+        let drawing = Canvas { context, size in
             MainActor.assumeIsolated {
                 _ = version
-                guard let commands = runtime?.worklets.draw(node, size: size, time: time) else { return }
-                var replay = CanvasReplay(context: context, images: runtime?.images ?? .shared, refusal: runtime?.loadRefusal)
+                guard let runtime else { return }
+                let layout = Self.layout(node, in: size)
+                let logical = layout?.logical ?? size
+                if live, node.props["update"] != nil { step(runtime, time: time, size: logical) }
+                let commands = runtime.worklets.draw(node, size: logical, time: time)
+                var target = context
+                if let layout {
+                    target.translateBy(x: layout.origin.x, y: layout.origin.y)
+                    target.scaleBy(x: layout.scale, y: layout.scale)
+                    target.clip(to: Path(CGRect(origin: .zero, size: logical)))
+                }
+                var replay = CanvasReplay(context: target, images: runtime.images, refusal: runtime.loadRefusal)
+                replay.pixelArt = CanvasPixelArt(node: node)
+                replay.smoothing = !(pixelated || node.prop("smoothing") as? Bool == false)
                 // An image that wasn't loaded yet: draw again when it is.
                 replay.imageLoaded = { [node] in node.canvasVersion += 1 }
                 replay.run(commands)
             }
         }
+        let resolution = Self.resolution(node)
+        if pixelated, resolution.x >= 1, let library = EffectShaders.library {
+            drawing.visualEffect { content, proxy in
+                let layout = Self.layout(resolution, in: proxy.size)
+                let scale = layout?.scale ?? 1
+                let origin = layout?.origin ?? .zero
+                return content.layerEffect(library.fxPixelGrid(.float(scale), .float2(origin)),
+                                           maxSampleOffset: CGSize(width: scale, height: scale), isEnabled: scale > 1.01)
+            }
+        } else {
+            drawing
+        }
+    }
+
+    /// Fixed 1/60 s steps of the `update` worklet for the time since the last frame.
+    private func step(_ runtime: JSXRuntime, time: Double, size: CGSize) {
+        let dt = 1.0 / 60
+        guard !node.bool("paused") else { clock.last = time; clock.accumulator = 0; return }
+        guard let last = clock.last else {
+            clock.last = time
+            runtime.worklets.update(node, steps: 1, dt: dt, time: time, size: size)
+            return
+        }
+        clock.last = time
+        clock.accumulator = min(clock.accumulator + max(time - last, 0), dt * 4)
+        let steps = Int((clock.accumulator + 1e-6) / dt)
+        clock.accumulator -= Double(steps) * dt
+        runtime.worklets.update(node, steps: steps, dt: dt, time: time, size: size)
+    }
+}
+
+/// A canvas's pixel art: `sprites` ({ name: { palette, pixels | frames } }) and
+/// `tilemaps` ({ name: { tiles: [rows], tileSize, legend: { "#": "spriteName" | color } } }),
+/// rasterized once per change of the prop.
+@MainActor
+struct CanvasPixelArt {
+    let node: Node
+
+    func sprite(_ name: String, frame: Int) -> CGImage? {
+        guard let art = (node.props["sprites"] as? [String: Any])?[name] as? [String: Any] else { return nil }
+        let frames = PixelArt.frames(art)
+        guard !frames.isEmpty else { return nil }
+        let index = ((frame % frames.count) + frames.count) % frames.count
+        return PixelArt.cached("sprite|\(node.id)|\(node.version("sprites"))|\(name)|\(index)") {
+            PixelArt.image(rows: frames[index], palette: PixelArt.palette(art["palette"]))
+        }
+    }
+
+    func tilemap(_ name: String) -> (CGImage, Int)? {
+        guard let map = (node.props["tilemaps"] as? [String: Any])?[name] as? [String: Any] else { return nil }
+        let rows = (map["tiles"] as? [Any])?.compactMap { $0 as? String } ?? (map["tiles"] as? String)?.split(separator: "\n").map(String.init) ?? []
+        let tile = max((map["tileSize"] as? NSNumber)?.intValue ?? 8, 1)
+        let legend = map["legend"] as? [String: Any] ?? [:]
+        let image = PixelArt.cached("tilemap|\(node.id)|\(node.version("tilemaps"))|\(node.version("sprites"))|\(name)") {
+            PixelArt.tilemap(rows: rows, tile: tile, legend: { ch in
+                guard let entry = legend[String(ch)] as? String, (node.props["sprites"] as? [String: Any])?[entry] != nil else { return nil }
+                return sprite(entry, frame: 0)
+            }, colors: { ch in PixelArt.cgColor(legend[String(ch)]) })
+        }
+        return image.map { ($0, tile) }
     }
 }
 
@@ -46,6 +160,11 @@ struct CanvasReplay {
     private let images: ImageLoader
     /// A guest's network check: images from hosts it may not reach aren't drawn.
     private let refusal: ((URL) -> String?)?
+
+    /// The canvas's sprites and tilemaps (`ctx.drawSprite`, `ctx.drawTilemap`).
+    var pixelArt: CanvasPixelArt?
+    /// false: images are scaled with nearest-neighbor sampling (pixel art).
+    var smoothing = true
 
     init(context: GraphicsContext, images: ImageLoader = .shared, refusal: ((URL) -> String?)? = nil) {
         self.context = context
@@ -100,7 +219,7 @@ struct CanvasReplay {
                 target.opacity *= Double(number(5))
                 let rect = CGRect(x: number(1), y: number(2), width: number(3), height: number(4))
                 if let image = images.cached(url) {
-                    target.draw(platformImage(image).resizable(), in: rect)
+                    target.draw(platformImage(image).resizable().interpolation(smoothing ? .high : .none), in: rect)
                 } else if !Self.loading.contains(url) {
                     Self.loading.insert(url)
                     let loaded = imageLoaded, images = images
@@ -118,6 +237,42 @@ struct CanvasReplay {
                 var resolved = target.resolve(image)
                 resolved.shading = shading(args[safe: 5])
                 target.draw(resolved, in: rect)
+            case "sprite":
+                // name, frame, x, y, scale, flipX, flipY, rotation (radians), alpha, anchorX, anchorY
+                guard let image = pixelArt?.sprite(string(0) ?? "", frame: Int(number(1))) else { continue }
+                var target = effects()
+                target.opacity *= Double(number(8))
+                let scale = number(4) == 0 ? 1 : number(4)
+                let w = CGFloat(image.width) * scale, h = CGFloat(image.height) * scale
+                target.translateBy(x: number(2), y: number(3))
+                if number(7) != 0 { target.rotate(by: .radians(Double(number(7)))) }
+                target.scaleBy(x: number(5) != 0 ? -1 : 1, y: number(6) != 0 ? -1 : 1)
+                let rect = CGRect(x: -w * number(9), y: -h * number(10), width: w, height: h)
+                target.draw(Image(decorative: image, scale: 1).interpolation(.none), in: rect)
+            case "tilemap":
+                // name, x, y, alpha
+                guard let (image, _) = pixelArt?.tilemap(string(0) ?? "") else { continue }
+                var target = effects()
+                target.opacity *= Double(number(3))
+                target.draw(Image(decorative: image, scale: 1).interpolation(.none),
+                            in: CGRect(x: number(1), y: number(2), width: CGFloat(image.width), height: CGFloat(image.height)))
+            case "ptext":
+                // text, x, y, color, alpha, size, align, baseline, shadow, outline
+                let text = string(0) ?? ""
+                guard let color = PixelArt.cgColor(args[safe: 3]) else { continue }
+                let shadow = PixelArt.cgColor(args[safe: 8]), outline = PixelArt.cgColor(args[safe: 9])
+                let align = string(6) ?? "start"
+                let key = "ptext|\(text)|\(String(describing: args[safe: 3] ?? ""))|\(String(describing: args[safe: 8] ?? ""))|\(String(describing: args[safe: 9] ?? ""))|\(align)"
+                let lineAlign = align == "center" ? "center" : align == "end" || align == "right" ? "right" : "left"
+                guard let image = PixelArt.cached(key, { PixelArt.text(text, color: color, shadow: shadow, outline: outline, align: lineAlign) }) else { continue }
+                var target = effects()
+                target.opacity *= Double(number(4))
+                let unit = number(5) / 8
+                let w = CGFloat(image.width) * unit, h = CGFloat(image.height) * unit
+                let pad = outline != nil ? unit : 0
+                let a = anchor(align: string(6), baseline: string(7))
+                let rect = CGRect(x: number(1) - (w - pad * 2) * a.x - pad, y: number(2) - (h - pad * 2) * a.y - pad, width: w, height: h)
+                target.draw(Image(decorative: image, scale: 1).interpolation(.none), in: rect)
             case "save":
                 saved.append(context)
             case "restore":

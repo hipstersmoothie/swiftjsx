@@ -72,7 +72,24 @@ export type Effect =
   /** A highlight sweeping diagonally every `duration` seconds (default 2.5). */
   | { type: "shine"; duration?: number; width?: number; intensity?: number }
   /** A soft colored glow around the content (default white, radius 12); `pulse` breathes. */
-  | { type: "glow"; color?: ColorValue; radius?: number; intensity?: number; pulse?: boolean };
+  | { type: "glow"; color?: ColorValue; radius?: number; intensity?: number; pulse?: boolean }
+  // Game looks (they work on any view: a <Canvas> game, a whole screen):
+  /** An old TV: bulging glass (`curvature` 0…2), scanlines (0…1, every `spacing` points), dark rim, color fringes; `animated` flickers. */
+  | { type: "crt"; curvature?: number; scanlines?: number; spacing?: number; vignette?: number; aberration?: number; animated?: boolean }
+  /** Just the dark lines of a CRT (`intensity` 0…1, default 0.3). */
+  | { type: "scanlines"; intensity?: number; spacing?: number }
+  /** Ordered dithering in `size`-point dots: `levels` shades per channel, or up to 4 `colors` (darkest first) for a limited palette. */
+  | { type: "dither"; size?: number; levels?: number; colors?: ColorValue[] }
+  /** Glow around bright things (neon): `radius` points, `intensity` 0…2, `threshold` 0…1 brightness that glows. */
+  | { type: "bloom"; radius?: number; intensity?: number; threshold?: number }
+  /** Paper grain and fibers with a warm `tint` (`amount` 0…1). */
+  | { type: "paper"; amount?: number; tint?: ColorValue }
+  /** Hand-drawn wobble: edges waver by `amount` points, redrawn `fps` times a second (0 holds still). */
+  | { type: "sketch"; amount?: number; fps?: number; scale?: number }
+  /** Fewer, flat shades (`levels` per channel, default 5): a poster or toon look. */
+  | { type: "posterize"; levels?: number }
+  /** Ink outlines where brightness changes (comic / toon): `thickness` points, `strength` 0…1, `color`. */
+  | { type: "ink"; thickness?: number; strength?: number; color?: ColorValue };
 
 export type Fill = ColorValue | Material | Gradient | "tertiary" | "quaternary" | "quinary";
 
@@ -235,7 +252,8 @@ export interface Modifiers {
   /**
    * Metal shader effects over the finished view, one or a list (each type
    * once): `{ type: "holographic", tilt }`, `{ type: "ripple", trigger }`,
-   * `"wave"`, `"noise"`, `"pixelate"`, `"chromatic"`, `"shine"`, `"glow"`.
+   * `"wave"`, `"noise"`, `"pixelate"`, `"chromatic"`, `"shine"`, `"glow"`, and the game
+   * looks `"crt"`, `"scanlines"`, `"dither"`, `"bloom"`, `"paper"`, `"sketch"`, `"posterize"`, `"ink"`.
    * Animate values from an animated style. To switch one off, set its
    * intensity / amount to 0 (adding or removing a type rebuilds the view).
    */
@@ -708,8 +726,25 @@ export type CanvasContext = {
   lineCap: "butt" | "round" | "square";
   lineJoin: "miter" | "round" | "bevel";
   globalAlpha: number;
-  /** "bold 16px", a size, or `{ size, weight }`. */
-  font: string | number | { size?: number; weight?: FontWeight };
+  /**
+   * "bold 16px", a size, or `{ size, weight }`. The built-in pixel font:
+   * "8px pixel" or `{ family: "pixel", size: 8 }` (8 is one canvas unit per
+   * font pixel; use multiples of 8). It has A–Z, 0–9, punctuation and ★ ♥ × • ← → ↑ ↓ ▶ ■.
+   */
+  font: string | number | { size?: number; weight?: FontWeight; family?: "system" | "pixel" };
+  /** Pixel-font text only: a 1-pixel drop shadow / outline in this color (null: none). */
+  textShadow: ColorValue | null;
+  textOutline: ColorValue | null;
+  /**
+   * Hand-drawn: above 0, strokes and fills wobble like pen lines (1 is
+   * natural, 3 scrappy), drawn twice. With `hachure` (a gap, e.g. 5) fills
+   * become pencil hatching at `hachureAngle` degrees. The wobble stays the
+   * same for the same shape; change `sketchSeed` a few times a second to make the lines "boil".
+   */
+  roughness: number;
+  hachure: number;
+  hachureAngle: number;
+  sketchSeed: number;
   textAlign: "start" | "left" | "center" | "end" | "right";
   textBaseline: "top" | "middle" | "alphabetic" | "bottom";
   /** Shadows under what's drawn next (`shadowColor` must be set, as on the web). */
@@ -745,6 +780,16 @@ export type CanvasContext = {
    * or an SF Symbol name, tinted with `fillStyle`.
    */
   drawImage(source: string, x: number, y: number, width: number, height: number): void;
+  /**
+   * A sprite from the canvas's `sprites` prop, top-left at x, y (`anchor: [0.5, 0.5]`
+   * puts its center there). `scale`: canvas units per art pixel. `frame` picks an
+   * animation frame (it wraps, so `Math.floor(time * 8)` loops at 8 fps).
+   */
+  drawSprite(name: string, x: number, y: number, options?: {
+    frame?: number; scale?: number; flipX?: boolean; flipY?: boolean; rotation?: number; alpha?: number; anchor?: [number, number];
+  }): void;
+  /** A tilemap from the `tilemaps` prop, top-left at x, y, drawn as one picture (cheap: draw the level every frame). */
+  drawTilemap(name: string, x?: number, y?: number): void;
   setLineDash(segments: number[]): void;
   save(): void;
   restore(): void;
@@ -773,8 +818,59 @@ export const Canvas = host<
   Modifiers & {
     draw: (ctx: CanvasContext, size: { width: number; height: number }, time: number) => void;
     continuous?: boolean;
+    /**
+     * A game step, a worklet run at a fixed 60 steps a second right before each
+     * draw (it catches up after a slow frame), so the picture always shows the
+     * latest state. Change the game's state in a shared value here (in place:
+     * `game.value.x += vx * dt`) and draw it in `draw`. Makes the canvas continuous.
+     */
+    update?: (dt: number, time: number, size: { width: number; height: number }) => void;
+    /** Stops `update` (a pause menu); `draw` still runs. */
+    paused?: boolean;
+    /**
+     * Draw on a small grid of pixels, scaled up to fit with hard edges: a width
+     * (160: the height follows the view's shape) or [width, height] (letterboxed).
+     * `draw` and `update` get the logical size.
+     */
+    resolution?: number | [number, number];
+    /** Sharp pixel edges (default: on with a `resolution`). Also turns off smoothing of scaled images. */
+    pixelated?: boolean;
+    /** false: images scale with hard edges (pixel art) without a `resolution`. */
+    smoothing?: boolean;
+    /** Pixel-art sprites by name, for `ctx.drawSprite(name, x, y, …)`. */
+    sprites?: Record<string, PixelArt>;
+    /** Levels made of tiles, for `ctx.drawTilemap(name, x, y)`. */
+    tilemaps?: Record<string, Tilemap>;
   }
 >("Canvas");
+
+/**
+ * Pixel art as text: each string is a row, each character a pixel colored by
+ * `palette` ("." and " " are see-through). `palette` is a map
+ * (`{ k: "#000", r: "#e43b44" }`) or a built-in name keyed 0–9, a–f:
+ * "arcade" (16 bright colors: 0 black, 1 navy, 2 plum, 3 green, 4 brown, 5 dark
+ * gray, 6 gray, 7 white, 8 red, 9 orange, a yellow, b lime, c sky, d lavender,
+ * e pink, f peach), "handheld" (four greens, 0 darkest), "pastel", "mono" (0 black … 3 white).
+ * `frames` is a list of pictures for animation.
+ */
+export type PixelArt = { palette: string | Record<string, ColorValue> } & ({ pixels: string[] } | { frames: string[][] });
+
+/**
+ * A level drawn from characters: each `tiles` string a row, `legend` maps a
+ * character to a sprite name (from `sprites`) or a color, `tileSize` the art
+ * pixels per tile (default 8). "." and " " are empty. Keep the same rows in
+ * your game code to test collisions (`tiles[Math.floor(y / 8)][Math.floor(x / 8)]`).
+ */
+export type Tilemap = { tiles: string[]; tileSize?: number; legend: Record<string, string> };
+
+/**
+ * Text in the built-in pixel font, sharp at any size. `size` is the line
+ * height in points (8, 16, 24, 32 stay sharpest). A–Z (lowercase shows as
+ * capitals), 0–9, punctuation and ★ ♥ × • ← → ↑ ↓ ▶ ■. `shadow` or `outline` (colors) make it pop over a game.
+ */
+export const PixelText = host<
+  Modifiers & { text: string; size?: number; color?: ColorValue; shadow?: ColorValue; outline?: ColorValue; align?: "left" | "center" | "right" }
+>("PixelText");
 /**
  * Colors blended smoothly between the points of a grid (iOS 18 mesh
  * gradient): `columns` × `rows` points (default 3 × 3, at most 8 × 8), each

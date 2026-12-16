@@ -8,9 +8,9 @@ enum Synth {
     static let rate = 44_100.0
 
     static let effects = ["tap", "click", "pop", "bubble", "coin", "jump", "laser", "explosion", "hit", "powerUp",
-                          "success", "error", "whoosh", "tick", "bell", "notify", "kick", "snare", "hat", "clap"]
+                          "success", "error", "whoosh", "tick", "bell", "notify", "kick", "snare", "hat", "clap"] + chipEffects
     static let ambients = ["white", "pink", "brown", "rain", "ocean", "wind", "fire"]
-    static let instruments = ["piano", "sine", "square", "triangle", "saw", "pluck", "bell", "organ", "bass", "marimba", "drums"]
+    static let instruments = ["piano", "sine", "square", "pulse", "triangle", "saw", "noise", "pluck", "bell", "organ", "bass", "marimba", "drums"]
 
     /// A sound effect by name (nil: no such effect).
     static func effect(_ name: String) -> [Float]? {
@@ -73,7 +73,7 @@ enum Synth {
         case "kick", "snare", "hat", "clap":
             return drum(name, volume: 0.8)
         default:
-            return nil
+            return chipEffect(name)
         }
     }
 
@@ -133,6 +133,17 @@ enum Synth {
             return sustained(f, held: held, volume: v * 0.25) { p in square(p / (2 * .pi)) }
         case "saw":
             return sustained(f, held: held, volume: v * 0.25) { p in saw(p / (2 * .pi)) }
+        case "pulse":
+            // A 25% pulse: the thin, bright lead of 8-bit music.
+            return sustained(f, held: held, volume: v * 0.22) { p in (p / (2 * .pi)).truncatingRemainder(dividingBy: 1) < 0.25 ? 1 : -1 }
+        case "noise":
+            var rng = Noise(seed: UInt64(f))
+            var hold = 0.0, phase = 0.0
+            return sustained(f, held: held, volume: v * 0.3) { _ in
+                phase += f * 2 / rate
+                if phase >= 1 { phase -= floor(phase); hold = rng.next() }
+                return hold
+            }
         case "triangle":
             return sustained(f, held: held, volume: v * 0.5) { p in triangle(p / (2 * .pi)) }
         default:

@@ -222,6 +222,10 @@ struct NodeView: View {
             Scene3DHost(node: node)
         case "Scene2D":
             Scene2DHost(node: node)
+        case "VirtualPad":
+            VirtualPadHost(node: node)
+        case "PixelText":
+            PixelTextHost(node: node)
         case "DrawingCanvas":
             DrawingHost(node: node)
         case "ParticleView":

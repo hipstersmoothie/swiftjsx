@@ -2,7 +2,7 @@
 //
 // A function is a worklet if its body starts with a "worklet" directive, or if
 // it's a callback of useAnimatedStyle(), useDerivedValue() or
-// useAnimatedReaction(), or `<Canvas draw>` (markAutoWorklets gives those the
+// useAnimatedReaction() or useFrameCallback(), or `<Canvas draw>` / `<Canvas update>` (markAutoWorklets gives those the
 // directive before the React Compiler runs; this pass runs after it). Each one
 // becomes
 //
@@ -20,9 +20,9 @@ import { transformSync } from "esbuild";
 const generate = generatorModule.default ?? generatorModule;
 
 /** Hooks whose callbacks (all function arguments) are worklets. */
-const AUTO_WORKLET_CALLEES = new Set(["useAnimatedStyle", "useDerivedValue", "useAnimatedReaction"]);
+const AUTO_WORKLET_CALLEES = new Set(["useAnimatedStyle", "useDerivedValue", "useAnimatedReaction", "useFrameCallback"]);
 /** JSX props that are worklets: `<Canvas draw={(ctx) => …}>`. */
-const AUTO_WORKLET_PROPS = { Canvas: new Set(["draw"]) };
+const AUTO_WORKLET_PROPS = { Canvas: new Set(["draw", "update"]) };
 
 /**
  * Runs before the React Compiler: gives callbacks that are worklets by

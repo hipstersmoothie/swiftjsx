@@ -22,8 +22,8 @@ export {
 } from "./native";
 export {
   useSharedValue, makeMutable, useAnimatedStyle, withSpring, withTiming, withDecay, withDelay, withSequence, withRepeat,
-  cancelAnimation, useDerivedValue, useAnimatedReaction, runOnJS,
-  type SharedValue, type AnimatedStyle, type AnimatableProps, type SpringConfig, type TimingConfig,
+  cancelAnimation, useDerivedValue, useAnimatedReaction, runOnJS, useFrameCallback,
+  type SharedValue, type FrameInfo, type AnimatedStyle, type AnimatableProps, type SpringConfig, type TimingConfig,
 } from "./worklets";
 export { Sheet, Alert, ConfirmationDialog } from "./presentations";
 export { AnimatePresence, type AnimatePresenceProps } from "./presence";
@@ -58,15 +58,16 @@ export { defineShareTarget, type SharedItem, type ShareHandler } from "./share";
 export { defineToggles, type ToggleDefinition } from "./toggles";
 export { defineBackground, type BackgroundHandler } from "./background";
 export {
-  playSound, preloadSounds, stopAllSounds, playNotes, playNote, music, useMusic,
+  playSound, preloadSounds, stopAllSounds, playNotes, playNote, music, useMusic, playSfx, useSong, playSong,
   useMicrophone, startRecording, stopRecording, useRecorder, useSpeechRecognition,
-  type SoundEffect, type AmbientSound, type SoundSource, type Instrument, type PlayOptions, type Playing, type Note, type MicrophoneReading,
+  type SoundEffect, type AmbientSound, type SoundSource, type Instrument, type PlayOptions, type Playing, type Note, type MicrophoneReading, type Sfx, type Song,
 } from "./audio";
 export {
   ai, useAIAvailability, recognizeText, scanBarcodes, classifyImage, detectFaces, removeBackground,
   type AIAvailability, type GenerateOptions, type Schema, type Chat, type ImageRegion,
 } from "./intelligence";
-export { Scene2D, Sprite, Shape2D, Label2D, Particles2D, Group2D, type Vec2, type Physics2D, type Contact2D } from "./scene2d";
+export { useGamepad, VirtualPad, type Gamepad, type GamepadButton } from "./gamepad";
+export { Scene2D, Sprite, Shape2D, Label2D, Particles2D, Group2D, TileMap2D, type Vec2, type Physics2D, type Contact2D } from "./scene2d";
 export { filterImage, pickFiles, pickFile, exportFile, DrawingCanvas, type ImageFilter, type PickedFile, type DrawingTool } from "./creative";
 export { ParticleView, celebrate, Lottie, type ParticlePreset } from "./flair";
 export { useRoom, useSharedState, useRoomMessages, type Room, type RoomPeer, type RoomStatus, type RoomOptions } from "./multiplayer";

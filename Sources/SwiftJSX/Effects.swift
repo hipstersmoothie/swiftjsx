@@ -21,7 +21,8 @@ enum EffectShaders {
     }()
 
     /// The effect types, in the order they're applied (distortions first, glow last).
-    static let order = ["wave", "ripple", "pixelate", "chromatic", "noise", "holographic", "shine", "glow"]
+    static let order = ["wave", "ripple", "pixelate", "chromatic", "noise", "holographic", "shine",
+                        "sketch", "posterize", "ink", "dither", "paper", "bloom", "crt", "scanlines", "glow"]
 }
 
 /// `effect={{ type, … }}` or a list of them: shader effects drawn over the
@@ -36,6 +37,10 @@ enum EffectShaders {
 /// - pixelate `{ size: 8 }`, chromatic `{ offset: 4, animated }`
 /// - shine `{ duration: 2.5, width: 0.15, intensity: 0.6 }`: a sweeping highlight
 /// - glow `{ color, radius: 12, intensity: 0.8, pulse }`
+/// - Game looks: crt `{ curvature: 1, scanlines: 0.35, spacing: 3, vignette: 0.6, aberration: 1.2, animated }`,
+///   scanlines `{ intensity: 0.3, spacing: 3 }`, dither `{ size: 2, levels: 4, colors: [up to 4] }`,
+///   bloom `{ radius: 10, intensity: 0.8, threshold: 0.55 }`, paper `{ amount: 0.8, tint }`,
+///   sketch `{ amount: 1.5, fps: 8, scale: 4 }`, posterize `{ levels: 5 }`, ink `{ thickness: 1.5, strength: 1, color }`
 ///
 /// Each type is applied at most once, in a fixed order. Adding or removing a
 /// type rebuilds the view underneath (text fields lose focus): to switch an
@@ -84,6 +89,10 @@ struct EffectModifier: ViewModifier {
                 if spec["animated"] as? Bool ?? (type != "chromatic") { return true }
             case "glow":
                 if spec["pulse"] as? Bool == true { return true }
+            case "sketch":
+                if (spec["fps"] as? NSNumber)?.doubleValue ?? 8 > 0 { return true }
+            case "crt":
+                if spec["animated"] as? Bool == true { return true }
             default: break
             }
         }
@@ -165,6 +174,7 @@ private struct EffectStack: ViewModifier {
                     content.colorEffect(lib.fxShine(.float2(proxy.size), .float(progress), .float(width), .float(intensity)))
                 }
             }
+            .modifier(LookStack(specs: specs, time: time))
             .apply(specs["glow"]) { view, spec in
                 let glow = color(spec["color"]) ?? .white
                 var intensity = number("glow", "intensity", 0.8)
@@ -235,5 +245,68 @@ struct MeshGradientHost: View {
             if r > 0 && r < rows - 1 { q.y += cellY * Float(cos(time * 0.7 + seed * 1.3)) }
             return q
         }
+    }
+}
+
+/// The game looks (see EffectModifier), applied after the others.
+private struct LookStack: ViewModifier {
+    let specs: [String: [String: Any]]
+    let time: Double
+
+    func number(_ type: String, _ key: String, _ fallback: Double) -> Double {
+        (specs[type]?[key] as? NSNumber).map { $0.doubleValue } ?? fallback
+    }
+
+    func shaderColor(_ value: Any?, _ fallback: Color) -> Shader.Argument {
+        .color(color(value) ?? fallback)
+    }
+
+    func body(content: Content) -> some View {
+        let library = EffectShaders.library
+        let t = Float(time.truncatingRemainder(dividingBy: 3600))
+        content
+            .apply(specs["sketch"].flatMap { _ in library }) { view, lib in
+                let amount = number("sketch", "amount", 1.5)
+                return view.distortionEffect(lib.fxSketch(.float(t), .float(amount), .float(number("sketch", "fps", 8)), .float(number("sketch", "scale", 4))),
+                                             maxSampleOffset: CGSize(width: amount * 2, height: amount * 2))
+            }
+            .apply(specs["posterize"].flatMap { _ in library }) { view, lib in
+                view.colorEffect(lib.fxPosterize(.float(number("posterize", "levels", 5))))
+            }
+            .apply(specs["ink"].flatMap { _ in library }) { view, lib in
+                let thickness = number("ink", "thickness", 1.5)
+                return view.layerEffect(lib.fxInk(.float(thickness), .float(number("ink", "strength", 1)), shaderColor(specs["ink"]?["color"], .black)),
+                                        maxSampleOffset: CGSize(width: thickness, height: thickness))
+            }
+            .apply(specs["dither"].flatMap { _ in library }) { view, lib in
+                let colors = (specs["dither"]?["colors"] as? [Any] ?? []).prefix(4).compactMap { color($0) }
+                let padded = colors + Array(repeating: colors.last ?? .black, count: max(0, 4 - colors.count))
+                return view.colorEffect(lib.fxDither(.float(number("dither", "size", 2)), .float(number("dither", "levels", 4)),
+                                                     .float(Double(colors.count >= 2 ? colors.count : 0)),
+                                                     .color(padded[0]), .color(padded[1]), .color(padded[2]), .color(padded[3])))
+            }
+            .apply(specs["paper"].flatMap { _ in library }) { view, lib in
+                view.colorEffect(lib.fxPaper(.float(number("paper", "amount", 0.8)), shaderColor(specs["paper"]?["tint"], Color(red: 1, green: 0.96, blue: 0.88))))
+            }
+            .apply(specs["bloom"].flatMap { _ in library }) { view, lib in
+                let radius = number("bloom", "radius", 10)
+                return view.layerEffect(lib.fxBloom(.float(radius), .float(number("bloom", "intensity", 0.8)), .float(number("bloom", "threshold", 0.55))),
+                                        maxSampleOffset: CGSize(width: radius, height: radius))
+            }
+            .apply((specs["crt"] ?? specs["scanlines"]).flatMap { _ in library }) { view, lib in
+                let crt = specs["crt"] != nil
+                let type = crt ? "crt" : "scanlines"
+                let curvature = crt ? number(type, "curvature", 1) : 0
+                let scan = number(type, crt ? "scanlines" : "intensity", crt ? 0.35 : 0.3)
+                let spacing = number(type, "spacing", 3)
+                let vignette = crt ? number(type, "vignette", 0.6) : 0
+                let aberration = crt ? number(type, "aberration", 1.2) : 0
+                let animated = specs[type]?["animated"] as? Bool == true
+                return view.visualEffect { content, proxy in
+                    content.layerEffect(lib.fxCRT(.float2(proxy.size), .float(curvature), .float(scan), .float(spacing), .float(vignette),
+                                                  .float(aberration), .float(animated ? t : 0)),
+                                        maxSampleOffset: CGSize(width: proxy.size.width * 0.1 + aberration, height: proxy.size.height * 0.1))
+                }
+            }
     }
 }

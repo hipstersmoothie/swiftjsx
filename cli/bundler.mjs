@@ -69,7 +69,7 @@ export const useRuntimeModules = {
  *    useMemo/useCallback/memo by hand.
  *  - react-refresh (app code only): registers components with React Refresh.
  */
-const WORKLET_HINT = /worklet|useAnimatedStyle|useDerivedValue|useAnimatedReaction|<Canvas/;
+const WORKLET_HINT = /worklet|useAnimatedStyle|useDerivedValue|useAnimatedReaction|useFrameCallback|<Canvas/;
 
 export function babel({ refresh, dev = true, worklets = false }) {
   return {

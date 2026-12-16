@@ -35,6 +35,10 @@ final class WorkletRuntime {
     private let callJS: (Int, [Any]) -> Void
     private let syncToJS: ([String: Any]) -> Void
     private let report: (String) -> Void
+    /// Fire-and-forget host commands worklets may run in place (sounds: `playSound` in a game loop).
+    var command: ((String, [String: Any]) -> Void)?
+    /// Native game input (`useGamepad`), read by worklets through `__host.gamepad(id)`.
+    var gamepad: ((Int) -> [String: Any]?)?
     /// Animations of the steps the last flush applied ("none" if unanimated), for tests.
     private(set) var lastSteps: [String] = []
     /// Steps animations while any is running.
@@ -64,10 +68,18 @@ final class WorkletRuntime {
             return ["width": size.width, "height": size.height]
         }
         host.setObject(measure, forKeyedSubscript: "measureText" as NSString)
+        // Sounds from a worklet (a game loop): played now, on main, no trip through React.
+        let relay = Relay()
+        let command: @convention(block) (String, JSValue) -> Void = { name, args in
+            let dictionary = args.toDictionary() as? [String: Any] ?? [:]
+            MainActor.assumeIsolated { relay.runtime?.command?(name, dictionary) }
+        }
+        host.setObject(command, forKeyedSubscript: "command" as NSString)
         context.setObject(host, forKeyedSubscript: "__host" as NSString)
         api = context.evaluateScript(Self.prelude)!
 
         ticker.onFrame = { [weak self] now in self?.frame(now) }
+        relay.runtime = self
 
         context.exceptionHandler = { _, exception in
             let message = exception?.toString() ?? "unknown error"
@@ -98,6 +110,8 @@ final class WorkletRuntime {
 
     func removeStyle(_ node: Node) {
         api.invokeMethod("removeStyle", withArguments: [node.id])
+        canvasWorklets["\(node.id):draw"] = nil
+        canvasWorklets["\(node.id):update"] = nil
         handlers = handlers.filter { !$0.key.hasPrefix("\(node.id):") }
     }
 
@@ -152,9 +166,31 @@ final class WorkletRuntime {
     /// The drawing commands of a `<Canvas draw>` worklet at this size (see
     /// CanvasHost). The canvas redraws when shared values it read change.
     func draw(_ node: Node, size: CGSize, time: Double) -> [Any] {
-        guard let worklet = node.props["draw"] as? [String: Any], worklet["__worklet"] != nil else { return [] }
-        let result = api.invokeMethod("draw", withArguments: [node.id, worklet, size.width, size.height, time])
+        guard prepare(node, "draw") else { return [] }
+        let result = api.invokeMethod("draw", withArguments: [node.id, size.width, size.height, time])
         return result?.toArray() ?? []
+    }
+
+    /// Runs a `<Canvas update>` worklet `steps` times (a fixed 1/60 s step each), before a draw.
+    func update(_ node: Node, steps: Int, dt: Double, time: Double, size: CGSize) {
+        guard steps > 0, prepare(node, "update") else { return }
+        api.invokeMethod("update", withArguments: [node.id, steps, dt, time, size.width, size.height])
+        flush()
+    }
+
+    /// Versions of the canvas worklets compiled per node, so an unchanged one isn't sent again each frame.
+    private var canvasWorklets: [String: Int] = [:]
+
+    /// Compiles the node's `prop` worklet if it changed since last time; false if it has none.
+    private func prepare(_ node: Node, _ prop: String) -> Bool {
+        guard let worklet = node.props[prop] as? [String: Any], worklet["__worklet"] != nil else { return false }
+        let key = "\(node.id):\(prop)"
+        let version = node.version(prop) + 1
+        if canvasWorklets[key] != version {
+            canvasWorklets[key] = version
+            api.invokeMethod("setCanvas", withArguments: [node.id, prop, worklet])
+        }
+        return true
     }
 
     // MARK: Frames
@@ -199,6 +235,12 @@ final class WorkletRuntime {
             callJS(id, call.dropFirst().first as? [Any] ?? [])
         }
     }
+}
+
+/// Lets blocks made in `WorkletRuntime.init` reach it once it exists.
+@MainActor
+private final class Relay {
+    weak var runtime: WorkletRuntime?
 }
 
 /// Calls `onFrame(time)` every display frame while started (a display link on

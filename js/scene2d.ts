@@ -10,7 +10,7 @@
 // body's `position` places it (again whenever the prop changes).
 
 import type { FC, ReactNode, Ref } from "react";
-import type { ColorValue, Modifiers } from "./components";
+import type { ColorValue, Modifiers, PixelArt } from "./components";
 import type { HostInstance } from "./renderer";
 import type { AnimatedStyle } from "./worklets";
 
@@ -86,6 +86,24 @@ export const Scene2D = host<
     paused?: boolean;
     /** Physics speed (0.5 is slow motion). */
     speed?: number;
+    /** Points per art pixel for `art` sprites and tilemaps without a `size` (default 3). */
+    pixelScale?: number;
+    /**
+     * Screen shake: a new value shakes the camera (`shake={hits}`), or
+     * `{ trigger, amount: 8, duration: 0.3 }` (points, seconds).
+     */
+    shake?: number | string | { trigger: number | string; amount?: number; duration?: number };
+    /** Hit-stop: a new value freezes physics for a beat (`{ trigger, duration: 0.07 }`), so a big hit lands. */
+    hitStop?: number | string | { trigger: number | string; duration?: number };
+    /**
+     * A shader over the whole scene: "crt" (curved glass, scanlines, color
+     * fringes), "scanlines", "pixelate" (`size` points per pixel), "dither"
+     * (`levels`, `size`), or `{ type, …numbers }` with the same options as the `effect` of that name.
+     */
+    post?: "crt" | "scanlines" | "pixelate" | "dither" | {
+      type: "crt" | "scanlines" | "pixelate" | "dither";
+      curvature?: number; scanlines?: number; spacing?: number; vignette?: number; aberration?: number; intensity?: number; size?: number; levels?: number;
+    };
     /** A tap on empty space (sprites with their own onTap get theirs). */
     onTap?: (at: { x: number; y: number }) => void;
     /** Every touch: "began", "moved", "ended" at a point in the scene (aiming, steering, drawing). */
@@ -98,7 +116,36 @@ export const Scene2D = host<
  * (`systemImage` + `color`) or an `image` URL (its host in "network").
  * `size` is one number or [width, height] (default 40).
  */
-export const Sprite = host<Sprite2DBase & { emoji?: string; systemImage?: string; image?: string; color?: ColorValue; size?: number | Vec2 }>("Sprite");
+export const Sprite = host<Sprite2DBase & {
+  emoji?: string; systemImage?: string; image?: string; color?: ColorValue; size?: number | Vec2;
+  /**
+   * Pixel art (rows of characters and a palette, see `PixelArt`), drawn
+   * sharp at the scene's `pixelScale` unless `size` is set. With `frames`,
+   * `frame` shows one, or `fps` loops them (in `frameOrder`, e.g. [0, 1, 2, 1]).
+   */
+  art?: PixelArt;
+  frame?: number;
+  fps?: number;
+  /** The order frames play in with `fps` (default all of them). */
+  frameOrder?: number[];
+  /** Mirrored left-right (facing the other way). */
+  flipX?: boolean;
+  /**
+   * A character moved by the game input (`<VirtualPad>`, arrow keys / WASD,
+   * game controllers) every frame, with no React renders:
+   * - "platformer": runs left/right, A jumps (with coyote time, a jump buffer and short hops when A is let go early).
+   * - "topdown": moves in 8 directions, no gravity.
+   * Options: `speed` (points/s), `jump` (points/s up), `acceleration`, `airControl` 0…1,
+   * `jumpSound` (a sound name, null for none), `flip` (faces where it moves; default true),
+   * `enabled`, and `animations` ({ idle, run, jump, fall }: frame lists of its `art`).
+   * It gets an upright dynamic body unless `physics` says otherwise.
+   */
+  control?: "platformer" | "topdown" | {
+    mode?: "platformer" | "topdown"; speed?: number; jump?: number; acceleration?: number; airControl?: number; maxFall?: number;
+    coyoteTime?: number; jumpBuffer?: number; jumpSound?: string | null; flip?: boolean; enabled?: boolean; fps?: number;
+    animations?: Partial<Record<"idle" | "run" | "jump" | "fall", number[]>>;
+  };
+}>("Sprite");
 
 /**
  * A shape: "rect" (`size` [w, h], `cornerRadius`), "circle" (`size` or
@@ -119,7 +166,11 @@ export const Shape2D = host<
 >("Shape2D");
 
 /** Text in the scene (a score over the action), centered on its position. */
-export const Label2D = host<Sprite2DBase & { text: string; fontSize?: number; color?: ColorValue; fontWeight?: "regular" | "bold" | "heavy" }>("Label2D");
+export const Label2D = host<Sprite2DBase & {
+  text: string; fontSize?: number; color?: ColorValue; fontWeight?: "regular" | "bold" | "heavy";
+  /** "pixel": the built-in pixel font (`fontSize` 8, 16, 24… stay sharp), with an optional `shadow` color. */
+  font?: "system" | "pixel"; shadow?: ColorValue | boolean;
+}>("Label2D");
 
 /**
  * Particles: `preset` "sparkles", "confetti", "fire", "smoke", "snow",
@@ -141,8 +192,29 @@ export const Particles2D = host<
     spread?: Vec2;
     emitting?: boolean;
     burst?: number;
+    /** Hard square particles (8-bit sparks and debris) instead of soft dots. */
+    pixel?: boolean;
   }
 >("Particles2D");
+
+/**
+ * A level made of tiles: `tiles` rows of characters, `legend` mapping each to
+ * a color or `{ art, color, solid, sensor, name, bounce, friction }`. Solid
+ * tiles are walls and floors for physics (and controllers); sensor tiles
+ * (spikes, water, a goal) report `onContact` with their `name`. Its
+ * `position` is its top-left corner. `tileSize` in points (default: the art's
+ * width × the scene's `pixelScale`).
+ */
+export const TileMap2D = host<{
+  tiles: string[];
+  legend: Record<string, ColorValue | { art?: PixelArt; color?: ColorValue; solid?: boolean; sensor?: boolean; name?: string; bounce?: number; friction?: number }>;
+  tileSize?: number;
+  position?: Vec2;
+  zIndex?: number;
+  opacity?: number;
+  visible?: boolean;
+  name?: string;
+}>("TileMap2D");
 
 /** Moves, turns and scales its children together. */
 export const Group2D = host<Sprite2DBase & { children?: ReactNode }>("Group2D");

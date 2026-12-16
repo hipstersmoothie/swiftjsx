@@ -263,6 +263,52 @@ export function useAnimatedReaction<T>(prepare: () => T, react: (current: T, pre
   }, [id, prepare, react]);
 }
 
+// MARK: Frame callbacks (a game loop)
+
+/** What a frame callback gets each display frame. Times in milliseconds, like Reanimated; `dt` in seconds. */
+export type FrameInfo = {
+  /** Now, in ms (monotonic). */
+  timestamp: number;
+  /** Since the last frame, in ms (null on the first). */
+  timeSincePreviousFrame: number | null;
+  /** Since this callback started, in ms. */
+  timeSinceFirstFrame: number;
+  /** Seconds since the last frame, clamped to 1/20 s so a hitch doesn't teleport things. */
+  dt: number;
+};
+
+/**
+ * Calls `callback` every display frame (60 or 120 times a second) on the main
+ * thread: a game loop that never waits for React. It's a worklet
+ * automatically: read input and move things by writing shared values (keep the
+ * game's state in one with an object, and change its fields in place:
+ * `game.value.x += speed * dt`, which canvases and animated styles see without
+ * a copy). Tell React about events with `runOnJS(fn)(…)`.
+ *
+ * Returns `setActive(bool)` to pause and resume it (`autostart` false starts it paused).
+ */
+export function useFrameCallback(callback: (frame: FrameInfo) => void, autostart = true): { setActive(active: boolean): void; readonly isActive: boolean; readonly callbackId: number } {
+  const [id] = useState(newReactionId);
+  const [control] = useState(() => {
+    const state = { active: autostart };
+    return {
+      state,
+      setActive(active: boolean) {
+        state.active = active;
+        send({ type: "frameActive", id, active });
+      },
+      get isActive() { return state.active; },
+      callbackId: id,
+    };
+  });
+  if (!(callback as WorkletFunction).__worklet) throw new Error("useFrameCallback: the callback wasn't compiled as a worklet.");
+  useEffect(() => {
+    send({ type: "frame", id, worklet: serializeWorkletProp(callback, retained), active: control.state.active });
+  }, [id, callback]);
+  useEffect(() => () => send({ type: "unframe", id }), [id]);
+  return control;
+}
+
 // MARK: Animated styles
 
 /** Props an animated style can set: the modifiers, minus handlers and refs. */

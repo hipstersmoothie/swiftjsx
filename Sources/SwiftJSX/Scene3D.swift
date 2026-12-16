@@ -78,6 +78,83 @@ final class SceneModel {
     /// Turntable angle in radians, and degrees per second it turns by itself.
     var turn: Float = 0
     var autoRotate: Float = 0
+
+    /// Entities by their `name` prop (camera follow, contacts).
+    private(set) var names: [String: Int] = [:]
+    /// `camera.follow`: the entity the camera chases, from `offset`, with `lag` seconds of smoothing.
+    private var follow: (name: String, offset: SIMD3<Float>, lookAhead: SIMD3<Float>, lag: Float)?
+    private var followEye: SIMD3<Float>?, followAt: SIMD3<Float> = .zero
+    private var cameraKey: String?
+    private var lastShake = ""
+    private var shakeAmount: Float = 0, shakeDecay: Float = 0
+
+    /// Applies the `camera` prop when it changes (position/target/fov), or starts following.
+    private func applyCamera(_ node: Node) {
+        let spec = node.dict("camera") ?? [:]
+        let key = Self.key(node.prop("camera"))
+        guard key != cameraKey else { return }
+        cameraKey = key
+        camera.camera.fieldOfViewInDegrees = float(spec["fov"]) ?? 50
+        if let name = spec["follow"] as? String {
+            let lag = float(spec["lag"]) ?? 0.12
+            follow = (name, vector(spec["offset"]) ?? [0, 2, 5], vector(spec["lookAhead"]) ?? .zero, max(0, lag))
+        } else {
+            follow = nil
+            followEye = nil
+            orbitTarget = vector(spec["target"]) ?? .zero
+            setOrbit(from: vector(spec["position"]) ?? [0, 1, 3])
+        }
+    }
+
+    /// Every frame: the turntable spin, the follow camera, screen shake.
+    func frame(_ dt: Float) {
+        if autoRotate != 0 {
+            turn += autoRotate * .pi / 180 * dt
+            root.orientation = simd_quatf(angle: turn, axis: [0, 1, 0])
+        }
+        var shake = SIMD3<Float>.zero
+        if shakeAmount > 0.0005 {
+            shake = SIMD3<Float>(.random(in: -1...1), .random(in: -1...1), .random(in: -1...1)) * shakeAmount
+            shakeAmount = max(0, shakeAmount - shakeDecay * dt)
+        }
+        if let follow, let id = names[follow.name], let target = entries[id]?.entity {
+            let at = target.position(relativeTo: nil) + follow.lookAhead
+            let eye = target.position(relativeTo: nil) + follow.offset
+            let t: Float = follow.lag <= 0 ? 1 : 1 - exp(-dt / follow.lag)
+            if let last = followEye {
+                followEye = last + (eye - last) * t
+                followAt += (at - followAt) * t
+            } else {
+                followEye = eye
+                followAt = at
+            }
+            camera.look(at: followAt + shake, from: followEye! + shake, relativeTo: nil)
+        } else if shakeDecay > 0 {
+            // Shaking the orbit camera (and putting it back once it settles).
+            if shake == .zero { shakeDecay = 0 }
+            let offset = SIMD3<Float>(sin(azimuth) * cos(elevation), sin(elevation), cos(azimuth) * cos(elevation)) * distance
+            camera.look(at: orbitTarget + shake, from: orbitTarget + offset + shake, relativeTo: nil)
+        }
+    }
+
+    /// `onContact` on either entity of a collision that just began.
+    private var recentContacts: [String: TimeInterval] = [:]
+    func contact(_ a: Entity, _ b: Entity, impulse: Float) {
+        guard let runtime, let idA = nodeID(for: a), let idB = nodeID(for: b), idA != idB else { return }
+        // RealityKit can report a pair more than once as it begins touching.
+        let pair = "\(min(idA, idB))-\(max(idA, idB))", now = Date.timeIntervalSinceReferenceDate
+        if let last = recentContacts[pair], now - last < 0.25 { return }
+        recentContacts[pair] = now
+        if recentContacts.count > 200 { recentContacts = recentContacts.filter { now - $0.value < 1 } }
+        for (me, other) in [(idA, idB), (idB, idA)] {
+            guard let target = runtime.tree.node(me), target.prop("onContact") != nil else { continue }
+            let otherNode = runtime.tree.node(other)
+            var info: [String: Any] = ["impulse": Double(impulse)]
+            if let name = otherNode?.string("name") { info["other"] = name }
+            if let p = entries[other]?.entity.position(relativeTo: root) { info["position"] = [p.x, p.y, p.z].map(Double.init) }
+            runtime.fire(target, "onContact", info)
+        }
+    }
     /// USDZ models still downloading.
     private(set) var loadingModels = 0
     /// Syncs done, for tests and measuring.
@@ -140,6 +217,7 @@ final class SceneModel {
 
     /// Keeps the per-frame subscription (turntable spin) alive.
     var subscription: EventSubscription?
+    var contacts: EventSubscription?
 
     // MARK: Following the nodes
 
@@ -150,6 +228,7 @@ final class SceneModel {
         syncs += 1
         withObservationTracking {
             var seen: Set<Int> = []
+            names = [:]
             apply(children: node.children, to: root, seen: &seen)
             for (id, entry) in entries where !seen.contains(id) {
                 entry.entity.removeFromParent()
@@ -176,6 +255,19 @@ final class SceneModel {
 
     private func applyScene(_ node: Node) {
         autoRotate = Float(node.double("autoRotate") ?? 0)
+        if !node.bool("ar") { applyCamera(node) }
+        // Juice: a new `shake` value shakes the camera.
+        let shake = node.prop("shake")
+        let shakeTrigger = (shake as? [String: Any])?["trigger"] ?? shake
+        let shakeKey = Self.key(shakeTrigger)
+        if shakeKey != lastShake {
+            if !lastShake.isEmpty, shakeTrigger != nil, !(shakeTrigger is NSNull) {
+                let spec = shake as? [String: Any] ?? [:]
+                shakeAmount = float(spec["amount"]) ?? 0.08
+                shakeDecay = shakeAmount / max(0.05, float(spec["duration"]) ?? 0.3)
+            }
+            lastShake = shakeKey
+        }
         let environment = node.string("environment") ?? "studio"
         if environment != environmentName {
             environmentName = environment
@@ -191,6 +283,7 @@ final class SceneModel {
     private func apply(children: [Node], to parent: Entity, seen: inout Set<Int>) {
         for child in children where Self.entityTypes.contains(child.type) {
             seen.insert(child.id)
+            if let name = child.string("name") { names[name] = child.id }
             let entry = entries[child.id] ?? make(child)
             if entry.entity.parent !== parent { parent.addChild(entry.entity) }
             update(entry, child)
@@ -249,7 +342,7 @@ final class SceneModel {
             }
         }
         entity.isEnabled = (node.prop("visible") as? Bool) ?? true
-        let physicsKey = Self.key(node.prop("physics"), node.prop("onTap"), node.prop("onDrag"))
+        let physicsKey = Self.key(node.prop("physics"), node.prop("onTap"), node.prop("onDrag"), node.prop("onContact") != nil)
         if physicsKey != entry.physicsKey {
             entry.physicsKey = physicsKey
             applyPhysics(entry, node)
@@ -387,14 +480,18 @@ final class SceneModel {
         let entity = entry.entity
         let spec: [String: Any] = (node.prop("physics") as? String).map { ["mode": $0] } ?? node.dict("physics") ?? [:]
         let interactive = node.prop("onTap") != nil || node.prop("onDrag") != nil
+        let contacts = node.prop("onContact") != nil
         let mode = spec["mode"] as? String
-        guard mode != nil || interactive else {
+        guard mode != nil || interactive || contacts else {
             entity.components.remove(PhysicsBodyComponent.self)
             entity.components.remove(CollisionComponent.self)
             return
         }
         if let shape = collisionShape(entry, node) {
-            entity.components.set(CollisionComponent(shapes: [shape]))
+            // `sensor`: a trigger that physics bodies pass through (still reporting contacts).
+            // (Two triggers never report each other, so `onContact` alone gets a default shape.)
+            let trigger = spec["sensor"] as? Bool ?? false
+            entity.components.set(CollisionComponent(shapes: [shape], mode: trigger ? .trigger : .default))
         }
         if interactive { entity.components.set(InputTargetComponent()) }
         guard let mode else {
@@ -446,6 +543,15 @@ final class SceneModel {
             if let torque { motion.angularVelocity += torque / max(mass, 0.001) }
             entity.components.set(motion)
         }
+        return true
+    }
+
+    /// `ref.current.setVelocity([x, y, z])` (meters/second) on a dynamic or kinematic body.
+    func setVelocity(_ id: Int, _ velocity: SIMD3<Float>) -> Bool {
+        guard let entity = entries[id]?.entity, entity.components[PhysicsBodyComponent.self] != nil else { return false }
+        var motion = entity.components[PhysicsMotionComponent.self] ?? PhysicsMotionComponent()
+        motion.linearVelocity = velocity
+        entity.components.set(motion)
         return true
     }
 
@@ -810,23 +916,22 @@ struct Scene3DHost: View {
         model.onEnvironment = { [weak tick = environmentLoaded] in tick?.count += 1 }
         let spec = node.dict("camera") ?? [:]
         let camera = model.camera
-        camera.camera.fieldOfViewInDegrees = float(spec["fov"]) ?? 50
         let target = vector(spec["target"]) ?? .zero
-        model.orbitTarget = target
-        model.setOrbit(from: vector(spec["position"]) ?? [0, 1, 3])
         content.add(camera)
         content.add(model.root)
         let pivot = Entity()
         pivot.position = target
         content.add(pivot)
         content.cameraTarget = pivot
-        // Turntable spin.
-        // Weak: the model keeps the subscription.
+        // Turntable spin, the follow camera, shake. Weak: the model keeps the subscriptions.
         model.subscription = content.subscribe(to: SceneEvents.Update.self, on: nil, componentType: nil) { [weak model] event in
             MainActor.assumeIsolated {
-                guard let model, model.autoRotate != 0 else { return }
-                model.turn += model.autoRotate * .pi / 180 * Float(event.deltaTime)
-                model.root.orientation = simd_quatf(angle: model.turn, axis: [0, 1, 0])
+                model?.frame(Float(min(event.deltaTime, 0.05)))
+            }
+        }
+        model.contacts = content.subscribe(to: CollisionEvents.Began.self, on: nil, componentType: nil) { [weak model] event in
+            MainActor.assumeIsolated {
+                model?.contact(event.entityA, event.entityB, impulse: event.impulse)
             }
         }
         model.attach(node, runtime: runtime)

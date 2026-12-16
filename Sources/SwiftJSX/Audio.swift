@@ -198,6 +198,12 @@ final class AudioDriver {
     func clip(_ source: String) async throws -> Clip {
         if let cached = clips[source] { return cached }
         if let effect = Synth.effect(source) { return remember(source, Clip(mono: effect)) }
+        if source.hasPrefix("sfx:") || source.hasPrefix("song:") {
+            guard let samples = await Task.detached(operation: { Synth.generated(source) }).value else {
+                throw AudioError(message: "Couldn't read that \(source.hasPrefix("sfx:") ? "sound effect" : "song")")
+            }
+            return remember(source, Clip(mono: samples))
+        }
         if let ambient = Synth.ambient(source) { return remember(source, Clip(mono: ambient)) }
         guard let url = URL(string: source), let scheme = url.scheme?.lowercased(), ["http", "https", "data"].contains(scheme) else {
             throw AudioError(message: "Unknown sound \"\(source.prefix(60))\": use a built-in (\(Synth.effects.joined(separator: ", ")); ambient: \(Synth.ambients.joined(separator: ", "))), an https URL or a recording's data: URL")

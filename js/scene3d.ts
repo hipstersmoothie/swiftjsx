@@ -36,12 +36,19 @@ export type Material3D = {
 /** "dynamic" falls and bounces, "static" never moves (floors, walls), "kinematic" moves only when you move it. */
 export type Physics3D =
   | "dynamic" | "static" | "kinematic"
-  | { mode: "dynamic" | "static" | "kinematic"; mass?: number; friction?: number; restitution?: number; linearDamping?: number; angularDamping?: number };
+  | { mode: "dynamic" | "static" | "kinematic"; mass?: number; friction?: number; restitution?: number; linearDamping?: number; angularDamping?: number;
+      /** Reports contacts but blocks nothing. */
+      sensor?: boolean };
 
 /** Where an entity is, as `onTap` and `ref.current.getTransform()` report it. */
 export type Transform3D = { position: Vec3; rotation: Vec3 };
 
+/** What `onContact` reports: the other entity's `name`, how hard they hit (newton-seconds), where the other one is. */
+export type Contact3D = { other?: string; impulse: number; position?: Vec3 };
+
 type Entity3D = {
+  /** A name the camera can `follow` and other entities' `onContact` reports. */
+  name?: string;
   position?: Vec3;
   /** Degrees around x, y, z. */
   rotation?: Vec3;
@@ -50,6 +57,13 @@ type Entity3D = {
   lookAt?: Vec3;
   visible?: boolean;
   physics?: Physics3D;
+  /**
+   * Bumping into another entity (each collision, once, as it begins). It works
+   * without `physics` too: entities you move yourself (`animatedStyle`, a runner's
+   * obstacles and pickups) report touching each other. `physics={{ mode: "static",
+   * sensor: true }}` lets falling bodies pass through while still reporting them.
+   */
+  onContact?: (contact: Contact3D) => void;
   /** A tap on it (with where it is now). */
   onTap?: (at: Transform3D) => void;
   /** Dragging on it: the finger's movement in points (`onDragEnd` adds velocityX/Y). */
@@ -57,7 +71,7 @@ type Entity3D = {
   onDragEnd?: (drag: { x: number; y: number; velocityX: number; velocityY: number }) => void;
   /** Per-frame position/rotation/scale/material from shared values (useAnimatedStyle). */
   animatedStyle?: AnimatedStyle;
-  /** `applyImpulse([x, y, z])` (a push, for dynamic physics) and `getTransform()`. */
+  /** `applyImpulse([x, y, z])` (a push, for dynamic physics), `setVelocity([x, y, z])` and `getTransform()`. */
   ref?: Ref<HostInstance>;
 };
 
@@ -70,8 +84,15 @@ type Mesh3D = Entity3D & { material?: Material3D };
 export const Scene3D = host<
   Omit<Modifiers, "background"> & {
     children?: ReactNode;
-    /** Where the camera starts and what it looks at (default from [0, 1, 3] at the origin); `fov` in degrees. */
-    camera?: { position?: Vec3; target?: Vec3; fov?: number };
+    /**
+     * Where the camera is and what it looks at (default from [0, 1, 3] at the
+     * origin); `fov` in degrees. A new value moves it. `follow` an entity's
+     * `name` to chase it from `offset` (default [0, 2, 5]) looking at it plus
+     * `lookAhead`, with `lag` seconds of smoothing (default 0.12; 0 is rigid).
+     */
+    camera?: { position?: Vec3; target?: Vec3; fov?: number; follow?: string; offset?: Vec3; lookAhead?: Vec3; lag?: number };
+    /** Camera shake: a new value shakes it (`shake={hits}`), or `{ trigger, amount: 0.08, duration: 0.3 }` (meters, seconds). */
+    shake?: number | string | { trigger: number | string; amount?: number; duration?: number };
     /** "orbit" (drag to circle, pinch to zoom; the default), "turntable" (drag spins the scene), "none". */
     controls?: "orbit" | "turntable" | "none";
     /** Spins the scene this many degrees per second (a product turntable). */

@@ -353,7 +353,29 @@ extension WorkletRuntime {
         running.set(id, animator(d, from, velocity));
       }
       let lastSync = 0;
+      // useFrameCallback: id -> { fn, active, first, last }. A callback's errors
+      // are reported once and switch it off, so a broken game loop doesn't spam.
+      const frameCallbacks = new Map();
+      const activeFrames = () => { for (const f of frameCallbacks.values()) if (f.active) return true; return false; };
+      function runFrameCallbacks(now) {
+        for (const [id, f] of [...frameCallbacks]) {
+          if (!f.active || frameCallbacks.get(id) !== f) continue;
+          const ms = now * 1000;
+          if (f.first === null) f.first = ms;
+          const since = f.last === null ? null : ms - f.last;
+          f.last = ms;
+          const dt = since === null ? 1 / 60 : Math.min(Math.max(since / 1000, 0), 0.05);
+          try {
+            f.fn({ timestamp: ms, timeSincePreviousFrame: since, timeSinceFirstFrame: ms - f.first, dt });
+          } catch (e) {
+            f.active = false;
+            __host.log("useFrameCallback stopped: " + (e && e.stack ? e.message + "\n" + e.stack : e));
+            throw e;
+          }
+        }
+      }
       function frame(now) {
+        runFrameCallbacks(now);
         // Ids first: callbacks may start new animations.
         for (const [id, anim] of [...running]) {
           if (running.get(id) !== anim) continue;
@@ -386,7 +408,22 @@ extension WorkletRuntime {
         cancelAnimation: (value) => cancel(value.__shared),
         runOnJS: (fn) => fn.__runOnJS ?? fn,
         haptic: (kind) => __host.haptic(kind),
+        playSound: (source, options = {}) => sound("soundPlay", { ...options, source }),
+        playNotes: (notes, options = {}) => sound("notesPlay", { ...options, notes }),
+        playNote: (note, options = {}) => sound("notesPlay", { ...options, notes: [{ note, duration: options.duration }] }),
+        playSfx: (spec = {}) => sound("soundPlay", { volume: spec.volume, pan: spec.pan, source: "sfx:" + JSON.stringify(spec) }),
       };
+      // Worklet sounds get their own (negative) ids, so stop() and setVolume() find them.
+      let nextSound = -1;
+      function sound(command, args) {
+        const id = nextSound--;
+        __host.command(command, { ...args, id });
+        return {
+          stop: () => __host.command("soundStop", { id }),
+          setVolume: (volume) => __host.command("soundVolume", { id, volume }),
+          finished: null,
+        };
+      }
       /** A SwiftUI-style spec ("bouncy", { type: "easeOut", duration }) as an animation. */
       function fromSpec(spec) {
         const s = typeof spec === "string" ? { type: spec } : spec ?? {};
@@ -501,8 +538,9 @@ extension WorkletRuntime {
         const commands = [];
         let path = [];
         const state = { fillStyle: "black", strokeStyle: "black", lineWidth: 1, lineCap: "butt", lineJoin: "miter",
-          globalAlpha: 1, font: 12, fontWeight: "regular", textAlign: "start", textBaseline: "alphabetic", dash: [],
-          shadowColor: "transparent", shadowBlur: 0, shadowOffsetX: 0, shadowOffsetY: 0, globalCompositeOperation: "source-over" };
+          globalAlpha: 1, font: 12, fontWeight: "regular", fontFamily: "system", textAlign: "start", textBaseline: "alphabetic", dash: [],
+          shadowColor: "transparent", shadowBlur: 0, shadowOffsetX: 0, shadowOffsetY: 0, globalCompositeOperation: "source-over",
+          textShadow: null, textOutline: null, roughness: 0, hachure: 0, hachureAngle: -41, sketchSeed: 1 };
         const stack = [];
         const style = (s) => (s && typeof s === "object" && s.__gradient ? { gradient: s.__gradient } : s);
         /** Shadow and blend mode for one drawing command (the last element), or null. */
@@ -526,21 +564,50 @@ extension WorkletRuntime {
           roundRect(x, y, w, h, r = 0) { path.push("RR", x, y, w, h, typeof r === "number" ? r : r?.[0] ?? 0); },
           circle(x, y, r) { path.push("E", x - r, y - r, r * 2, r * 2); },
           closePath() { path.push("Z"); },
-          fill(s) { commands.push(["fill", path.slice(), style(s ?? state.fillStyle), state.globalAlpha, fx()]); },
+          fill(s) {
+            if (state.roughness > 0) return sketchFill(path, style(s ?? state.fillStyle));
+            commands.push(["fill", path.slice(), style(s ?? state.fillStyle), state.globalAlpha, fx()]);
+          },
           stroke(s) {
+            if (state.roughness > 0) return sketchStroke(path, style(s ?? state.strokeStyle));
             commands.push(["stroke", path.slice(), style(s ?? state.strokeStyle), state.globalAlpha, state.lineWidth, state.lineCap, state.lineJoin, state.dash.slice(), fx()]);
           },
           clip() { commands.push(["clip", path.slice()]); },
-          fillRect(x, y, w, h) { commands.push(["fill", ["R", x, y, w, h], style(state.fillStyle), state.globalAlpha, fx()]); },
+          fillRect(x, y, w, h) {
+            if (state.roughness > 0) return sketchFill(["R", x, y, w, h], style(state.fillStyle));
+            commands.push(["fill", ["R", x, y, w, h], style(state.fillStyle), state.globalAlpha, fx()]);
+          },
           strokeRect(x, y, w, h) {
+            if (state.roughness > 0) return sketchStroke(["R", x, y, w, h], style(state.strokeStyle));
             commands.push(["stroke", ["R", x, y, w, h], style(state.strokeStyle), state.globalAlpha, state.lineWidth, state.lineCap, state.lineJoin, state.dash.slice(), fx()]);
           },
+          /**
+           * A sprite from the canvas's `sprites` prop, its top-left at x, y (or `anchor: [0.5, 0.5]` for its
+           * center), `scale` art pixels per canvas unit, `frame` (wraps), `flipX`, `flipY`, `rotation` radians, `alpha`.
+           */
+          drawSprite(name, x, y, o = {}) {
+            const a = o.anchor ?? [0, 0];
+            commands.push(["sprite", String(name), Math.floor(o.frame ?? 0), x, y, o.scale ?? 1, o.flipX ? 1 : 0, o.flipY ? 1 : 0,
+              o.rotation ?? 0, (o.alpha ?? 1) * state.globalAlpha, a[0], a[1], fx()]);
+          },
+          /** A tilemap from the `tilemaps` prop, its top-left at x, y (drawn as one picture: fast). */
+          drawTilemap(name, x = 0, y = 0) { commands.push(["tilemap", String(name), x, y, state.globalAlpha, fx()]); },
           clearRect(x, y, w, h) { commands.push(["clear", x, y, w, h]); },
           fillText(text, x, y) {
+            if (state.fontFamily === "pixel") {
+              commands.push(["ptext", String(text), x, y, state.fillStyle, state.globalAlpha, state.font, state.textAlign, state.textBaseline,
+                state.textShadow, state.textOutline, fx()]);
+              return;
+            }
             commands.push(["text", String(text), x, y, style(state.fillStyle), state.globalAlpha, state.font, state.fontWeight, state.textAlign, state.textBaseline, fx()]);
           },
           /** `{ width, height }` of a line of text in the current font. */
           measureText(text) {
+            if (state.fontFamily === "pixel") {
+              const lines = String(text).split("\n");
+              const unit = state.font / 8;
+              return { width: (Math.max(...lines.map((l) => [...l].length)) * 6 - 1) * unit, height: (lines.length * 8 - 1) * unit };
+            }
             return __host.measureText(String(text), state.font, state.fontWeight);
           },
           /**
@@ -568,17 +635,103 @@ extension WorkletRuntime {
             return { __gradient: g, addColorStop(offset, color) { g.stops.push([offset, color]); } };
           },
         };
+        // Hand-drawn strokes and fills (ctx.roughness > 0): each path becomes wobbly
+        // polylines drawn twice, fills get a scribbled outline and `hachure` hatching.
+        // The wobble is the same every frame for the same shape and `sketchSeed`
+        // (change the seed a few times a second for "boiling" lines).
+        function rand(seed) {
+          let t = (seed * 2654435761) >>> 0;
+          return () => { t += 0x6D2B79F5; let r = Math.imul(t ^ (t >>> 15), 1 | t); r ^= r + Math.imul(r ^ (r >>> 7), 61 | r); return ((r ^ (r >>> 14)) >>> 0) / 4294967296; };
+        }
+        function flatten(p) {
+          const subs = []; let cur = null, i = 0, last = [0, 0], start = [0, 0];
+          const n = () => p[i++];
+          const add = (x, y) => { if (!cur) { cur = [[last[0], last[1]]]; subs.push(cur); } cur.push([x, y]); last = [x, y]; };
+          const ellipse = (x, y, w, h) => { cur = null; const cx = x + w / 2, cy = y + h / 2; const pts = [];
+            for (let k = 0; k <= 24; k++) { const a = (k / 24) * Math.PI * 2; pts.push([cx + Math.cos(a) * w / 2, cy + Math.sin(a) * h / 2]); }
+            subs.push(pts); };
+          while (i < p.length) {
+            const op = p[i++];
+            if (op === "M") { const x = n(), y = n(); cur = [[x, y]]; subs.push(cur); last = start = [x, y]; }
+            else if (op === "L") add(n(), n());
+            else if (op === "Q") { const cx = n(), cy = n(), x = n(), y = n(), [x0, y0] = last;
+              for (let k = 1; k <= 8; k++) { const t = k / 8, u = 1 - t; add(u * u * x0 + 2 * u * t * cx + t * t * x, u * u * y0 + 2 * u * t * cy + t * t * y); } }
+            else if (op === "C") { const ax = n(), ay = n(), bx = n(), by = n(), x = n(), y = n(), [x0, y0] = last;
+              for (let k = 1; k <= 10; k++) { const t = k / 10, u = 1 - t;
+                add(u * u * u * x0 + 3 * u * u * t * ax + 3 * u * t * t * bx + t * t * t * x, u * u * u * y0 + 3 * u * u * t * ay + 3 * u * t * t * by + t * t * t * y); } }
+            else if (op === "A") { const cx = n(), cy = n(), r = n(), a0 = n(), a1 = n(), ccw = n();
+              let sweep = a1 - a0; if (ccw && sweep > 0) sweep -= Math.PI * 2; if (!ccw && sweep < 0) sweep += Math.PI * 2;
+              const steps = Math.max(4, Math.ceil(Math.abs(sweep) / 0.3));
+              for (let k = 0; k <= steps; k++) { const a = a0 + sweep * k / steps; const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+                if (k === 0 && !cur) { cur = [[x, y]]; subs.push(cur); last = [x, y]; } else add(x, y); } }
+            else if (op === "E") ellipse(n(), n(), n(), n());
+            else if (op === "R" || op === "RR") { const x = n(), y = n(), w = n(), h = n(); if (op === "RR") n();
+              subs.push([[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]]); cur = null; }
+            else if (op === "Z") { if (cur) cur.push([start[0], start[1]]); cur = null; }
+          }
+          return subs.filter((s) => s.length > 1);
+        }
+        function wobble(pts, r, rough) {
+          const out = [];
+          for (let k = 0; k < pts.length - 1; k++) {
+            const [x0, y0] = pts[k], [x1, y1] = pts[k + 1];
+            const len = Math.hypot(x1 - x0, y1 - y0);
+            const parts = Math.max(1, Math.min(8, Math.round(len / 18)));
+            // A slight bow in each segment, like a hand's arc.
+            const bow = (r() - 0.5) * Math.min(len * 0.06, 3) * rough;
+            const nx = len ? -(y1 - y0) / len : 0, ny = len ? (x1 - x0) / len : 0;
+            for (let j = k === 0 ? 0 : 1; j <= parts; j++) {
+              const t = j / parts, b = Math.sin(t * Math.PI) * bow;
+              out.push(x0 + (x1 - x0) * t + nx * b + (r() - 0.5) * rough * 1.6, y0 + (y1 - y0) * t + ny * b + (r() - 0.5) * rough * 1.6);
+            }
+          }
+          const path = [];
+          for (let k = 0; k < out.length; k += 2) path.push(k === 0 ? "M" : "L", out[k], out[k + 1]);
+          return path;
+        }
+        const seedOf = (p) => { let h = state.sketchSeed * 7919; for (let k = 0; k < p.length; k++) { const v = p[k]; if (typeof v === "number") h = (h * 31 + Math.round(v * 4)) | 0; } return h; };
+        function sketchStroke(p, s) {
+          const r = rand(seedOf(p)), rough = state.roughness;
+          for (const sub of flatten(p)) for (let pass = 0; pass < 2; pass++) {
+            commands.push(["stroke", wobble(sub, r, rough), s, state.globalAlpha * (pass ? 0.8 : 1), state.lineWidth * (pass ? 0.8 : 1),
+              "round", "round", [], fx()]);
+          }
+        }
+        function sketchFill(p, s) {
+          const r = rand(seedOf(p) + 1), rough = state.roughness, subs = flatten(p);
+          if (state.hachure > 0) {
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            for (const sub of subs) for (const [x, y] of sub) { minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y); }
+            commands.push(["save"]);
+            commands.push(["clip", p.slice()]);
+            const a = state.hachureAngle * Math.PI / 180, gap = state.hachure, d = Math.hypot(maxX - minX, maxY - minY);
+            const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2, ca = Math.cos(a), sa = Math.sin(a);
+            for (let o = -d / 2; o <= d / 2; o += gap) {
+              const line = [[cx + ca * -d / 2 - sa * o, cy + sa * -d / 2 + ca * o], [cx + ca * d / 2 - sa * o, cy + sa * d / 2 + ca * o]];
+              commands.push(["stroke", wobble(line, r, rough * 0.6), s, state.globalAlpha, Math.max(1, state.lineWidth * 0.7), "round", "round", [], fx()]);
+            }
+            commands.push(["restore"]);
+          } else {
+            const shape = [];
+            for (const sub of subs) { const w = wobble(sub, r, rough * 0.5); w.push("Z"); shape.push(...w); }
+            commands.push(["fill", shape, s, state.globalAlpha, fx()]);
+          }
+        }
         for (const key of ["fillStyle", "strokeStyle", "lineWidth", "lineCap", "lineJoin", "globalAlpha", "textAlign", "textBaseline",
-          "shadowColor", "shadowBlur", "shadowOffsetX", "shadowOffsetY", "globalCompositeOperation"]) {
+          "shadowColor", "shadowBlur", "shadowOffsetX", "shadowOffsetY", "globalCompositeOperation",
+          "textShadow", "textOutline", "roughness", "hachure", "hachureAngle", "sketchSeed"]) {
           Object.defineProperty(ctx, key, { get: () => state[key], set: (v) => { state[key] = v; }, enumerable: true });
         }
-        // "bold 16px", 16, or { size, weight }.
+        // "bold 16px", 16, { size, weight }, or the pixel font: "8px pixel", { family: "pixel", size: 8 }.
         Object.defineProperty(ctx, "font", {
-          get: () => `${state.fontWeight} ${state.font}px`,
+          get: () => `${state.fontWeight} ${state.font}px${state.fontFamily === "pixel" ? " pixel" : ""}`,
           set: (v) => {
-            if (typeof v === "number") state.font = v;
-            else if (v && typeof v === "object") { state.font = v.size ?? state.font; state.fontWeight = v.weight ?? state.fontWeight; }
+            if (typeof v === "number") { state.font = v; state.fontFamily = "system"; }
+            else if (v && typeof v === "object") {
+              state.font = v.size ?? state.font; state.fontWeight = v.weight ?? state.fontWeight; state.fontFamily = v.family === "pixel" ? "pixel" : "system";
+            }
             else {
+              state.fontFamily = /\bpixel\b/.test(String(v)) ? "pixel" : "system";
               const size = /(\d+(?:\.\d+)?)px/.exec(String(v));
               if (size) state.font = Number(size[1]);
               const weight = /\b(ultraLight|thin|light|regular|medium|semibold|bold|heavy|black|\d00)\b/.exec(String(v));
@@ -598,17 +751,26 @@ extension WorkletRuntime {
           return evaluate(node);
         },
         removeStyle,
+        /** A canvas's `draw` or `update` worklet, compiled (Swift sends it again only when the prop changes). */
+        setCanvas(node, prop, w) {
+          const c = canvases.get(node) ?? { fn: null, update: null, deps: new Set() };
+          if (prop === "update") c.update = compile(w.__worklet); else c.fn = compile(w.__worklet);
+          canvases.set(node, c);
+        },
         /** The commands for a canvas, recording which shared values it read. */
-        draw(node, w, width, height, time) {
-          let c = canvases.get(node);
-          const key = JSON.stringify(w);
-          if (!c || c.key !== key) {
-            c = { key, fn: compile(w.__worklet), deps: new Set() };
-            canvases.set(node, c);
-          }
+        draw(node, width, height, time) {
+          const c = canvases.get(node);
+          if (!c || !c.fn) return [];
           const ctx = context();
           tracked(c.deps, () => c.fn(ctx, { width, height }, time));
           return ctx.commands;
+        },
+        /** A canvas's game step, `steps` times at `dt` seconds each. */
+        update(node, steps, dt, time, width, height) {
+          const c = canvases.get(node);
+          if (!c || !c.update) return;
+          const size = { width, height };
+          for (let i = 0; i < steps; i++) c.update(dt, time - (steps - 1 - i) * dt, size);
         },
         message(m) {
           switch (m.type) {
@@ -627,6 +789,20 @@ extension WorkletRuntime {
               break;
             case "unreact":
               reactions.delete(m.id);
+              break;
+            case "frame": {
+              const was = frameCallbacks.get(m.id);
+              frameCallbacks.set(m.id, { fn: compile(m.worklet.__worklet), active: m.active !== false,
+                first: was ? was.first : null, last: was ? was.last : null });
+              break;
+            }
+            case "frameActive": {
+              const f = frameCallbacks.get(m.id);
+              if (f) { f.active = !!m.active; if (!f.active) f.last = null; }
+              break;
+            }
+            case "unframe":
+              frameCallbacks.delete(m.id);
               break;
             case "cancel":
               cancel(m.id);
@@ -693,7 +869,7 @@ extension WorkletRuntime {
           const values = {};
           for (const [id, v] of toJS) values[id] = v;
           toJS.clear();
-          return { styles: out, values, calls: calls.splice(0), canvases: redraw, animating: running.size > 0 };
+          return { styles: out, values, calls: calls.splice(0), canvases: redraw, animating: running.size > 0 || activeFrames() };
         },
       };
     })()

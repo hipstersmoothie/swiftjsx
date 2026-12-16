@@ -242,7 +242,7 @@
                       });
                       return value;
                     },
-                    useEffect: function useEffect13(create) {
+                    useEffect: function useEffect14(create) {
                       nextHook();
                       hookLog.push({
                         displayName: null,
@@ -315,7 +315,7 @@
                       return [initialArg, function() {
                       }];
                     },
-                    useRef: function useRef11(initialValue) {
+                    useRef: function useRef12(initialValue) {
                       var hook = nextHook();
                       initialValue = null !== hook ? hook.memoizedState : {
                         current: initialValue
@@ -15803,7 +15803,7 @@
                 if (hook == null) {
                   return;
                 }
-                var _ref = options || {}, _ref$host = _ref.host, host8 = _ref$host === void 0 ? "localhost" : _ref$host, nativeStyleEditorValidAttributes = _ref.nativeStyleEditorValidAttributes, _ref$path = _ref.path, path = _ref$path === void 0 ? "" : _ref$path, _ref$useHttps = _ref.useHttps, useHttps = _ref$useHttps === void 0 ? false : _ref$useHttps, _ref$port = _ref.port, port = _ref$port === void 0 ? 8097 : _ref$port, websocket = _ref.websocket, _ref$resolveRNStyle = _ref.resolveRNStyle, resolveRNStyle = _ref$resolveRNStyle === void 0 ? null : _ref$resolveRNStyle, _ref$retryConnectionD = _ref.retryConnectionDelay, retryConnectionDelay = _ref$retryConnectionD === void 0 ? 2e3 : _ref$retryConnectionD, _ref$isAppActive = _ref.isAppActive, isAppActive = _ref$isAppActive === void 0 ? function() {
+                var _ref = options || {}, _ref$host = _ref.host, host9 = _ref$host === void 0 ? "localhost" : _ref$host, nativeStyleEditorValidAttributes = _ref.nativeStyleEditorValidAttributes, _ref$path = _ref.path, path = _ref$path === void 0 ? "" : _ref$path, _ref$useHttps = _ref.useHttps, useHttps = _ref$useHttps === void 0 ? false : _ref$useHttps, _ref$port = _ref.port, port = _ref$port === void 0 ? 8097 : _ref$port, websocket = _ref.websocket, _ref$resolveRNStyle = _ref.resolveRNStyle, resolveRNStyle = _ref$resolveRNStyle === void 0 ? null : _ref$resolveRNStyle, _ref$retryConnectionD = _ref.retryConnectionDelay, retryConnectionDelay = _ref$retryConnectionD === void 0 ? 2e3 : _ref$retryConnectionD, _ref$isAppActive = _ref.isAppActive, isAppActive = _ref$isAppActive === void 0 ? function() {
                   return true;
                 } : _ref$isAppActive, onSettingsUpdated = _ref.onSettingsUpdated, _ref$isReloadAndProfi = _ref.isReloadAndProfileSupported, isReloadAndProfileSupported = _ref$isReloadAndProfi === void 0 ? getIsReloadAndProfileSupported() : _ref$isReloadAndProfi, isProfiling = _ref.isProfiling, onReloadAndProfile2 = _ref.onReloadAndProfile, onReloadAndProfileFlagsReset2 = _ref.onReloadAndProfileFlagsReset;
                 var protocol = useHttps ? "wss" : "ws";
@@ -15829,7 +15829,7 @@
                   }
                 }
                 var messageListeners = [];
-                var uri = protocol + "://" + host8 + ":" + port + prefixedPath;
+                var uri = protocol + "://" + host9 + ":" + port + prefixedPath;
                 var ws = websocket ? websocket : new window.WebSocket(uri);
                 ws.onclose = handleClose;
                 ws.onerror = handleFailed;
@@ -34922,11 +34922,11 @@ Content-Type: ${value.type || "application/octet-stream"}\r
   var import_react_devtools_core = __toESM(require_backend(), 1);
   (0, import_react_devtools_core.initialize)();
   var connected = false;
-  globalThis.__swiftjsx_connectDevTools = (host8, port = 8097) => {
+  globalThis.__swiftjsx_connectDevTools = (host9, port = 8097) => {
     if (connected) return;
     connected = true;
     (0, import_react_devtools_core.connectToDevTools)({
-      host: host8,
+      host: host9,
       port,
       retryConnectionDelay: 3e3
     });
@@ -35032,6 +35032,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     Path: () => Path,
     Picker: () => Picker,
     PickerHost: () => PickerHost,
+    PixelText: () => PixelText,
     Plane: () => Plane,
     PointMark: () => PointMark,
     Polyline: () => Polyline,
@@ -35068,12 +35069,14 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     Text3D: () => Text3D,
     TextEditor: () => TextEditor,
     TextField: () => TextField,
+    TileMap2D: () => TileMap2D,
     TimePicker: () => TimePicker,
     Toggle: () => Toggle,
     ToolbarItem: () => ToolbarItem,
     VStack: () => VStack,
     Video: () => Video,
     VirtualList: () => VirtualList,
+    VirtualPad: () => VirtualPad,
     WebView: () => WebView,
     WidgetButton: () => WidgetButton,
     ZStack: () => ZStack,
@@ -35128,6 +35131,8 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     playHaptics: () => playHaptics,
     playNote: () => playNote,
     playNotes: () => playNotes,
+    playSfx: () => playSfx,
+    playSong: () => playSong,
     playSound: () => playSound,
     prefetchImage: () => prefetchImage,
     preloadSounds: () => preloadSounds,
@@ -35163,6 +35168,8 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     useDerivedValue: () => useDerivedValue,
     useDeviceMotion: () => useDeviceMotion,
     useEnvironment: () => useEnvironment,
+    useFrameCallback: () => useFrameCallback,
+    useGamepad: () => useGamepad,
     useGeolocation: () => useGeolocation,
     useGroup: () => useGroup,
     useKeepAwake: () => useKeepAwake,
@@ -35181,6 +35188,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     useSearchableItems: () => useSearchableItems,
     useSharedState: () => useSharedState,
     useSharedValue: () => useSharedValue,
+    useSong: () => useSong,
     useSpeechRecognition: () => useSpeechRecognition,
     useSyncStatus: () => useSyncStatus,
     useToday: () => useToday,
@@ -35248,11 +35256,11 @@ Content-Type: ${value.type || "application/octet-stream"}\r
   }
   function useSharedValue(initial) {
     const $ = (0, import_compiler_runtime.c)(6);
-    if ($[0] !== "0169407c717fecedaab9fa0a1f1a3409328ac65e657b0eb842d2813024b23acf") {
+    if ($[0] !== "7c45b11a5228485135fc34d7d87bbacc5b304084bf39653768861cb0658d120e") {
       for (let $i = 0; $i < 6; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "0169407c717fecedaab9fa0a1f1a3409328ac65e657b0eb842d2813024b23acf";
+      $[0] = "7c45b11a5228485135fc34d7d87bbacc5b304084bf39653768861cb0658d120e";
     }
     let t0;
     if ($[1] !== initial) {
@@ -35391,11 +35399,11 @@ Content-Type: ${value.type || "application/octet-stream"}\r
   var newReactionId = () => nextReaction++;
   function useDerivedValue(fn) {
     const $ = (0, import_compiler_runtime.c)(7);
-    if ($[0] !== "0169407c717fecedaab9fa0a1f1a3409328ac65e657b0eb842d2813024b23acf") {
+    if ($[0] !== "7c45b11a5228485135fc34d7d87bbacc5b304084bf39653768861cb0658d120e") {
       for (let $i = 0; $i < 7; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "0169407c717fecedaab9fa0a1f1a3409328ac65e657b0eb842d2813024b23acf";
+      $[0] = "7c45b11a5228485135fc34d7d87bbacc5b304084bf39653768861cb0658d120e";
     }
     const shared = useSharedValue(void 0);
     const worklet = fn;
@@ -35431,11 +35439,11 @@ Content-Type: ${value.type || "application/octet-stream"}\r
   }
   function useAnimatedReaction(prepare, react) {
     const $ = (0, import_compiler_runtime.c)(6);
-    if ($[0] !== "0169407c717fecedaab9fa0a1f1a3409328ac65e657b0eb842d2813024b23acf") {
+    if ($[0] !== "7c45b11a5228485135fc34d7d87bbacc5b304084bf39653768861cb0658d120e") {
       for (let $i = 0; $i < 6; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "0169407c717fecedaab9fa0a1f1a3409328ac65e657b0eb842d2813024b23acf";
+      $[0] = "7c45b11a5228485135fc34d7d87bbacc5b304084bf39653768861cb0658d120e";
     }
     const [id] = (0, import_react.useState)(newReactionId);
     if (!prepare.__worklet || !react.__worklet) {
@@ -35467,6 +35475,43 @@ Content-Type: ${value.type || "application/octet-stream"}\r
       t1 = $[5];
     }
     (0, import_react.useEffect)(t0, t1);
+  }
+  function useFrameCallback(callback, autostart = true) {
+    const [id] = (0, import_react.useState)(newReactionId);
+    const [control] = (0, import_react.useState)(() => {
+      const state2 = {
+        active: autostart
+      };
+      return {
+        state: state2,
+        setActive(active) {
+          state2.active = active;
+          send({
+            type: "frameActive",
+            id,
+            active
+          });
+        },
+        get isActive() {
+          return state2.active;
+        },
+        callbackId: id
+      };
+    });
+    if (!callback.__worklet) throw new Error("useFrameCallback: the callback wasn't compiled as a worklet.");
+    (0, import_react.useEffect)(() => {
+      send({
+        type: "frame",
+        id,
+        worklet: serializeWorkletProp(callback, retained),
+        active: control.state.active
+      });
+    }, [id, callback]);
+    (0, import_react.useEffect)(() => () => send({
+      type: "unframe",
+      id
+    }), [id]);
+    return control;
   }
   function useAnimatedStyle(fn) {
     if (!fn.__worklet) {
@@ -35649,9 +35694,12 @@ Content-Type: ${value.type || "application/octet-stream"}\r
         velocity
       }, 0);
     }
-    /** 2D sprites only: sets its velocity (points/second, y down): steering, stopping. */
+    /**
+     * Sets a physics body's velocity: a 2D sprite's `[x, y]` (points/second, y
+     * down), or a 3D entity's `[x, y, z]` (meters/second): steering, stopping.
+     */
     setVelocity(velocity) {
-      __native.command(this.id, "setVelocity2D", {
+      __native.command(this.id, velocity.length === 3 ? "setVelocity3D" : "setVelocity2D", {
         velocity
       }, 0);
     }
@@ -36142,6 +36190,7 @@ ${e.stack}` : String(e);
   var Path = host("Path");
   var ContentUnavailable = host("ContentUnavailable");
   var Canvas = host("Canvas");
+  var PixelText = host("PixelText");
   var MeshGradient = host("MeshGradient");
   var Polyline = host("Polyline");
   var Rectangle = host("Rectangle");
@@ -40672,6 +40721,55 @@ ${error.stack}` : String(error));
       note
     }], options);
   }
+  function playSfx(spec) {
+    return playing("soundPlay", {
+      volume: spec.volume,
+      pan: spec.pan,
+      source: "sfx:" + JSON.stringify(spec)
+    });
+  }
+  function useSong(song, t0) {
+    const $ = (0, import_compiler_runtime17.c)(5);
+    if ($[0] !== "246a57b75a91783b00492f03ab733e0aa48ac06bdb43959ddc5783518e3d7e30") {
+      for (let $i = 0; $i < 5; $i += 1) {
+        $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
+      }
+      $[0] = "246a57b75a91783b00492f03ab733e0aa48ac06bdb43959ddc5783518e3d7e30";
+    }
+    let t1;
+    if ($[1] !== t0) {
+      t1 = t0 === void 0 ? {} : t0;
+      $[1] = t0;
+      $[2] = t1;
+    } else {
+      t1 = $[2];
+    }
+    const options = t1;
+    let t2;
+    if ($[3] !== options) {
+      t2 = {
+        fade: 0.3,
+        ...options
+      };
+      $[3] = options;
+      $[4] = t2;
+    } else {
+      t2 = $[4];
+    }
+    useMusic(song ? "song:" + JSON.stringify(song) : null, t2);
+  }
+  function playSong(song, options = {}) {
+    return playing("soundPlay", {
+      ...options,
+      source: "song:" + JSON.stringify({
+        ...song,
+        loop: false
+      })
+    });
+  }
+  for (const [fn, name] of [[playSound, "playSound"], [playNotes, "playNotes"], [playNote, "playNote"], [playSfx, "playSfx"]]) {
+    fn.__builtin = name;
+  }
   var music = {
     play(source, options = {}) {
       return nativeCall("musicPlay", {
@@ -40723,11 +40821,11 @@ ${error.stack}` : String(error));
   };
   function useMicrophone(t0) {
     const $ = (0, import_compiler_runtime17.c)(10);
-    if ($[0] !== "dd9c0f631318a8c164cd9cbe620b721b97635598d328760439c82328c613cb9e") {
+    if ($[0] !== "246a57b75a91783b00492f03ab733e0aa48ac06bdb43959ddc5783518e3d7e30") {
       for (let $i = 0; $i < 10; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "dd9c0f631318a8c164cd9cbe620b721b97635598d328760439c82328c613cb9e";
+      $[0] = "246a57b75a91783b00492f03ab733e0aa48ac06bdb43959ddc5783518e3d7e30";
     }
     let t1;
     if ($[1] !== t0) {
@@ -40793,11 +40891,11 @@ ${error.stack}` : String(error));
   }
   function useRecorder() {
     const $ = (0, import_compiler_runtime17.c)(11);
-    if ($[0] !== "dd9c0f631318a8c164cd9cbe620b721b97635598d328760439c82328c613cb9e") {
+    if ($[0] !== "246a57b75a91783b00492f03ab733e0aa48ac06bdb43959ddc5783518e3d7e30") {
       for (let $i = 0; $i < 11; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "dd9c0f631318a8c164cd9cbe620b721b97635598d328760439c82328c613cb9e";
+      $[0] = "246a57b75a91783b00492f03ab733e0aa48ac06bdb43959ddc5783518e3d7e30";
     }
     const [recording, setRecording] = (0, import_react17.useState)(false);
     const [seconds, setSeconds] = (0, import_react17.useState)(0);
@@ -41090,17 +41188,52 @@ ${error.stack}` : String(error));
     });
   }
 
-  // js/scene2d.ts
+  // js/gamepad.ts
+  var import_react19 = __toESM(require_react(), 1);
+  var idle = {
+    x: 0,
+    y: 0,
+    aimX: 0,
+    aimY: 0,
+    aiming: false,
+    a: false,
+    b: false,
+    start: false,
+    source: null
+  };
+  function useGamepad(options = {}) {
+    const pad = useSharedValue(idle);
+    const onPress = (0, import_react19.useRef)(options.onPress);
+    onPress.current = options.onPress;
+    (0, import_react19.useEffect)(() => {
+      void nativeCall("gamepadStart", {
+        id: pad.__shared
+      });
+      const off = listen("gamepad:press", (button) => onPress.current?.(button));
+      return () => {
+        off();
+        void nativeCall("gamepadStop", {
+          id: pad.__shared
+        });
+      };
+    }, [pad]);
+    return pad;
+  }
   var host5 = (tag) => tag;
-  var Scene2D = host5("Scene2D");
-  var Sprite = host5("Sprite");
-  var Shape2D = host5("Shape2D");
-  var Label2D = host5("Label2D");
-  var Particles2D = host5("Particles2D");
-  var Group2D = host5("Group2D");
+  var VirtualPad = host5("VirtualPad");
+
+  // js/scene2d.ts
+  var host6 = (tag) => tag;
+  var Scene2D = host6("Scene2D");
+  var Sprite = host6("Sprite");
+  var Shape2D = host6("Shape2D");
+  var Label2D = host6("Label2D");
+  var Particles2D = host6("Particles2D");
+  var TileMap2D = host6("TileMap2D");
+  var Group2D = host6("Group2D");
 
   // js/creative.ts
-  var host6 = (tag) => tag;
+  var host7 = (tag) => tag;
   function filterImage(uri, filters, options = {}) {
     return nativeCall("filterImage", {
       ...options,
@@ -41120,14 +41253,14 @@ ${error.stack}` : String(error));
   function exportFile(file) {
     return nativeCall("exportFile", file);
   }
-  var DrawingCanvas = host6("DrawingCanvas");
+  var DrawingCanvas = host7("DrawingCanvas");
 
   // js/flair.tsx
   var import_compiler_runtime19 = __toESM(require_compiler_runtime(), 1);
-  var import_react19 = __toESM(require_react(), 1);
+  var import_react20 = __toESM(require_react(), 1);
   var import_jsx_runtime9 = __toESM(require_jsx_runtime(), 1);
-  var host7 = (tag) => tag;
-  var ParticleView = host7("ParticleView");
+  var host8 = (tag) => tag;
+  var ParticleView = host8("ParticleView");
   var shown = null;
   var listeners5 = /* @__PURE__ */ new Set();
   var nextCelebration = 1;
@@ -41154,7 +41287,7 @@ ${error.stack}` : String(error));
       }
       $[0] = "001fdc0e2dcb160b4d369f39561985921d7daa1e12c9cdd6d9a598835e10a636";
     }
-    const current3 = (0, import_react19.useSyncExternalStore)(_temp18, _temp210);
+    const current3 = (0, import_react20.useSyncExternalStore)(_temp18, _temp210);
     if (!current3) {
       return null;
     }
@@ -41190,11 +41323,11 @@ ${error.stack}` : String(error));
     return () => listeners5.delete(listener);
   }
   addRootElement("swiftjsx-celebrations", /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(CelebrationHost, {}));
-  var Lottie = host7("Lottie");
+  var Lottie = host8("Lottie");
 
   // js/multiplayer.ts
   var import_compiler_runtime20 = __toESM(require_compiler_runtime(), 1);
-  var import_react20 = __toESM(require_react(), 1);
+  var import_react21 = __toESM(require_react(), 1);
   var nextRoom = 1;
   var HELLO_EVERY = 15e3;
   var GONE_AFTER = 45e3;
@@ -41454,8 +41587,8 @@ ${error.stack}` : String(error));
     } else {
       t0 = $[1];
     }
-    (0, import_react20.useEffect)(_temp72, t0);
-    return (0, import_react20.useSyncExternalStore)(_temp82, _temp92);
+    (0, import_react21.useEffect)(_temp72, t0);
+    return (0, import_react21.useSyncExternalStore)(_temp82, _temp92);
   }
   function _temp92() {
     return incoming;
@@ -41495,7 +41628,7 @@ ${error.stack}` : String(error));
   function _temp19(l) {
     return l();
   }
-  var idle = {
+  var idle2 = {
     status: "connecting",
     error: null,
     me: null,
@@ -41517,8 +41650,8 @@ ${error.stack}` : String(error));
     const ready = explicit || opened !== void 0;
     const enabled = options.enabled !== false;
     const name = options.name ?? "";
-    const [handle, setHandle] = (0, import_react20.useState)(null);
-    (0, import_react20.useEffect)(() => {
+    const [handle, setHandle] = (0, import_react21.useState)(null);
+    (0, import_react21.useEffect)(() => {
       if (!ready || !enabled) return;
       const made = new RoomHandle(invite ?? null, name);
       setHandle(made);
@@ -41527,13 +41660,13 @@ ${error.stack}` : String(error));
         setHandle(null);
       };
     }, [ready, enabled, invite]);
-    return (0, import_react20.useSyncExternalStore)(handle?.subscribe ?? never, () => handle?.snapshot ?? idle);
+    return (0, import_react21.useSyncExternalStore)(handle?.subscribe ?? never, () => handle?.snapshot ?? idle2);
   }
   function useSharedState(room, key, initial) {
     const handle = room.__handle;
-    const value = (0, import_react20.useSyncExternalStore)(handle ? (l) => handle.subscribeKey(key, l) : never, () => handle?.state.get(key)?.v);
+    const value = (0, import_react21.useSyncExternalStore)(handle ? (l) => handle.subscribeKey(key, l) : never, () => handle?.state.get(key)?.v);
     const current3 = value === void 0 ? initial : value;
-    const latest = (0, import_react20.useRef)(current3);
+    const latest = (0, import_react21.useRef)(current3);
     latest.current = current3;
     const set = (next) => {
       const resolved = typeof next === "function" ? next(latest.current) : next;
@@ -41543,10 +41676,10 @@ ${error.stack}` : String(error));
     return [current3, set];
   }
   function useRoomMessages(room, fn) {
-    const latest = (0, import_react20.useRef)(fn);
+    const latest = (0, import_react21.useRef)(fn);
     latest.current = fn;
     const handle = room.__handle;
-    (0, import_react20.useEffect)(() => handle?.snapshot.onMessage((data, from) => latest.current(data, from)), [handle]);
+    (0, import_react21.useEffect)(() => handle?.snapshot.onMessage((data, from) => latest.current(data, from)), [handle]);
   }
 
   // cli/libraries.mjs

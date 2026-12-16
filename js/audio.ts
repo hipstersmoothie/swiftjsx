@@ -16,7 +16,9 @@ import { useSharedValue, type SharedValue } from "./worklets";
 /** Built-in sound effects, made on the phone (no network, no files). */
 export type SoundEffect =
   | "tap" | "click" | "pop" | "bubble" | "coin" | "jump" | "laser" | "explosion" | "hit" | "powerUp"
-  | "success" | "error" | "whoosh" | "tick" | "bell" | "notify" | "kick" | "snare" | "hat" | "clap";
+  | "success" | "error" | "whoosh" | "tick" | "bell" | "notify" | "kick" | "snare" | "hat" | "clap"
+  // 8-bit
+  | "blip" | "select" | "shoot" | "hurt" | "pickup" | "land" | "dash" | "zap" | "boom" | "win" | "lose" | "step" | "spring" | "door" | "warp";
 
 /** Built-in looping beds for music/ambience (`useMusic("rain")`). */
 export type AmbientSound = "white" | "pink" | "brown" | "rain" | "ocean" | "wind" | "fire";
@@ -25,7 +27,7 @@ export type AmbientSound = "white" | "pink" | "brown" | "rain" | "ocean" | "wind
 export type SoundSource = SoundEffect | AmbientSound | (string & {});
 
 export type Instrument =
-  | "piano" | "sine" | "square" | "triangle" | "saw" | "pluck" | "bell" | "organ" | "bass" | "marimba" | "drums";
+  | "piano" | "sine" | "square" | "pulse" | "triangle" | "saw" | "noise" | "pluck" | "bell" | "organ" | "bass" | "marimba" | "drums";
 
 export type PlayOptions = {
   /** 0…1 (default 1). */
@@ -106,6 +108,90 @@ export function playNotes(
 /** One note now (a piano key): `playNote("C4", { instrument: "piano" })`. */
 export function playNote(note: string | number, options: PlayOptions & { instrument?: Instrument; duration?: number } = {}): Playing {
   return playNotes([{ note }], options);
+}
+
+/**
+ * A sound effect described by its numbers (like the sfxr tools): a wave whose
+ * pitch slides `from` → `to` over `duration` seconds. Pitches are Hz or note
+ * names. Same numbers, same sound, so keep a few as constants.
+ *
+ *   playSfx({ wave: "square", from: 220, to: 880, duration: 0.25 })         // power-up rise
+ *   playSfx({ wave: "noise", from: 800, to: 60, duration: 0.5, crush: 5 })  // crunchy explosion
+ *   playSfx({ wave: "pulse", from: "C6", arpeggio: [0, 4, 7], duration: 0.2 })
+ */
+export type Sfx = {
+  /** "square" (default), "pulse" (thin), "triangle" (soft), "saw" (buzzy), "sine", "noise" (hits, explosions). */
+  wave?: "square" | "pulse" | "triangle" | "saw" | "sine" | "noise";
+  /** Start pitch: Hz or a note ("C5"). Default 440. For noise, lower is rumblier. */
+  from?: number | string;
+  /** End pitch (slides there). Default: stays at `from`. */
+  to?: number | string;
+  /** Seconds (0.01…3, default 0.2). */
+  duration?: number;
+  /** Fade-in seconds (default 0.004). */
+  attack?: number;
+  /** Fade-out seconds at the end (default 60% of the duration). */
+  decay?: number;
+  /** Pulse width 0.05…0.95 (square and pulse). */
+  duty?: number;
+  /** Wobble depth in semitones, `vibratoRate` times a second. */
+  vibrato?: number;
+  vibratoRate?: number;
+  /** Semitone steps cycled every `arpeggioRate` seconds ([0, 4, 7] is a major chord). */
+  arpeggio?: number[];
+  arpeggioRate?: number;
+  /** Bit-crush: fewer levels (3…8) sound grittier. */
+  crush?: number;
+  volume?: number;
+  pan?: number;
+};
+
+export function playSfx(spec: Sfx): Playing {
+  return playing("soundPlay", { volume: spec.volume, pan: spec.pan, source: "sfx:" + JSON.stringify(spec) });
+}
+
+/**
+ * A chiptune, as text. Each token in `notes` is one step (a 16th note at
+ * `steps: 4`): a note name starts a note, "-" holds it, "." rests, and
+ * "C4+E4+G4" is a chord. Drum tracks use k (kick), s (snare), h (hat),
+ * o (soft hat), c (clap), t (tom). "|" and line breaks are ignored (bars).
+ * Shorter tracks repeat under longer ones. Up to 90 seconds; it loops seamlessly.
+ *
+ *   const theme: Song = { bpm: 140, tracks: [
+ *     { instrument: "pulse", notes: "E5 - G5 - | A5 - - . | G5 E5 D5 - | C5 - - - " },
+ *     { instrument: "triangle", notes: "A2 - A3 - | F2 - F3 - | G2 - G3 - | C3 - C4 -" },
+ *     { instrument: "drums", notes: "k . h . s . h . " },
+ *   ] };
+ */
+export type Song = {
+  /** Beats a minute (default 120). */
+  bpm?: number;
+  /** Steps per beat (default 4: each token is a 16th note). */
+  steps?: number;
+  /** 0…0.5 delays every other step (a shuffle). */
+  swing?: number;
+  /** false plays it once (a jingle with `playSong`). */
+  loop?: boolean;
+  tracks: { instrument?: Instrument; notes: string; volume?: number; octave?: number }[];
+};
+
+/**
+ * Plays a song as the music while mounted, looping (null or `playing: false`:
+ * silence; switching songs crossfades). It's rendered once on the phone the
+ * first time (a few hundred ms for a long one), then cached.
+ */
+export function useSong(song: Song | null, options: { volume?: number; playing?: boolean; fade?: number } = {}): void {
+  useMusic(song ? "song:" + JSON.stringify(song) : null, { fade: 0.3, ...options });
+}
+
+/** Plays a song once as a sound effect (a level-clear jingle): `playSong({ …, loop: false })`. */
+export function playSong(song: Song, options: PlayOptions = {}): Playing {
+  return playing("soundPlay", { ...options, source: "song:" + JSON.stringify({ ...song, loop: false }) });
+}
+
+// Callable from worklets (a game loop) too, where they play at once on the main thread.
+for (const [fn, name] of [[playSound, "playSound"], [playNotes, "playNotes"], [playNote, "playNote"], [playSfx, "playSfx"]] as const) {
+  (fn as unknown as { __builtin: string }).__builtin = name;
 }
 
 // MARK: Music

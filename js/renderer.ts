@@ -131,9 +131,12 @@ export class HostInstance {
   push(velocity: [number, number]): void {
     __native.command(this.id, "push2D", { velocity }, 0);
   }
-  /** 2D sprites only: sets its velocity (points/second, y down): steering, stopping. */
-  setVelocity(velocity: [number, number]): void {
-    __native.command(this.id, "setVelocity2D", { velocity }, 0);
+  /**
+   * Sets a physics body's velocity: a 2D sprite's `[x, y]` (points/second, y
+   * down), or a 3D entity's `[x, y, z]` (meters/second): steering, stopping.
+   */
+  setVelocity(velocity: [number, number] | [number, number, number]): void {
+    __native.command(this.id, velocity.length === 3 ? "setVelocity3D" : "setVelocity2D", { velocity }, 0);
   }
   /** 2D sprites only: where it is now, its rotation (degrees) and velocity. */
   getState(): Promise<{ position: [number, number]; rotation: number; velocity: [number, number] } | null> {
