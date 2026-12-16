@@ -223,4 +223,4 @@ time (UTC), so each run is a new build of `MARKETING_VERSION`. Once, before the 
    the export compliance question there (the app uses HTTPS and iroh's QUIC/TLS, standard
    encryption) and add internal testers. External testers need Beta App Review.
 
-The icon is drawn by `scripts/app-icon.swift` (the site's sparkle).
+The icon is gadg.at's grid mark (three gadgets and a fourth being made), `brand/out/logo-mark.png` from `node brand/build.mjs`, flattened (no alpha).

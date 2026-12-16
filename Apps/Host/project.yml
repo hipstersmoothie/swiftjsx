@@ -54,7 +54,7 @@ targets:
       base:
         PRODUCT_NAME: Host
         PRODUCT_BUNDLE_IDENTIFIER: at.gadg.app
-        # The site's sparkle (scripts/app-icon.swift draws it).
+        # gadg.at's grid mark (brand/build.mjs renders it).
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # Universal links (https://gadg.at/<did>/<group>/<rkey>) and the App Group the
         # widget extension reads need Host.entitlements, whose capabilities need an
