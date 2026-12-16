@@ -95,7 +95,9 @@ final class Scene2DModel {
         syncs += 1
         withObservationTracking {
             var seen: Set<Int> = []
-            apply(children: node.children, to: scene.world, seen: &seen)
+            // Before the children: pixel art and tiles are sized by it.
+            scene.pixelScale = CGFloat(node.double("pixelScale") ?? 3)
+                apply(children: node.children, to: scene.world, seen: &seen)
             for (id, entry) in entries where !seen.contains(id) {
                 entry.sprite.removeFromParent()
                 byNode[ObjectIdentifier(entry.sprite)] = nil
@@ -159,7 +161,6 @@ final class Scene2DModel {
         scene.zoom = CGFloat(max(float(camera["zoom"]) ?? 1, 0.05))
         scene.cameraPoint = Self.point(camera["position"])
         scene.wantsContacts = true
-        scene.pixelScale = CGFloat(node.double("pixelScale") ?? 3)
         let key = Self.key(scene.edges, scene.zoom, camera["position"])
         if key != sceneKey { sceneKey = key; scene.layout() }
         // Juice: a new `shake` / `hitStop` value fires it.

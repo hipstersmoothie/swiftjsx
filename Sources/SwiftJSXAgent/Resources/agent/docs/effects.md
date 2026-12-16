@@ -41,6 +41,16 @@ export default function App() {
   - `{ type: "chromatic", offset, animated }`: glitch.
   - `{ type: "shine", duration }`: a highlight sweeping across.
   - `{ type: "glow", color, radius, pulse }`
+  - Looks for a whole game or screen:
+    - `{ type: "crt", curvature, scanlines, vignette, aberration }`: an old curved TV.
+    - `{ type: "scanlines", intensity, spacing }`.
+    - `{ type: "dither", levels, size, colors }`: ordered-dither pixels (`colors` maps them onto your palette).
+    - `{ type: "bloom", threshold, intensity, radius }`: bright parts glow, for neon.
+    - `{ type: "paper", amount, tint }`: paper grain and fibers.
+    - `{ type: "sketch", amount, fps }`: pencil edges that boil a few times a second.
+    - `{ type: "posterize", levels }`.
+    - `{ type: "ink", thickness, strength, color }`: inked outlines.
+  - They work on any view, including a `Canvas`. A `Scene2D` takes `post="crt"` instead (docs "games").
   - To turn an effect off, set its intensity or amount to 0 rather than removing it; removing a type rebuilds the view.
 - You can't write your own shader code; use the built-in effects above, which run on the GPU.
 - `<MeshGradient columns rows colors points animated speed>` blends colors between grid points. `animated` gives a living background. It fills the space it's offered.

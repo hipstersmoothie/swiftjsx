@@ -1,6 +1,6 @@
 # 2D games: Scene2D
 
-`<Scene2D>` is a game world (SpriteKit) with sprites, physics, collisions, a camera and particles. Use it for arcade games, platformers, pinball, falling-block and catch games, and physics toys. Emoji make great art with no files. (`<Canvas>` suits drawing; `<Scene3D>` is for 3D.)
+`<Scene2D>` is a game world (SpriteKit) with sprites, physics, collisions, a camera and particles. Use it for arcade games, platformers, pinball, falling-block and catch games, and physics toys. Emoji make quick art with no files; pixel art (`art`, below and docs "pixel") gives a game its own look. (`<Canvas>` with an `update` loop suits shooters and vector games where you own every pixel, docs "canvas"; `<Scene3D>` is for 3D.)
 
 ```tsx
 import { useRef, useState } from "react";
@@ -34,4 +34,18 @@ export default function App() {
 - **Input**: `draggable` lets the finger drag a sprite and throw it on release. A sprite's `onTap` fires for that sprite. The scene's `onTap` fires on empty space, and `onTouch({ phase, x, y })` reports every touch (aim, steer, slingshot).
 - **Collisions**: `onContact={(other) => …}` on a sprite gives the other body's `name` and the point `x`, `y`. Both need `physics`. Remove a collected item from state and it disappears.
 - **Particles**: `<Particles2D preset="sparkles" | "confetti" | "fire" | "smoke" | "snow" | "rain" | "explosion" | "trail" | "bubbles" />`. For a hit effect, render `<Particles2D key={hitCount} preset="explosion" position={…} />` (a new key fires it again).
-- **Game loop**: spawn with `setInterval` into state (cap the array: `all.slice(-20)`), score in state, and stop with `paused`. Don't re-render 60 times a second: let physics do the motion. Add sound (`playSound("coin")`, docs "audio") and `haptic()`.
+- **Pixel art**: `<Sprite art={{ palette: "arcade", frames: [[…rows], […]] }} fps={8} />` draws sharp pixel sprites (each character a palette color, "." clear) at the scene's `pixelScale` (3 points per pixel by default), animating through `frames` (`frame` picks one, `frameOrder` sets the order, `flipX` mirrors). `<Label2D font="pixel" shadow>` uses the built-in pixel font; `<Particles2D pixel>` makes square sparks. Docs "pixel" has palettes and drawing tips.
+- **Levels**: `<TileMap2D tiles={["....", "#..#", "####"]} legend={{ "#": { art: brick, solid: true }, "^": { color: "red", sensor: true, name: "spikes" } }} position={[0, 200]} />` draws a tile level as one texture and makes solid runs into walls and floors (a sprite's `onContact` gets `name` "spikes"). Its `position` is its top-left. With `camera={{ follow: "hero" }}` a level wider than the screen scrolls.
+- **Characters you steer**: `control="platformer"` on a sprite runs left/right and jumps from the game input (the on-screen `<VirtualPad>`, arrow keys/WASD + space, game controllers), with coyote time, a jump buffer and short hops; `control="topdown"` moves in 8 directions. Options: `{ mode, speed, jump, acceleration, airControl, jumpSound, animations: { idle, run, jump, fall } }` (frame lists of its `art`). It needs no React renders. Put `<VirtualPad layout="dpad" buttons={["a"]} look="pixel" />` under or over the scene.
+- **Game input**: `const pad = useGamepad({ onPress: (button) => … })` is a shared value read every frame: `pad.value.x`/`y` (-1…1), `a`, `b`, `start`, and `aimX`/`aimY`/`aiming` from a twin-stick's right stick. It merges `<VirtualPad layout="dpad" | "joystick" | "twinstick" | "buttons" buttons={["a", "b"]} labels={{ a: "JUMP" }} look="glass" | "pixel" | "neon" />` (put it over the bottom of the game), the keyboard (arrows/WASD, space/Z = A, X = B, return = start) and game controllers. `onPress` is for menus.
+- **Juice**: `shake={hits}` shakes the camera whenever the value changes (`{ trigger, amount, duration }` for more), `hitStop={kills}` freezes physics for a beat so a hit lands, `post="crt" | "scanlines" | "pixelate" | "dither"` puts a shader over the whole scene. Particles on every hit, a sound on every action (docs "audio": 8-bit effects and songs), `haptic()` on impacts.
+- **Game loop**: let physics and `control` do the motion. For logic every frame without React (enemy AI, timers), use `useFrameCallback((f) => { … f.dt … })` writing shared values that sprites read through `animatedStyle`. Spawning into React state is fine for a few things a second (cap the array: `all.slice(-20)`); stop with `paused`. Never re-render 60 times a second.
+
+## Making a game feel good
+
+Players judge a game in seconds. Every game should have:
+- A title screen with the name drawn in style, "Play", the best score (`usePersistentState("best", 0)`), and ideally an attract mode: the game playing itself behind it.
+- An art direction: one palette (4–16 colors), one font style, a background that isn't flat (a gradient, a grid, parallax layers).
+- Feedback on every action: a sound, particles, a flash or squash, a pop-up for points (`Label2D` that floats up), screen shake on big hits, haptics.
+- Ramping difficulty, a run that lasts a minute or three, and a game over that shows the score, the best, and a quick retry.
+- Controls that suit a phone: one-thumb taps or a `<VirtualPad>` (it also wires the keyboard and controllers), never tiny targets.

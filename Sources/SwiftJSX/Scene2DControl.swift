@@ -102,7 +102,7 @@ final class Controller2D {
         value < target ? min(value + step, target) : max(value - step, target)
     }
 
-    /// Something solid right under its feet (two short rays down from its bottom corners).
+    /// Something solid right under its feet (three short rays down from its feet).
     private func onGround(_ sprite: SKNode, body: SKPhysicsBody, scene: SKScene) -> Bool {
         let frame = sprite.calculateAccumulatedFrame()
         guard let parent = sprite.parent else { return false }
@@ -110,7 +110,9 @@ final class Controller2D {
         let half = frame.width * 0.38
         var hit = false
         for dx in [-half, 0, half] {
-            let start = CGPoint(x: bottom.x + dx, y: bottom.y - 0.5)
+            // From just inside its feet (a ray that starts inside the floor never hits it, and
+            // a resting body sinks into the floor a little) to a few points below.
+            let start = CGPoint(x: bottom.x + dx, y: bottom.y + 3)
             let end = CGPoint(x: bottom.x + dx, y: bottom.y - 4)
             scene.physicsWorld.enumerateBodies(alongRayStart: start, end: end) { other, _, _, stop in
                 if other !== body, other.categoryBitMask & Scene2DModel.solid != 0 {

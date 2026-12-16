@@ -1,0 +1,1 @@
+{"summary": "a low-res pixel arcade shooter on a Canvas game loop (update + draw worklets, all state in one shared value): a ship steered by a joystick or the keyboard, enemies in waves, bullets, pixel sprites and font, sfx from the loop, screen shake, CRT look, title and best score; start here for shooters, dodgers and 8-bit or vector games you draw yourself", "main": "App.tsx"}

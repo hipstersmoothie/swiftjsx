@@ -869,7 +869,7 @@ export type Tilemap = { tiles: string[]; tileSize?: number; legend: Record<strin
  * capitals), 0–9, punctuation and ★ ♥ × • ← → ↑ ↓ ▶ ■. `shadow` or `outline` (colors) make it pop over a game.
  */
 export const PixelText = host<
-  Modifiers & { text: string; size?: number; color?: ColorValue; shadow?: ColorValue; outline?: ColorValue; align?: "left" | "center" | "right" }
+  Omit<Modifiers, "shadow"> & { text: string; size?: number; color?: ColorValue; shadow?: ColorValue; outline?: ColorValue; align?: "left" | "center" | "right" }
 >("PixelText");
 /**
  * Colors blended smoothly between the points of a grid (iOS 18 mesh
