@@ -8,13 +8,13 @@ import { useState } from "react";
 import {
   Navigator, Screen, List, Section, Text, HStack, VStack, Spacer, Button, Avatar, ProgressView, Slider,
   TextField, Sheet, DatePicker, Form, ToolbarItem, ContentUnavailable, Chip,
-  useGroup, useCollection, haptic, celebrate, type Group, type GroupMember,
+  useGroup, useCollection, haptic, celebrate, type GroupInfo, type GroupMember,
 } from "swiftjsx";
 
 type Member = { did: string; label: string; isMe: boolean; isAdmin: boolean };
 
 /** The club's members (just you outside a group), in the group's order. */
-function useMembers(group: Group | null): Member[] {
+function useMembers(group: GroupInfo | null): Member[] {
   if (!group || group.members.length === 0) return [{ did: "me", label: "You", isMe: true, isAdmin: true }];
   return group.members.map((m: GroupMember) => ({
     did: m.did, isMe: m.isMe, isAdmin: m.isAdmin,

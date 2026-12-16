@@ -236,7 +236,7 @@ export type GroupMember = {
 };
 
 /** The atmosphere group a gadget was made for or shared in (a book club, a team, a family). */
-export type Group = {
+export type GroupInfo = {
   did: string;
   handle: string | null;
   /** The group's name ("Tuesday Night Book Club"). */
@@ -250,15 +250,15 @@ export type Group = {
   me: string | null;
 };
 
-let group: Group | null | undefined;
+let group: GroupInfo | null | undefined;
 const groupListeners = new Set<() => void>();
 let listeningForGroup = false;
 
-function currentGroup(): Group | null {
+function currentGroup(): GroupInfo | null {
   if (typeof __host === "undefined") return null;
   if (!listeningForGroup) {
     listeningForGroup = true;
-    listen("group", (payload: Group | null) => {
+    listen("group", (payload: GroupInfo | null) => {
       group = payload;
       groupListeners.forEach((l) => l());
     });
@@ -280,7 +280,7 @@ function currentGroup(): Group | null {
  * <Text>{picker.isMe ? "Your pick this week!" : `${picker.name ?? "@" + picker.handle} picks this week`}</Text>
  * ```
  */
-export function useGroup(): Group | null {
+export function useGroup(): GroupInfo | null {
   return useSyncExternalStore(
     (listener) => {
       groupListeners.add(listener);
@@ -291,7 +291,7 @@ export function useGroup(): Group | null {
 }
 
 /** The group outside components (widgets, Shortcuts actions, event handlers). */
-export function getGroup(): Group | null {
+export function getGroup(): GroupInfo | null {
   return currentGroup();
 }
 
