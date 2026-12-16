@@ -5,8 +5,11 @@
 //     logo-lockup-on-cream.png   the same on the site's cream
 //     avatar.png                 Bluesky avatar (1000, shown as a circle)
 //     banner.png                 Bluesky banner (3000×1000; the avatar covers its bottom left)
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { C, page, render } from './render.mjs'
+//     site-mark.svg              the small mark (64 units) for the site's favicon and nav
+//     og.png                     the site's link preview (1200×630), also copied to site/public/og.png
+// The site's favicon and nav logo are site-mark.svg inlined; apple-touch-icon.png is logo-mark.png at 180, flattened.
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { C, sparkle, page, render } from './render.mjs'
 import { icons } from './concepts.mjs'
 
 mkdirSync('brand/out', { recursive: true })
@@ -56,4 +59,39 @@ render(page(`
   .faces span { width: 96px; height: 96px; border-radius: 50%; border: 9px solid ${C.ink}; box-sizing: border-box; margin-left: -30px;
     display: flex; align-items: center; justify-content: center; font-size: 52px; }`),
   'brand/out/banner.png', 3000, 1000)
-console.log('brand/out: logo-mark.svg/png, logo-lockup(-on-cream).png, avatar.png, banner.png')
+// The small mark: the grid drawn for 16–40 px, in the site's outlined tile (no shadows, fewer dots).
+const mini = (x, y, fill) => `<rect x="${x}" y="${y}" width="16" height="16" rx="4.5" fill="${fill}" stroke="${C.ink}" stroke-width="3"/>`
+export const siteMark = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="3" y="3" width="58" height="58" rx="16" fill="${C.pink}" stroke="${C.ink}" stroke-width="4"/>` +
+  mini(13, 13, C.teal) + mini(35, 13, C.yellow) + mini(13, 35, C.purple) +
+  `<rect x="35" y="35" width="16" height="16" rx="4.5" fill="rgba(255,255,255,.22)" stroke="${C.ink}" stroke-width="2.8" stroke-dasharray="0 6.1" stroke-linecap="round"/>` +
+  sparkle(43, 43, 4.6, { sw: 1.6 }) + `</svg>`
+writeFileSync('brand/out/site-mark.svg', siteMark + '\n')
+
+// The link preview: the lockup, the headline, sharing, and the gadgets with their people.
+const ogTiles = [
+  { e: '🎲', c: C.teal, x: 800, y: 70, r: -7, f: ['🐻', '🦊', '🐸'] },
+  { e: '🥁', c: C.yellow, x: 990, y: 160, r: 7, f: ['🐼', '🐯'] },
+  { e: '⏳', c: C.purple, x: 770, y: 290, r: 6, f: ['🐨', '🐰'] },
+  { e: '🧾', c: C.orange, x: 965, y: 370, r: -6, f: ['🦁', '🐷', '🐶'] },
+]
+render(page(`
+  <div class="brand">${siteMark.replace('<svg ', '<svg width="64" height="64" ')}<span>gadg<b>.</b>at</span></div>
+  <h1>Say it.<br>Your iPhone<br><mark>builds it.</mark></h1>
+  <p>Make tiny apps by asking. <b>Share them with your people.</b></p>
+  ${ogTiles.map((t) => `<div class="tile" style="left:${t.x}px;top:${t.y}px;background:${t.c};transform:rotate(${t.r}deg)">${t.e}<div class="faces">${t.f.map((f, i) => `<span style="background:${[C.bg, C.lime, C.blue][i]}">${f}</span>`).join('')}</div></div>`).join('')}`,
+  1200, 630, `
+  body { background: ${C.bg}; background-image: radial-gradient(${C.dot} 1.5px, transparent 1.5px); background-size: 22px 22px; position: relative; }
+  .brand { position: absolute; left: 72px; top: 56px; display: flex; align-items: center; gap: 18px; font-weight: 600; font-size: 44px; }
+  .brand b { color: ${C.pink}; }
+  h1 { position: absolute; left: 72px; top: 150px; margin: 0; font-weight: 700; font-size: 100px; line-height: 1; letter-spacing: -.02em; }
+  mark { background: ${C.yellow}; color: inherit; padding: 0 22px 8px; border: 7px solid ${C.ink}; border-radius: 28px;
+    box-shadow: 9px 9px 0 ${C.ink}; display: inline-block; margin-top: 14px; }
+  p { position: absolute; left: 72px; top: 540px; margin: 0; font-weight: 500; font-size: 33px; color: ${C.muted}; } p b { font-weight: 600; color: ${C.ink}; }
+  .tile { position: absolute; width: 150px; height: 150px; border-radius: 38px; border: 7px solid ${C.ink}; box-sizing: border-box;
+    box-shadow: 9px 9px 0 ${C.ink}; display: flex; align-items: center; justify-content: center; font-size: 76px; }
+  .faces { position: absolute; right: -24px; bottom: -20px; display: flex; }
+  .faces span { width: 56px; height: 56px; border-radius: 50%; border: 5px solid ${C.ink}; box-sizing: border-box; margin-left: -18px;
+    display: flex; align-items: center; justify-content: center; font-size: 30px; }`),
+  'brand/out/og.png', 1200, 630)
+copyFileSync('brand/out/og.png', 'site/public/og.png')
+console.log('brand/out: logo-mark.svg/png, logo-lockup(-on-cream).png, avatar.png, banner.png, site-mark.svg, og.png (→ site/public)')
