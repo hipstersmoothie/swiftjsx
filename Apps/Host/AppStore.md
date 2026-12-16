@@ -61,13 +61,11 @@ or leave it at the bundled gadgets.
 
 ## Export compliance
 
-App Store Connect asks for each build until `ITSAppUsesNonExemptEncryption` is in
-Info.plist. The app uses HTTPS (Apple's) and iroh's QUIC/TLS (rustls, standard algorithms)
-for multiplayer. That is standard encryption but not only Apple's, which App Store Connect
-treats as "uses encryption, exempt?": the honest answers are Yes (uses encryption), and that
-it qualifies for an exemption as mass-market standard encryption, which in the US needs an
-annual self-classification report to BIS. Andrew's call; once decided, set the key in
-project.yml (`INFOPLIST_KEY_ITSAppUsesNonExemptEncryption`) so it stops asking.
+The app uses HTTPS (Apple's) and iroh's QUIC/TLS (rustls, standard algorithms) for
+multiplayer: standard encryption, not only Apple's. Decided (Dec 2026): it uses encryption
+and is exempt as mass-market standard encryption, so project.yml sets
+`INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO` and App Store Connect doesn't ask per
+build. Revisit if the app ever adds non-standard cryptography.
 
 ## App Privacy (the "nutrition label")
 
