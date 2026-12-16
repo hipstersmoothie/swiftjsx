@@ -50,6 +50,15 @@ targets:
         product: SwiftJSXMultiplayer
       - target: Widgets
       - target: Share
+    postBuildScripts:
+      # Pokédex uses Nintendo's trademark (App Review guideline 5.2.1), so App Store
+      # (Release) builds leave that example out; Debug builds keep it.
+      - name: Leave Pokédex out of Release
+        basedOnDependencyAnalysis: false
+        script: |
+          if [ "$CONFIGURATION" = "Release" ]; then
+            rm -rf "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/miniapps/pokedex"
+          fi
     settings:
       base:
         PRODUCT_NAME: Host

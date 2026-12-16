@@ -17,6 +17,47 @@ What to fill in, ready to paste. Character limits are App Store Connect's.
 | Marketing URL | https://gadg.at |
 | Copyright | 2026 gadg.at |
 
+## App Store listing (version 1.0)
+
+**Promotional text (170)**
+
+> Describe a small app and your iPhone builds it: a habit tracker, a drum machine, a party
+> game, a Home Screen widget. Then share it with friends.
+
+**Keywords (100):** `app maker,ai,widget,mini apps,no code,builder,shortcuts,games,tracker,bluesky,custom`
+
+**Description**
+
+```
+gadg.at makes small apps, called gadgets, from what you describe. Ask for a habit tracker, a drum machine, a party game or a widget for your Home Screen, and your iPhone builds it while you watch. Then ask for changes until it's right.
+
+READY TO PLAY
+Beat Pad, Starfall, Sketchbook, Lens, Recipes, Todos, Odd One Out and more come with the app and work without any setup.
+
+MAKE YOUR OWN
+Bring an AI key from Anthropic, OpenAI, Google or OpenRouter, tap +, and say what you want. Your requests go straight from your phone to the provider you pick.
+
+HOME SCREEN AND SHORTCUTS
+Gadgets can have widgets and Shortcuts actions, like any app.
+
+SHARE AND PLAY TOGETHER
+Sign in with a Bluesky account to share a gadget by link. Friends nearby can play together, phone to phone.
+
+YOU DECIDE WHAT A GADGET CAN DO
+Before a gadget opens, it lists every permission it wants (camera, location, Health, contacts) and every website it talks to. It gets nothing you didn't allow.
+
+PRIVATE BY DESIGN
+gadg.at doesn't collect your data: no analytics, no ads, no tracking.
+```
+
+**Screenshots (6.9", 1320 x 2868):** the library, "Make me a tip calculator" and a change
+(`--agent-demo`), Beat Pad playing, Starfall mid-round. `HostUITests/AppStoreShotsUITests`
+takes the library and gadget ones. Release builds leave out the Pokédex example
+(Nintendo's trademark, guideline 5.2.1), so take the library shot from a Release build.
+
+**Availability:** free; every country or region except China mainland (it would need an
+AIGC declaration and a security assessment).
+
 ## TestFlight
 
 **Beta app description**
