@@ -63,8 +63,8 @@ final class WorkletRuntime {
         }
         host.setObject(haptic, forKeyedSubscript: "haptic" as NSString)
         // Canvas `measureText`: the system font, as canvas text is drawn.
-        let measure: @convention(block) (String, Double, String) -> [String: Double] = { text, size, weight in
-            let size = CanvasReplay.measure(text, size: size, weight: weight)
+        let measure: @convention(block) (String, Double, String, JSValue) -> [String: Double] = { text, size, weight, family in
+            let size = CanvasReplay.measure(text, size: size, weight: weight, family: family.isString ? family.toString() : "system")
             return ["width": size.width, "height": size.height]
         }
         host.setObject(measure, forKeyedSubscript: "measureText" as NSString)

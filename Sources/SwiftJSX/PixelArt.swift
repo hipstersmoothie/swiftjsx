@@ -225,10 +225,16 @@ enum PixelArt {
 
     /// Images made from props, kept while they're used (keyed by what they show).
     static var cache: [String: CGImage] = [:]
+    private static var order: [String] = []
     static func cached(_ key: String, _ make: () -> CGImage?) -> CGImage? {
         if let hit = cache[key] { return hit }
         guard let image = make() else { return nil }
-        if cache.count > 600 { cache.removeAll() }
+        // Full: drop the oldest half (by when they were made), not everything at once.
+        if cache.count > 600 {
+            for old in order.prefix(300) { cache[old] = nil }
+            order.removeFirst(min(300, order.count))
+        }
+        order.append(key)
         cache[key] = image
         return image
     }

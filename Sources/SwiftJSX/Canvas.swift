@@ -210,7 +210,7 @@ struct CanvasReplay {
                 var target = effects()
                 target.opacity *= Double(number(4))
                 let weight = fontWeight(string(6) ?? "regular") ?? .regular
-                let text = Text(string(0) ?? "").font(.system(size: number(5), weight: weight))
+                let text = Text(string(0) ?? "").font(Self.font(family: string(9) ?? "system", size: number(5), weight: weight))
                 let resolved = target.resolve(text.foregroundStyle(color(args[safe: 3]) ?? .primary))
                 target.draw(resolved, at: CGPoint(x: number(1), y: number(2)), anchor: anchor(align: string(7), baseline: string(8)))
             case "image":
@@ -315,7 +315,18 @@ struct CanvasReplay {
     }
 
     /// One line of text in the system font (`ctx.measureText`).
-    nonisolated static func measure(_ text: String, size: Double, weight: String) -> CGSize {
+    /// A canvas font: the system font, its "rounded" / "serif" / "monospaced" designs, or an installed family ("Marker Felt").
+    static func font(family: String, size: CGFloat, weight: Font.Weight) -> Font {
+        switch family.lowercased() {
+        case "system", "pixel", "": .system(size: size, weight: weight)
+        case "rounded", "ui-rounded": .system(size: size, weight: weight, design: .rounded)
+        case "serif", "ui-serif": .system(size: size, weight: weight, design: .serif)
+        case "monospaced", "monospace", "ui-monospace": .system(size: size, weight: weight, design: .monospaced)
+        default: .custom(family, size: size).weight(weight)
+        }
+    }
+
+    nonisolated static func measure(_ text: String, size: Double, weight: String, family: String = "system") -> CGSize {
         #if canImport(UIKit)
         typealias PlatformFont = UIFont
         #else
@@ -332,7 +343,11 @@ struct CanvasReplay {
         case "black", "900": .black
         default: .regular
         }
-        let font = PlatformFont.systemFont(ofSize: size, weight: w)
+        var font = PlatformFont.systemFont(ofSize: size, weight: w)
+        switch family.lowercased() {
+        case "system", "pixel", "", "rounded", "ui-rounded", "serif", "ui-serif", "monospaced", "monospace", "ui-monospace": break
+        default: if let custom = PlatformFont(name: family, size: size) { font = custom }
+        }
         let bounds = NSAttributedString(string: text, attributes: [.font: font])
             .boundingRect(with: CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude),
                           options: [.usesLineFragmentOrigin], context: nil)

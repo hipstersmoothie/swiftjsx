@@ -727,11 +727,13 @@ export type CanvasContext = {
   lineJoin: "miter" | "round" | "bevel";
   globalAlpha: number;
   /**
-   * "bold 16px", a size, or `{ size, weight }`. The built-in pixel font:
-   * "8px pixel" or `{ family: "pixel", size: 8 }` (8 is one canvas unit per
-   * font pixel; use multiples of 8). It has A–Z, 0–9, punctuation and ★ ♥ × • ← → ↑ ↓ ▶ ■.
+   * "bold 16px", a size, or `{ size, weight, family }`. The family follows
+   * the size: "20px rounded" (also "serif", "monospaced"), an installed font
+   * ("24px Marker Felt", "18px Noteworthy", "bold 20px Chalkboard SE"), or the
+   * built-in pixel font: "8px pixel" (8 is one canvas unit per font pixel; use
+   * multiples of 8). The pixel font has A–Z, 0–9, punctuation and ★ ♥ × • ← → ↑ ↓ ▶ ■.
    */
-  font: string | number | { size?: number; weight?: FontWeight; family?: "system" | "pixel" };
+  font: string | number | { size?: number; weight?: FontWeight; family?: "system" | "pixel" | "rounded" | "serif" | "monospaced" | (string & {}) };
   /** Pixel-font text only: a 1-pixel drop shadow / outline in this color (null: none). */
   textShadow: ColorValue | null;
   textOutline: ColorValue | null;

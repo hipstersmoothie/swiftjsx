@@ -307,6 +307,8 @@ private struct LookStack: ViewModifier {
                                                   .float(aberration), .float(animated ? t : 0)),
                                         maxSampleOffset: CGSize(width: proxy.size.width * 0.1 + aberration, height: proxy.size.height * 0.1))
                 }
+                // The sample margin mustn't paint outside the view (the glass's black edge stays inside).
+                .clipped()
             }
     }
 }

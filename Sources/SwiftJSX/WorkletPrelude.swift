@@ -599,7 +599,7 @@ extension WorkletRuntime {
                 state.textShadow, state.textOutline, fx()]);
               return;
             }
-            commands.push(["text", String(text), x, y, style(state.fillStyle), state.globalAlpha, state.font, state.fontWeight, state.textAlign, state.textBaseline, fx()]);
+            commands.push(["text", String(text), x, y, style(state.fillStyle), state.globalAlpha, state.font, state.fontWeight, state.textAlign, state.textBaseline, state.fontFamily, fx()]);
           },
           /** `{ width, height }` of a line of text in the current font. */
           measureText(text) {
@@ -608,7 +608,7 @@ extension WorkletRuntime {
               const unit = state.font / 8;
               return { width: (Math.max(...lines.map((l) => [...l].length)) * 6 - 1) * unit, height: (lines.length * 8 - 1) * unit };
             }
-            return __host.measureText(String(text), state.font, state.fontWeight);
+            return __host.measureText(String(text), state.font, state.fontWeight, state.fontFamily);
           },
           /**
            * An image URL (drawn once loaded; the canvas draws again then) or an
@@ -724,14 +724,17 @@ extension WorkletRuntime {
         }
         // "bold 16px", 16, { size, weight }, or the pixel font: "8px pixel", { family: "pixel", size: 8 }.
         Object.defineProperty(ctx, "font", {
-          get: () => `${state.fontWeight} ${state.font}px${state.fontFamily === "pixel" ? " pixel" : ""}`,
+          get: () => `${state.fontWeight} ${state.font}px${state.fontFamily === "system" ? "" : " " + state.fontFamily}`,
           set: (v) => {
             if (typeof v === "number") { state.font = v; state.fontFamily = "system"; }
             else if (v && typeof v === "object") {
-              state.font = v.size ?? state.font; state.fontWeight = v.weight ?? state.fontWeight; state.fontFamily = v.family === "pixel" ? "pixel" : "system";
+              state.font = v.size ?? state.font; state.fontWeight = v.weight ?? state.fontWeight; state.fontFamily = v.family || "system";
             }
             else {
-              state.fontFamily = /\bpixel\b/.test(String(v)) ? "pixel" : "system";
+              // The family is whatever follows the size: "20px Marker Felt", "bold 16px 'Noteworthy'", "14px rounded".
+              const family = /\d(?:\.\d+)?px\s+(.+)$/.exec(String(v));
+              state.fontFamily = family ? family[1].replace(/["']/g, "").trim() || "system" : "system";
+              if (state.fontFamily === "sans-serif") state.fontFamily = "system";
               const size = /(\d+(?:\.\d+)?)px/.exec(String(v));
               if (size) state.font = Number(size[1]);
               const weight = /\b(ultraLight|thin|light|regular|medium|semibold|bold|heavy|black|\d00)\b/.exec(String(v));
