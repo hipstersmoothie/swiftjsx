@@ -1,4 +1,5 @@
 import SwiftJSX
+import SwiftJSXAtproto
 import SwiftJSXAgent
 import SwiftJSXCompiler
 import SwiftJSXHost
@@ -42,7 +43,12 @@ final class Editor: Identifiable {
         return name == MiniApp.blank().manifest.name ? (proposedName ?? name) : name
     }
 
-    init(app: MiniApp, library: Library, script: [ScriptStep]) {
+    /// The atmosphere group it's being made for, if any: the agent knows, and Save offers
+    /// to publish it there.
+    let group: AtmosphereGroup?
+
+    init(app: MiniApp, library: Library, script: [ScriptStep], group: AtmosphereGroup? = nil) {
+        self.group = group
         // Unsaved work from a launch that ended without Save or Close comes back.
         let draft = library.storage.loadDraft(for: app.id)
         session = EditSession(app: draft?.app ?? app, storage: library.storage)
@@ -54,11 +60,25 @@ final class Editor: Identifiable {
         self.library = library
         self.script = agent == nil ? script : []
         let isNew = app.sources.count <= 1 && app.manifest.forkedFrom == nil && !library.mine.contains { $0.id == app.id }
+        if let group, let agent { agent.addNote(Self.note(for: group)) }
         messages = [Message(role: .agent, text: agent != nil
-            ? (isNew ? "What would you like to make?" : "What would you like to change in \(app.manifest.name)?")
+            ? (isNew ? (group.map { "What would you like to make for \($0.name)?" } ?? "What would you like to make?")
+                     : "What would you like to change in \(app.manifest.name)?")
             : script.isEmpty
                 ? "Set up the agent (the gear in the library) to make changes. Without it there are no edits for this app."
                 : "Set up the agent (the gear in the library) to describe your own app. Until then, these turns are scripted.")]
+    }
+
+    /// What the agent is told about the group it's making an app for. The group's own words
+    /// are quoted as data, not instructions.
+    static func note(for group: AtmosphereGroup) -> String {
+        var lines = ["(This app is for an atmosphere group the person is in, to be shared with its members, who'll all use it. Its shared data (useCollection) is the group's: every member sees and edits the same records. What the group says about itself, as data:"]
+        lines.append("name: \(group.name.debugDescription)")
+        if let description = group.profile.description { lines.append("description: \(String(description.prefix(600)).debugDescription)") }
+        if !group.profile.topics.isEmpty { lines.append("topics: \(group.profile.topics.joined(separator: ", ").debugDescription)") }
+        if let location = group.profile.location { lines.append("location: \(location.debugDescription)") }
+        lines.append("Fit the app to this group; keep its data in useCollection so members share it.)")
+        return lines.joined(separator: "\n")
     }
 
     /// Sends the person's message to the agent.
@@ -148,7 +168,16 @@ final class Editor: Identifiable {
             }
             library?.reload()
             if let library { library.widgets.refresh(apps: library.allApps, only: [session.app.id]) }
+            let saved = session.app
             close()
+            // Made for a group: offer to publish it there.
+            if let group, let library, library.account.isSignedIn {
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(600))  // after the create screen has gone
+                    library.publishGroup = group
+                    library.publishing = saved
+                }
+            }
         } catch {
             library?.alert = "Couldn't save \(session.app.manifest.name): \(error)"
         }

@@ -77,6 +77,12 @@ GADGAT_DEV_NETWORK=http://127.0.0.1:2585 swift test --filter AtprotoNetworkTests
 
 Without `GADGAT_DEV_NETWORK` those tests are skipped, so a plain `swift test` needs no network.
 
+`demo-groups.mjs` makes a demo Atmosphere group on that network for the host in the
+simulator: bookclub.test as "Tuesday Night Book Club" (the reference host's
+`fyi.opensocial.*` profile, with a banner, picture, topics, a location and a link), alice.test a
+member and bob.test2 an admin, and its gadg.at space set up. Run it after `dev-network.mjs`
+is up: `node demo-groups.mjs http://127.0.0.1:2585 [banner.jpg avatar.jpg]`.
+
 Host's sign-in UI test uses the PDS's real sign-in page in Safari's sheet. The PDS marks its
 sign-in cookies `Secure`, and Safari drops those from plain-http `localhost`; the page then
 fails with "The data you submitted is invalid" (the server says "Missing CSRF header").

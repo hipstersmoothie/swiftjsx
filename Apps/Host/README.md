@@ -55,6 +55,14 @@ xcrun simctl launch --terminate-running-process booted at.gadg.app $ARGS --atpro
 xcrun simctl launch --terminate-running-process booted at.gadg.app $ARGS --atproto-login bob.test2 hunter2-bob.test2 --install-shared
 ```
 
+**Atmosphere groups:** with `node demo-groups.mjs http://127.0.0.1:2585` run on the dev network, alice.test
+is in two groups. `--show-groups` opens the first group's page (`gadgat-groups.png`,
+`gadgat-group.png`); `--publish-group todos` publishes Todos into it with its data shared:
+
+```sh
+xcrun simctl launch --terminate-running-process booted at.gadg.app $ARGS --atproto-login alice.test hunter2-alice.test --publish-group todos --show-groups
+```
+
 **The examples past their first screen** (`HostUITests/ExamplesUITests.swift`): Beat Pad
 edits the grid and plays, Starfall plays a round to "Play again", Sketchbook draws, saves,
 opens the sketch and its Looks. Screenshots are attachments, and PNGs in `TEST_RUNNER_SHOTS`

@@ -94,6 +94,10 @@ final class Library {
     var showWelcome = false
     /// A gadget being published, or one being looked at before install.
     var publishing: MiniApp?
+    /// The atmosphere group to publish to (preselected in the publish sheet).
+    var publishGroup: AtmosphereGroup?
+    /// The library's navigation: a group's page when one's open.
+    var groupPath: [AtmosphereGroup] = []
     var gadgetSheet: GadgetSheet.Subject?
     /// Automation: the publish sheet takes its picture right away.
     var publishTakesPicture = false
@@ -341,6 +345,12 @@ final class Library {
             return
         }
         editor = Editor(app: .blank(), library: self, script: agentReady == nil && !demoAgent ? ScriptStep.tipSplitter : [])
+    }
+
+    /// A new app for an atmosphere group: the agent knows who it's for, and Save offers
+    /// to publish it to the group.
+    func create(for group: AtmosphereGroup) {
+        editor = Editor(app: .blank(), library: self, script: agentReady == nil && !demoAgent ? ScriptStep.tipSplitter : [], group: group)
     }
 
     /// Edits one of the user's apps, or a copy of an example.

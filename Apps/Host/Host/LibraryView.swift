@@ -8,11 +8,14 @@ struct LibraryView: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $library.groupPath) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     if !library.account.shared.isEmpty {
                         sharedSection
+                    }
+                    if !library.account.groups.isEmpty || library.account.groupsNeedSignIn {
+                        GroupsRow(library: library)
                     }
                     if !library.mine.isEmpty {
                         section("My Gadgets", library.mine)
@@ -26,6 +29,7 @@ struct LibraryView: View {
             }
             .refreshable { await library.account.refresh() }
             .navigationTitle("Gadgets")
+            .navigationDestination(for: AtmosphereGroup.self) { GroupView(group: $0, library: library) }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button("New Gadget", systemImage: "plus") { library.create() }
@@ -47,8 +51,9 @@ struct LibraryView: View {
         .sheet(isPresented: $library.showWelcome, onDismiss: { UserDefaults.standard.set(true, forKey: "gadgat.welcomed") }) {
             AccountView(account: library.account, welcome: true)
         }
-        .sheet(item: $library.publishing) { app in
-            PublishView(app: app, account: library.account, storage: library.storage, takePicture: library.publishTakesPicture)
+        .sheet(item: $library.publishing, onDismiss: { library.publishGroup = nil }) { app in
+            PublishView(app: app, account: library.account, storage: library.storage, takePicture: library.publishTakesPicture,
+                        group: library.publishGroup)
         }
         .sheet(item: $library.gadgetSheet) { subject in
             GadgetSheet(subject: subject, account: library.account) { library.installed($0) }
@@ -145,7 +150,7 @@ extension LibraryView {
                                     }
                                 }
                             Text(gadget.manifest.name).font(.caption).lineLimit(1)
-                            Text(library.account.name(gadget.link.did)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                            Text(library.account.name(gadget.link.repo)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                         }
                     }
                     .buttonStyle(.plain)
@@ -153,8 +158,8 @@ extension LibraryView {
                     .contextMenu {
                         Button("Hide", systemImage: "eye.slash") { library.account.hide(gadget) }
                         Button("Report…", systemImage: "exclamationmark.bubble") { openURL(Report.mail(name: gadget.manifest.name, url: gadget.link.url)) }
-                        Button("Block \(library.account.name(gadget.link.did))", systemImage: "hand.raised", role: .destructive) {
-                            Task { await library.account.block(gadget.link.did) }
+                        Button("Block \(library.account.name(gadget.link.repo))", systemImage: "hand.raised", role: .destructive) {
+                            Task { await library.account.block(gadget.link.repo) }
                         }
                     }
                 }

@@ -60,8 +60,11 @@ import Testing
 
         let groups = AtmosphereGroups(spaces: aliceSpaces)
         let mine = try await groups.mine()
-        #expect(mine.map(\.did) == [groupDID])
-        let group = try #require(mine.first)
+        // Carol's group is hers; the one she only wrote into isn't (other groups on this
+        // network, like demo-groups.mjs's, may be hers too).
+        #expect(mine.filter { $0.did == groupDID }.count == 1)
+        #expect(!mine.contains { $0.did == closed.authority && $0.namespace == .opensocial })
+        let group = try #require(mine.first { $0.did == groupDID })
         #expect(group.namespace == .atgrp)
         #expect(group.name == "Tuesday Book Club")
         #expect(group.profile.description == "We read one novel a month.")

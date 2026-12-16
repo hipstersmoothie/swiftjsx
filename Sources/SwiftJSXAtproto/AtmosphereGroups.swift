@@ -39,7 +39,15 @@ public struct AtmosphereGroup: Hashable, Codable, Sendable, Identifiable {
         public struct Link: Hashable, Codable, Sendable {
             public var url: String
             public var title: String?
+
+            public init(url: String, title: String? = nil) {
+                self.url = url
+                self.title = title
+            }
         }
+
+        /// Its website, then its links.
+        public var allLinks: [Link] { (website.map { [Link(url: $0)] } ?? []) + links.filter { $0.url != website } }
 
         public init(displayName: String) { self.displayName = displayName }
     }

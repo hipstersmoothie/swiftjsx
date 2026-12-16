@@ -80,7 +80,7 @@ enum Automation {
             return Array(args[(i + 1)...].prefix { !$0.hasPrefix("--") })
         }
         guard args.contains(where: { ["--open", "--create-demo", "--cycle", "--agent-demo", "--agent", "--agent-eval", "--settings",
-                                      "--atproto-dev", "--publish", "--request-access", "--approve-requests", "--install-shared", "--widgets",
+                                      "--atproto-dev", "--publish", "--request-access", "--approve-requests", "--install-shared", "--widgets", "--show-groups", "--publish-group",
                                       "--background-refresh", "--run-action", "--spotlight", "--gallery", "--live-activity", "--share", "--share-sheet", "--toggle", "--background"].contains($0) }) else { return }
         try? FileManager.default.removeItem(at: logURL)
         // A locked phone suspends the app mid-run.
@@ -472,6 +472,29 @@ enum Automation {
             log("gadgat: signed in as @\(account.handle ?? "?") (\(account.did ?? "?")) in \(ms(start.duration(to: .now)))")
             log("gadgat: groups \(account.audiences.map(\.skey)), requests \(account.requests.count), shared with me \(account.shared.map(\.manifest.name)), updates \(account.updates.count)")
 
+            if args.contains("--show-groups") {
+                _ = await until(timeout: .seconds(30)) { !account.groups.isEmpty }
+                log("gadgat: atmosphere groups \(account.groups.map { "\($0.name) (\($0.namespace.rawValue), gadgets: \(account.groupHasGadgets[$0.did] == true), members: \(account.groupMembers[$0.did]?.count ?? 0))" })")
+                let group = account.groups.first { account.groupHasGadgets[$0.did] == true && $0.profile.banner != nil } ?? account.groups.first
+                if let name = values("--publish-group").first, let group,
+                   let example = library.examples.first(where: { $0.id == "dev.swiftjsx.\(name)" }) {
+                    var copy = example
+                    copy.manifest.id = "local.\(name)-group"
+                    try library.storage.install(copy)
+                    library.reload()
+                    start = .now
+                    let link = try await account.publish(copy, to: group, preview: nil, shareData: GadgetSheet.keepsData(copy.manifest))
+                    log("gadgat: published \(copy.manifest.name) for \(group.name) in \(ms(start.duration(to: .now))): \(link.url.absoluteString)")
+                }
+                try? await Task.sleep(for: .seconds(2))
+                saveScreenshot("gadgat-groups.png")
+                if let group {
+                    library.groupPath = [group]
+                    try? await Task.sleep(for: .seconds(3))
+                    saveScreenshot("gadgat-group.png")
+                }
+            }
+
             let publish = values("--publish")
             if publish.count >= 2, let example = library.examples.first(where: { $0.id == "dev.swiftjsx.\(publish[0])" }) {
                 var copy = example
@@ -496,9 +519,9 @@ enum Automation {
                 log("gadgat: published \(copy.manifest.name) to \(publish[1]) in \(ms(start.duration(to: .now))): \(link.url.absoluteString)\(undelivered.isEmpty ? "" : ", not notified: \(undelivered)")")
                 // Blob privacy on this PDS: the public endpoint mustn't serve the source.
                 if let gadgets = account.gadgets, let remote = try? await gadgets.fetch(link) {
-                    let pds = try await account.resolver.pds(link.did)
+                    let pds = try await account.resolver.pds(link.repo)
                     var url = URLComponents(url: pds.appendingPathComponent("xrpc/com.atproto.sync.getBlob"), resolvingAgainstBaseURL: false)!
-                    url.queryItems = [URLQueryItem(name: "did", value: link.did), URLQueryItem(name: "cid", value: remote.sourceCID)]
+                    url.queryItems = [URLQueryItem(name: "did", value: link.repo), URLQueryItem(name: "cid", value: remote.sourceCID)]
                     let (body, response) = try await URLSession.shared.data(from: url.url!)
                     let status = (response as? HTTPURLResponse)?.statusCode ?? 0
                     log("gadgat: public sync.getBlob for the source on \(pds.host ?? "?"): \(status) \(String(decoding: body.prefix(120), as: UTF8.self))\(status == 200 ? "  PRIVACY FAILURE" : "")")

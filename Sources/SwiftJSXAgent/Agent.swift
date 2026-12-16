@@ -187,6 +187,12 @@ public final class Agent {
 
     /// Puts the app back to how it was before the last request.
     @discardableResult
+    /// Context for the model that goes with the person's next message (who an app is for,
+    /// say), without showing in the conversation.
+    public func addNote(_ text: String) {
+        pendingNote = (pendingNote.map { $0 + "\n" } ?? "") + text
+    }
+
     public func undo() async -> Bool {
         guard !isRunning, let turn = turns.popLast() else { return false }
         await session.restore(turn.before)

@@ -148,6 +148,10 @@ struct PublishView: View {
     let storage: HostStorage
     /// Take the picture as soon as the sheet opens (automation).
     var takePicture = false
+    /// An atmosphere group to publish to, chosen already (an app made for it).
+    var group: AtmosphereGroup?
+    /// Where it goes: "" for people (an audience), or an atmosphere group's DID.
+    @State private var destination = ""
     @State private var shot = PreviewShot()
     @State private var showShot = false
     private var preview: Data? { includePreview ? shot.picture : nil }
@@ -161,6 +165,10 @@ struct PublishView: View {
     @State private var result: (link: GadgetLink, undelivered: [String])?
     @State private var error: String?
 
+    /// The groups it can go to: those with gadg.at set up.
+    private var groups: [AtmosphereGroup] { account.groups.filter { account.groupHasGadgets[$0.did] == true } }
+    private var chosenGroup: AtmosphereGroup? { groups.first { $0.did == destination } }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -170,7 +178,11 @@ struct PublishView: View {
                         ShareLink(item: result.link.url) { Label("Share Link", systemImage: "square.and.arrow.up") }
                         Text(result.link.url.absoluteString).font(.footnote.monospaced()).textSelection(.enabled)
                     } footer: {
-                        Text("The link only works for people in “\(audience)”. Anyone else who opens it can ask you to let them in.")
+                        if let chosenGroup {
+                            Text("Everyone in \(chosenGroup.name) finds it on the group's page, and the link works for them.")
+                        } else {
+                            Text("The link only works for people in “\(audience)”. Anyone else who opens it can ask you to let them in.")
+                        }
                     }
                     if !result.undelivered.isEmpty {
                         Section {
@@ -182,7 +194,10 @@ struct PublishView: View {
                     form
                 }
             }
-            .onAppear { if takePicture { showShot = true } }
+            .onAppear {
+                if takePicture { showShot = true }
+                if let group, destination.isEmpty { destination = group.did }
+            }
             // Its own sheet: the gadget's navigation mustn't mix with this one's.
             .sheet(isPresented: $showShot, onDismiss: { shot.stop(); if shot.picture != nil { includePreview = true } }) {
                 PreviewShotView(shot: shot, app: app, storage: storage)
@@ -193,7 +208,7 @@ struct PublishView: View {
                 ToolbarItem(placement: .cancellationAction) { Button(result == nil ? "Cancel" : "Done") { dismiss() } }
                 if result == nil {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Publish", action: publish).disabled(working || audience.trimmingCharacters(in: .whitespaces).isEmpty)
+                        Button("Publish", action: publish).disabled(working || (chosenGroup == nil && audience.trimmingCharacters(in: .whitespaces).isEmpty))
                     }
                 }
             }
@@ -201,6 +216,26 @@ struct PublishView: View {
     }
 
     @ViewBuilder private var form: some View {
+        if !groups.isEmpty || group != nil {
+            Section {
+                Picker("Publish to", selection: $destination) {
+                    Text("People I Choose").tag("")
+                    ForEach(groups) { Text($0.name).tag($0.did) }
+                    if let group, !groups.contains(where: { $0.did == group.did }) { Text(group.name).tag(group.did) }
+                }
+            } footer: {
+                if let chosenGroup {
+                    Text("Everyone in \(chosenGroup.name) can install it, and only them: it's kept in the group's own space.")
+                }
+            }
+        }
+        if chosenGroup == nil {
+            peopleSections
+        }
+        pictureAndData
+    }
+
+    @ViewBuilder private var peopleSections: some View {
         Section {
             TextField("Group", text: $audience)
             if !account.audiences.isEmpty {
@@ -223,6 +258,9 @@ struct PublishView: View {
         } header: {
             Text("Add people")
         }
+    }
+
+    @ViewBuilder private var pictureAndData: some View {
         Section {
             if let picture = shot.picture, let image = UIImage(data: picture) {
                 Toggle("Include the picture", isOn: $includePreview)
@@ -258,6 +296,11 @@ struct PublishView: View {
         Task {
             defer { working = false }
             do {
+                if let chosenGroup {
+                    let link = try await account.publish(app, to: chosenGroup, preview: includePreview ? preview : nil, shareData: shareData)
+                    result = (link, [])
+                    return
+                }
                 let handles = people.split(whereSeparator: { ", \n".contains($0) }).map(String.init)
                 result = try await account.publish(app, audienceName: audience, people: handles, message: message.isEmpty ? nil : message,
                                                    preview: includePreview ? preview : nil, shareData: shareData)
@@ -455,7 +498,7 @@ struct GadgetSheet: View {
                 AppIcon(icon: manifest.icon).frame(width: 56, height: 56)
                 VStack(alignment: .leading) {
                     Text(manifest.name).font(.headline)
-                    Text("by \(account.name(gadget.link.did)) · v\(manifest.version)").font(.footnote).foregroundStyle(.secondary)
+                    Text("by \(account.name(gadget.link.repo)) · v\(manifest.version)").font(.footnote).foregroundStyle(.secondary)
                 }
             }
             if let description = manifest.description { Text(description) }
@@ -522,8 +565,14 @@ struct GadgetSheet: View {
 
     @ViewBuilder private func access(_ link: GadgetLink) -> some View {
         Section {
-            Text("\(account.name(link.did)) shared a gadget with the group “\(link.audience)”, and you're not in it yet.")
-            if asked {
+            if link.isInGroup {
+                Text("\(account.name(link.repo)) made this gadget for a group you're not in. Members of the group can install it; joining happens in the group's own app.")
+            } else {
+                Text("\(account.name(link.did)) shared a gadget with the group “\(link.audience)”, and you're not in it yet.")
+            }
+            if link.isInGroup {
+                EmptyView()
+            } else if asked {
                 Label("Asked. It shows up under Shared with You once they let you in.", systemImage: "paperplane")
             } else {
                 TextField("Message (optional)", text: $message, axis: .vertical)

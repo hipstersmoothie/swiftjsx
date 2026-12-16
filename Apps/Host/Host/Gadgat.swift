@@ -66,6 +66,19 @@ final class GadgatAccount {
     private(set) var updates: [String: RemoteGadget] = [:]
     private(set) var handles: [String: String] = [:]
     private(set) var refreshing = false
+
+    /// The atmosphere groups the user is in (§ Atmosphere groups in VISION.md).
+    private(set) var groups: [AtmosphereGroup] = []
+    /// Whether the session is from before groups (its scope can't read them): sign in again.
+    private(set) var groupsNeedSignIn = false
+    /// Group DID → whether gadg.at is set up there (its space exists and the user can read it).
+    private(set) var groupHasGadgets: [String: Bool] = [:]
+    /// Group DID → the gadgets members published for it.
+    private(set) var groupGadgets: [String: [RemoteGadget]] = [:]
+    /// Group DID → its members.
+    private(set) var groupMembers: [String: [GroupMember]] = [:]
+    /// Group pictures by CID.
+    private(set) var groupImages: [String: UIImage] = [:]
     var error: String?
 
     /// Requests the user dismissed, and people whose notices they don't want (local:
@@ -232,6 +245,11 @@ final class GadgatAccount {
         requests = []
         shared = []
         updates = [:]
+        groups = []
+        groupHasGadgets = [:]
+        groupGadgets = [:]
+        groupMembers = [:]
+        groupsNeedSignIn = false
     }
 
     // MARK: Refresh
@@ -253,23 +271,25 @@ final class GadgatAccount {
             let installed = installedVersions()
             let installedIDs = Set(installed.keys)
             shared = await gadgets.sharedWithMe(notices, known: installed.values.compactMap { $0.link?.space })
-                .filter { !installedIDs.contains($0.installID) && !hidden.contains($0.link.uri.description) && !blocked.contains($0.link.did) && !blocklist.blocks($0) }
+                .filter { !installedIDs.contains($0.installID) && !hidden.contains($0.link.uri.description) && !blocked.contains($0.link.repo) && !blocklist.blocks($0) }
             likes = Gadgets.likes(notices)
             // What this account installed on another phone, not here yet.
             if let records = try? await gadgets.installs() {
                 for record in records where !installedIDs.contains(RemoteGadget.installID(record.link))
                     && !shared.contains(where: { $0.link == record.link }) && !hidden.contains(record.link.uri.description) {
-                    if let gadget = try? await gadgets.fetch(record.link), !blocklist.blocks(gadget), !blocked.contains(gadget.link.did) {
+                    if let gadget = try? await gadgets.fetch(record.link), !blocklist.blocks(gadget), !blocked.contains(gadget.link.repo) {
                         shared.append(gadget)
                     }
                 }
             }
+            await refreshGroups()
             var updates: [String: RemoteGadget] = [:]
             for (id, version) in installed {
                 if let newer = try? await gadgets.update(for: version), !blocklist.blocks(newer) { updates[id] = newer }
             }
             self.updates = updates
-            for did in Set(notices.map(\.author) + shared.map(\.link.did) + members.values.flatMap { $0 }) where handles[did] == nil {
+            let groupPeople = groupMembers.values.flatMap { $0.map(\.did) } + groupGadgets.values.flatMap { $0.map(\.link.repo) }
+            for did in Set(notices.map(\.author) + shared.map(\.link.repo) + members.values.flatMap { $0 } + groupPeople) where handles[did] == nil {
                 handles[did] = await resolver.verifiedHandle(did)
             }
         } catch {
@@ -407,6 +427,62 @@ final class GadgatAccount {
         Task { try? await gadgets.removeInstall(link) }
     }
 
+    // MARK: Atmosphere groups
+
+    private var atmosphere: AtmosphereGroups? { gadgets.map { AtmosphereGroups(spaces: $0.spaces) } }
+
+    /// Re-reads the groups the user is in, and for each whether gadg.at is set up and what's
+    /// been published there.
+    func refreshGroups() async {
+        guard let atmosphere else { return }
+        if let session = atmosphere.spaces.account as? OAuthSession {
+            groupsNeedSignIn = !OAuthClient.scopeCoversGroups(await session.state.scope)
+            if groupsNeedSignIn { return }
+        }
+        guard let found = try? await atmosphere.mine() else { return }
+        groups = found
+        for group in found {
+            let ready = await atmosphere.hasGadgetSpace(group)
+            groupHasGadgets[group.did] = ready
+            if ready, let list = try? await atmosphere.gadgets(in: group) {
+                groupGadgets[group.did] = list.filter { !blocklist.blocks($0) && !blocked.contains($0.link.repo) }
+            }
+            if let roster = try? await atmosphere.members(group) { groupMembers[group.did] = roster }
+        }
+    }
+
+    /// A group's picture (avatar or banner), loaded once.
+    func loadImage(_ group: AtmosphereGroup, cid: String) async {
+        guard groupImages[cid] == nil, let atmosphere, let data = try? await atmosphere.image(group, cid: cid),
+              let image = UIImage(data: data) else { return }
+        groupImages[cid] = image
+    }
+
+    /// Whether the user is an admin of the group (who can set gadg.at up there).
+    func isAdmin(_ group: AtmosphereGroup) -> Bool {
+        groupMembers[group.did]?.first { $0.did == did }?.isAdmin == true
+    }
+
+    /// Publishes `app` for an atmosphere group. With `shareData`, every member's copy
+    /// shares one set of its data, kept in the group's space, and this phone's data moves there.
+    func publish(_ app: MiniApp, to group: AtmosphereGroup, preview: Data?, shareData: Bool) async throws -> GadgetLink {
+        guard let atmosphere else { throw URLError(.userAuthenticationRequired) }
+        var meta = GadgetMeta.load(storage, app.id)
+        let previous = meta.published.first { $0.link?.space == group.gadgets && $0.link?.repo == did }
+        let published = try await atmosphere.publish(app, to: group, replacing: previous?.link?.rkey, preview: preview,
+                                                     forkedFrom: forkedFrom(app), shareData: shareData)
+        meta.published.removeAll { $0.link?.space == group.gadgets && $0.link?.repo == did }
+        meta.published.append(published.version)
+        try meta.save(storage, app.id)
+        if let target = published.dataTarget {
+            let store = GadgetDataStore.at(storage.dataDirectory(for: app))
+            store.configure(app.manifest)
+            try await dataSync.join(store, target: DataSync.Target(target))
+        }
+        await refreshGroups()
+        return published.link
+    }
+
     // MARK: Links and installs
 
     enum LinkState {
@@ -439,12 +515,12 @@ final class GadgatAccount {
         let problems = app.manifest.problems().filter { !$0.hasPrefix("permissions:") }
         guard problems.isEmpty else { throw GadgetError.badRecord(problems.joined(separator: "; ")) }
         try storage.install(app)
-        try GadgetMeta(installedFrom: remote.version, authorHandle: handles[remote.link.did], sourceCID: remote.sourceCID).save(storage, app.id)
+        try GadgetMeta(installedFrom: remote.version, authorHandle: handles[remote.link.repo], sourceCID: remote.sourceCID).save(storage, app.id)
         // Shared with its data: this copy syncs with the group's space.
-        if let space = remote.dataSpace {
+        if let target = remote.dataTarget {
             let store = GadgetDataStore.at(storage.dataDirectory(for: app))
             store.configure(app.manifest)
-            do { try await dataSync.join(store, space: space) } catch { self.error = "Couldn't load its shared data yet: \(error)" }
+            do { try await dataSync.join(store, target: DataSync.Target(target)) } catch { self.error = "Couldn't load its shared data yet: \(error)" }
         }
         shared.removeAll { $0.installID == app.id }
         updates[app.id] = nil

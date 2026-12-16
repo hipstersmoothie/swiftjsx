@@ -482,6 +482,51 @@ limits on spaces (how many per account, records per space, rate limits on
 `space.listRecords`), and whether bsky.social enables spaces at all yet. Spaces aren't
 encrypted: the PDS operator can read gadget data; the account sheet says so.
 
+**Atmosphere groups** (2026-12-15). [Atmosphere Groups](https://atmospheregroups.org)
+(beta) is a proposed standard for groups on atproto that work across apps: a group is its
+own DID on a group host, with permissioned spaces under it. Its `meta` space says how to
+present it, its `members` space who's in it (a `membership` from the group, a
+`confirmation` from each member), and each app gets spaces of its own. A group's gadgets
+are for its members only: a book club makes a reading tracker, and everyone in the club
+shares its data.
+
+- **Two namespaces.** The standard's lexicons are `org.atgrp.*`; the reference host
+  (opensocial.fyi, the only one running) still uses `fyi.opensocial.*` from an earlier
+  draft. Both are read, the standard's first. The standard's `about` has a name, picture,
+  description and website, and **no banner**; the reference host's `profile` adds a banner,
+  topics, a location, "online" and links, which the group page shows when they're there.
+  A group without a banner gets a gradient in a color from its DID.
+- **Finding them:** the user's PDS lists the `members` spaces they have a repo in
+  (`listSpaces`); that includes groups they've left, so each is confirmed by getting a read
+  credential. The library shows a Groups row; a group's page shows its banner, picture,
+  name, description, topics, location and links, its gadgets, and its members.
+- **gadg.at in a group:** one space, `at:space/<group>/at.gadg.space/self`, with members
+  allowed to read and write. Members publish gadgets into it from their own repos (the
+  link names the author: `https://gadg.at/<group>/self/<rkey>?by=<did>`), and a gadget
+  shared with its data keeps that data in the same space, in its own part
+  (`<space>#<author>.<rkey>`, record keys prefixed `<partition>~`). One space means one
+  setup step per group instead of one per gadget; a record can't point at another
+  gadget's part. Membership, and so access, is the group's: someone who joins gets every
+  gadget and its data, someone who leaves loses them, with nothing to update in gadg.at.
+- **Setting it up takes an admin**, acting as the group: the standard does that with an
+  OAuth session for the group account, which gadg.at can't get yet, and the reference host
+  through its own console. The group page tells an admin what to create and others to ask
+  one. Doing it from the app (the reference host's `createSpace` with service auth, or
+  the group OAuth flow) is a follow-up.
+- **Making a gadget for a group:** "Make a Gadget for <group>" on its page opens the
+  create screen with the group's name, description and topics given to the agent (as data)
+  and its data kept in `useCollection`; Save offers to publish it to the group, data shared.
+- **Sign-in scopes** add reading groups' `meta` and `members` spaces (both namespaces) and
+  writing in any `at.gadg.space`; a session from before asks to sign in again.
+- **Spaces versions:** some hosts name the credential exchange `getSpaceCredential` and the
+  writer list `listRepos`, and write space refs as `at://<did>/space/<type>/<skey>`; the
+  client falls back to those. Our local PDS (`@atproto/pds` 0.7.1) uses the other names.
+
+Tested on the local PDS with an account standing in for a group (`GroupNetworkTests`;
+`spikes/atproto/demo-groups.mjs` makes a demo book club with a banner for the simulator).
+**Not tested against a real group host** (no real accounts): the reference host's spaces
+build, its `org.atgrp.policy`, and whether a member's PDS lists group spaces the same way.
+
 ## Decisions
 
 - **Everything on the phone.** Creating, compiling, running and sharing need only the host
@@ -688,3 +733,10 @@ Next:
    usage string (multiplayer on the same Wi-Fi); bounded inbox reads (Risks). Release builds still refuse plain http
    to the local network, so local model servers (Ollama, LM Studio) only work from Debug
    builds; opening that in Release also opens it to guests (open question 3).
+8. **Atmosphere groups** (2026-12-15, §8): a group's page (banner, picture, name, topics,
+   location, links, gadgets, members), "Make a Gadget for <group>", and publishing into a
+   group with its data shared, all tested on the local PDS with a stand-in group. Next: try
+   it against the reference host (opensocial.fyi) with a test group once Andrew is OK with
+   that, set up the group's gadg.at space from the app instead of the host's console, and
+   give gadgets the group (`useGroup()`: who's in it, its name) so a book club gadget can
+   show whose turn it is to pick.
