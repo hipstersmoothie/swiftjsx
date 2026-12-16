@@ -168,7 +168,13 @@ struct CreateView: View {
     @State private var showDetails = false
     @State private var detail = Detail.problems
     /// How much of the screen the preview takes; the handle under it drags it.
-    @State private var previewShare: CGFloat = 0.46
+    @State private var previewShare: CGFloat = 0.5
+    @State private var fullScreen = false
+    /// The phone's screen, which the preview is a scaled copy of.
+    private var screenSize: CGSize {
+        let bounds = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.screen.bounds.size ?? CGSize(width: 402, height: 874)
+        return CGSize(width: min(bounds.width, bounds.height), height: max(bounds.width, bounds.height))
+    }
     @State private var dragStart: CGFloat?
     @State private var sent = 0
     @FocusState private var composing: Bool
@@ -185,7 +191,7 @@ struct CreateView: View {
             topBar
             GeometryReader { geometry in
                 VStack(spacing: 0) {
-                    preview
+                    preview(screen: screenSize)
                         .frame(height: max(140, geometry.size.height * previewShare))
                     handle(height: geometry.size.height)
                     chat
@@ -194,28 +200,26 @@ struct CreateView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { composer }
         .sheet(isPresented: $showDetails) { DetailSheet(session: session, title: editor.title, detail: $detail) }
+        .fullScreenCover(isPresented: $fullScreen) { FullScreenPreview(session: session) }
         .task { await editor.start() }
         .onDisappear { editor.session.close() }
         .sensoryFeedback(.impact(weight: .light), trigger: sent)
         .sensoryFeedback(.success, trigger: editor.agent?.turns.count ?? 0)
     }
 
-    /// Close and the gadget's name (like a contact at the top of Messages), Undo and Save.
+    /// Like the top of a conversation in Messages: back on the left, the gadget as the
+    /// contact in the middle (its details behind it), and Save on the right.
     private var topBar: some View {
         ZStack {
-            HStack(spacing: 8) {
-                Button("Close") { editor.close() }
-                    .modifier(BarButton())
+            HStack {
+                Button("Close", systemImage: "chevron.left") { editor.close() }
+                    .labelStyle(.iconOnly)
+                    .font(.system(size: 17, weight: .semibold))
+                    .modifier(BarButton(circle: true))
                 Spacer()
-                if let agent = editor.agent {
-                    Button("Undo", systemImage: "arrow.uturn.backward") { Task { await agent.undo() } }
-                        .labelStyle(.iconOnly)
-                        .modifier(BarButton())
-                        .disabled(agent.turns.isEmpty || agent.isRunning)
-                }
                 Button("Save") { editor.save() }
                     .fontWeight(.semibold)
-                    .modifier(BarButton())
+                    .modifier(BarButton(prominent: true))
                     .disabled(session.running == nil || editor.agent?.isRunning == true)
             }
             Button {
@@ -223,38 +227,57 @@ struct CreateView: View {
                 showDetails = true
             } label: {
                 ChatHeader(icon: session.app.manifest.icon, name: editor.title, problems: session.problems.count)
-                    .frame(maxWidth: 150)
+                    .frame(maxWidth: 190)
             }
             .buttonStyle(.plain)
         }
-        .padding(.horizontal, 12)
-        .padding(.top, 2)
-        .padding(.bottom, 6)
+        .padding(.horizontal, 14)
+        .padding(.bottom, 4)
     }
 
     // MARK: Preview
 
-    private var preview: some View {
-        ZStack {
-            if let runtime = session.runtime {
-                ReactView(runtime: runtime)
-                    .id(ObjectIdentifier(runtime))
-            } else if session.isBusy {
-                ProgressView("Building…")
-            } else {
-                ContentUnavailableView("Nothing to show yet", systemImage: "hammer", description: Text("The app appears here once it builds."))
+    /// The app as it looks on the phone, shrunk to fit: laid out at the full screen's size,
+    /// so nothing is cut off, and still live to tap. The button opens it full size.
+    private func preview(screen: CGSize) -> some View {
+        GeometryReader { area in
+            let scale = min(1, (area.size.height - 8) / screen.height, (area.size.width - 24) / screen.width)
+            let corner = 50.0
+            ZStack {
+                if let runtime = session.runtime, !fullScreen {
+                    MiniPhone.Screen(runtime: runtime)
+                        .id(ObjectIdentifier(runtime))
+                } else if session.isBusy {
+                    ProgressView("Building…").controlSize(.large)
+                } else if !fullScreen {
+                    ContentUnavailableView("Nothing to show yet", systemImage: "hammer", description: Text("The app appears here once it builds."))
+                }
             }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.separator))
-        .overlay(alignment: .topTrailing) {
-            if session.isBusy && session.runtime != nil {
-                ProgressView().padding(10)
+            .frame(width: screen.width, height: screen.height)
+            .background(Color(.systemBackground))
+            .overlay(alignment: .top) { MiniPhone.StatusBar().frame(height: MiniPhone.statusBar) }
+            .overlay(alignment: .bottom) {
+                Capsule().fill(.primary.opacity(0.85)).frame(width: 140, height: 5).padding(.bottom, 8).allowsHitTesting(false)
             }
+            .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(Color(.systemGray4), lineWidth: 1.5 / scale))
+            .scaleEffect(scale)
+            .frame(width: screen.width * scale, height: screen.height * scale)
+            .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
+            .overlay(alignment: .bottomTrailing) {
+                VStack(spacing: 10) {
+                    if session.isBusy && session.runtime != nil { ProgressView() }
+                    if session.runtime != nil {
+                        Button("Open full screen", systemImage: "arrow.up.left.and.arrow.down.right") { fullScreen = true }
+                            .labelStyle(.iconOnly)
+                            .font(.system(size: 15, weight: .semibold))
+                            .modifier(BarButton(circle: true))
+                    }
+                }
+                .offset(x: 56)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(.horizontal, 12)
-        .padding(.top, 4)
     }
 
     /// The grabber between the preview and the conversation.
@@ -336,13 +359,19 @@ struct CreateView: View {
         case .bubble(_, let mine, let text):
             // The tail goes on the last bubble of a run from the same side.
             ChatBubble(text: text, mine: mine, tail: next?.mine != mine)
-        case .work(_, let steps, let status):
-            WorkSummary(steps: steps, status: status)
+        case .work(let id, let steps, let status):
+            WorkSummary(steps: steps, status: status, undo: id == undoableWork ? { Task { await editor.agent?.undo() } } : nil)
         case .typing(let activity):
             TypingBubble(activity: activity)
         case .system(_, let text):
             SystemLine(text: text)
         }
+    }
+
+    /// The last turn's work line offers Undo (like Undo Send), when the agent made it.
+    private var undoableWork: String? {
+        guard let agent = editor.agent, !agent.isRunning, !agent.turns.isEmpty else { return nil }
+        return items.last { if case .work = $0 { true } else { false } }?.id
     }
 
     /// Messages' rhythm: bubbles in a run sit close; a change of speaker gets room.
@@ -598,12 +627,105 @@ enum UsageLog {
 }
 
 /// The top bar's buttons: Liquid Glass where there is some, bordered before iOS 26.
+/// `circle` is for icons; `prominent` tints it (Save).
 private struct BarButton: ViewModifier {
+    var circle = false
+    var prominent = false
+
     func body(content: Content) -> some View {
+        let sized = content
+            .frame(width: circle ? 28 : nil, height: 28)
+            .buttonBorderShape(circle ? .circle : .capsule)
+            .controlSize(.large)
         if #available(iOS 26, *) {
-            content.buttonStyle(.glass).controlSize(.large)
+            if prominent { sized.buttonStyle(.glassProminent) } else { sized.buttonStyle(.glass) }
         } else {
-            content.buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
+            if prominent { sized.buttonStyle(.borderedProminent) } else { sized.buttonStyle(.bordered) }
         }
+    }
+}
+
+/// The parts of a phone drawn around the shrunk preview.
+private enum MiniPhone {
+    static let statusBar = 54.0
+    static let homeIndicator = 30.0
+    static let sideMargin = 16.0
+
+    /// The gadget in its own hosting controller with a phone's margins and safe area.
+    /// UIKit gives bars and lists their side margins only next to the window's edge,
+    /// so in the middle of the screen a gadget's title would sit flush against the side.
+    struct Screen: UIViewControllerRepresentable {
+        let runtime: JSXRuntime
+
+        func makeUIViewController(context: Context) -> Controller {
+            let controller = Controller(rootView: ReactView(runtime: runtime))
+            controller.view.backgroundColor = .clear
+            controller.additionalSafeAreaInsets = .init(top: MiniPhone.statusBar, left: 0, bottom: MiniPhone.homeIndicator, right: 0)
+            controller.safeAreaRegions = .container
+            return controller
+        }
+
+        /// Gives the gadget's view controllers (its navigation stacks) a phone's side margins.
+        final class Controller: UIHostingController<ReactView> {
+            override func viewDidLayoutSubviews() {
+                super.viewDidLayoutSubviews()
+                Self.setMargins(self)
+            }
+
+            static func setMargins(_ controller: UIViewController) {
+                for child in controller.children {
+                    child.viewRespectsSystemMinimumLayoutMargins = true
+                    if child.isViewLoaded, child.view.directionalLayoutMargins.leading < MiniPhone.sideMargin {
+                        child.view.directionalLayoutMargins.leading = MiniPhone.sideMargin
+                        child.view.directionalLayoutMargins.trailing = MiniPhone.sideMargin
+                    }
+                    setMargins(child)
+                }
+            }
+        }
+
+        func updateUIViewController(_ controller: Controller, context: Context) {}
+    }
+
+    struct StatusBar: View {
+        var body: some View {
+            HStack {
+                Text("9:41").font(.system(size: 17, weight: .semibold))
+                Spacer()
+                HStack(spacing: 6) {
+                    Image(systemName: "cellularbars")
+                    Image(systemName: "wifi")
+                    Image(systemName: "battery.100")
+                }
+                .font(.system(size: 15, weight: .semibold))
+            }
+            .padding(.horizontal, 34)
+            .padding(.top, 14)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+}
+
+/// The app full size, to try it properly; swipe down or Done to go back to the chat.
+private struct FullScreenPreview: View {
+    let session: EditSession
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ZStack {
+            if let runtime = session.runtime {
+                ReactView(runtime: runtime).id(ObjectIdentifier(runtime))
+            } else {
+                ProgressView("Building…")
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Button("Back to chat", systemImage: "bubble.left.and.text.bubble.right") { dismiss() }
+                .font(.subheadline.weight(.semibold))
+                .modifier(BarButton())
+                .padding(.bottom, 4)
+        }
+        .gesture(DragGesture().onEnded { if $0.translation.height > 120 && abs($0.translation.width) < 80 { dismiss() } })
     }
 }

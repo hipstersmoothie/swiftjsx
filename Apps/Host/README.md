@@ -16,9 +16,9 @@ open Host.xcodeproj                   # set your team to run on a device
 - **Agent settings (gear):**
   - Providers: OpenRouter (its public model catalog, with prices), Anthropic (the Claude presets), OpenAI, or any OpenAI-compatible server by base URL.
   - Keys go in the Keychain, one per provider.
-- **Create (+):** the live preview, then Chat / Problems / View Tree / Files.
+- **Create (+):** a conversation like Messages, with the live app as a shrunk phone above it (the corner button opens it full screen). The gadget's name at the top opens Problems / View Tree / Files.
   - With a model and key set up, you describe the app and the agent builds it. The chat shows its replies, what it did, the build status after each edit, and choices when it asks you something.
-  - Stop cancels the agent; Undo puts the app back to how it was before the last request.
+  - Stop cancels the agent; Undo, on the last request's line in the chat (like Undo Send), puts the app back to how it was before it.
   - Under the chat: tokens and cost for this session and for the app.
   - Without a key, the composer plays the scripted tip splitter (`ScriptStep.tipSplitter`). Turn 3 leaves a type error on purpose, and turn 4 fixes it.
   - Save adds the app to the library.

@@ -198,9 +198,10 @@ As built (M2, `Apps/Host`): the library is a grid of the bundled examples and th
 own apps; tapping one builds it (from the on-disk cache after the first time) and opens it
 in its own guest runtime in a sheet, so swiping down is the way out and ends it. A long
 press offers Edit (your apps), Remix (a copy of an example, with `forkedFrom`) and Delete.
-The create screen is the live preview above a panel (Chat, Problems, View Tree with a
-screenshot button, Files) and a composer that plays scripted turns (`ScriptStep`) until
-the agent arrives. Its logic is `EditSession` in `SwiftJSXHost`, tested by `swift test`.
+The create screen is a conversation like Messages: the gadget's icon and name at the top
+(tapping it opens Problems, View Tree with a screenshot button, and Files), the live app
+as a shrunk phone above the chat (it opens full screen), and a composer that plays
+scripted turns (`ScriptStep`) when no agent is set up. Its logic is `EditSession` in `SwiftJSXHost`, tested by `swift test`.
 These first screens are SwiftUI; moving them to SwiftJSX is still the plan.
 
 The host's own screens are written in SwiftJSX (a privileged "system app", the only one

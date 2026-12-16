@@ -28,6 +28,20 @@ import XCTest
         XCTAssertTrue(file.waitForExistence(timeout: 5), app.debugDescription)
         shot("chat-details")
         app.buttons["Done"].firstMatch.tap()
+
+        // The shrunk preview is live: a tap on it reaches the gadget.
+        let tip = app.buttons["20%"].firstMatch
+        XCTAssertTrue(tip.waitForExistence(timeout: 10), app.debugDescription)
+        tip.tap()
+        XCTAssertTrue(NSPredicate(format: "isSelected == true").evaluate(with: tip), app.debugDescription)
+
+        // And it opens full size, with a way back to the chat.
+        app.buttons["Open full screen"].firstMatch.tap()
+        let back = app.buttons["Back to chat"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 10), app.debugDescription)
+        shot("chat-full-screen")
+        back.tap()
+        XCTAssertTrue(app.buttons["Open full screen"].waitForExistence(timeout: 10), app.debugDescription)
         app.buttons["Close"].firstMatch.tap()
     }
 

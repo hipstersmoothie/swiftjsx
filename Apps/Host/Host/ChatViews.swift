@@ -206,6 +206,8 @@ struct TypingBubble: View {
 struct WorkSummary: View {
     let steps: [ChatStep]
     let status: ChatStep?
+    /// Undoes this turn (only the last turn has it, like Undo Send).
+    var undo: (() -> Void)?
     @State private var expanded = false
 
     var body: some View {
@@ -234,6 +236,17 @@ struct WorkSummary: View {
             }
             .buttonStyle(.plain)
             .allowsHitTesting(!steps.isEmpty || status?.isError == true)
+            .frame(maxWidth: .infinity)
+            // Like Undo Send: the last turn can be taken back right where it happened.
+            .overlay(alignment: .trailing) {
+                if let undo {
+                    Button("Undo", action: undo)
+                        .font(.caption.weight(.semibold))
+                        .buttonStyle(.borderless)
+                        .padding(.trailing, 4)
+                        .transition(.opacity)
+                }
+            }
             if expanded {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(Array(steps.enumerated()), id: \.offset) { _, step in
@@ -340,34 +353,50 @@ struct ChatHeader: View {
     let problems: Int
 
     var body: some View {
-        VStack(spacing: 2) {
+        VStack(spacing: -6) {
             Circle()
                 .fill(Color(manifest: icon.color ?? "blue").gradient)
-                .frame(width: 30, height: 30)
+                .frame(width: 46, height: 46)
                 .overlay {
                     Image(systemName: icon.symbol ?? "app")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.system(size: 21, weight: .semibold))
                         .foregroundStyle(.white)
                 }
                 .overlay(alignment: .topTrailing) {
                     if problems > 0 {
                         Text("\(problems)")
-                            .font(.system(size: 10, weight: .bold))
+                            .font(.system(size: 11, weight: .bold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 4)
-                            .frame(minWidth: 16, minHeight: 16)
+                            .frame(minWidth: 18, minHeight: 18)
                             .background(Color.red, in: Capsule())
-                            .offset(x: 6, y: -4)
+                            .offset(x: 4, y: -2)
                     }
                 }
-            HStack(spacing: 2) {
-                Text(name).font(.caption).fontWeight(.medium).lineLimit(1)
+                .zIndex(0)
+            HStack(spacing: 3) {
+                Text(name).font(.caption).fontWeight(.semibold).lineLimit(1)
                 Image(systemName: "chevron.right").font(.system(size: 8, weight: .bold)).foregroundStyle(.secondary)
             }
             .foregroundStyle(.primary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .modifier(NamePill())
+            .zIndex(1)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(name + (problems > 0 ? ", \(problems) problems" : ""))
         .accessibilityHint("Shows problems, the view tree and the files")
+    }
+}
+
+/// The name under the avatar sits on glass, like Messages on iOS 26.
+private struct NamePill: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.glassEffect(.regular, in: Capsule())
+        } else {
+            content.background(.regularMaterial, in: Capsule())
+        }
     }
 }
