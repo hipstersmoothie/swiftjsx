@@ -1,0 +1,14 @@
+{
+  "id": "dev.swiftjsx.scribbleputt",
+  "name": "Scribble Putt",
+  "version": "1.0.0",
+  "description": "Mini-golf doodled in a notebook: drag back to putt Dot past ink blots, bumpers, erasers and spinning pencils. 13 holes, stars for par",
+  "sdkVersion": 1,
+  "icon": {
+    "symbol": "pencil.and.scribble",
+    "color": "#E5484D"
+  },
+  "main": "App.tsx",
+  "permissions": [],
+  "network": []
+}
