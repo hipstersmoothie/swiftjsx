@@ -1,0 +1,14 @@
+{
+  "id": "dev.swiftjsx.sproutling",
+  "name": "Sproutling",
+  "version": "1.0.0",
+  "description": "A tiny 8-bit platformer: run and hop Pip the seedling through three stages, stomp beetles, gather sun seeds and wake the great flower",
+  "sdkVersion": 1,
+  "icon": {
+    "symbol": "leaf.fill",
+    "color": "#4FAE55"
+  },
+  "main": "App.tsx",
+  "permissions": [],
+  "network": []
+}
