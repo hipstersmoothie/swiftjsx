@@ -52,6 +52,8 @@ public final class Agent {
         public var cost: Double?
         public var steps = 0
         public var outcome: Outcome = .finished
+        /// Its entries in the transcript (nil in conversations saved before they were kept).
+        public var entries: Range<Int>?
     }
 
     public enum Outcome: Sendable, Hashable, Codable {
@@ -81,9 +83,13 @@ public final class Agent {
     @ObservationIgnored private var provider: ModelProvider
     @ObservationIgnored private let toolbox: Toolbox
     @ObservationIgnored private var nextID = 0
+    /// Replies being written, as the model sends them (the transcript has what shows of them).
+    @ObservationIgnored private var writing: [Int: String] = [:]
     @ObservationIgnored private var pendingNote: String?
     @ObservationIgnored private var answerContinuation: CheckedContinuation<String, Never>?
     @ObservationIgnored private var task: Task<Outcome, Never>?
+    /// The request being worked on, so a conversation saved mid-request can undo it.
+    @ObservationIgnored private var inProgress: Turn?
 
     public init(session: EditSession, model: ModelPreset, provider: ModelProvider) {
         self.session = session
@@ -126,16 +132,32 @@ public final class Agent {
     }
 
     /// The conversation as it stands. Screenshots are left out (they're
-    /// large, and the model can take a new one).
+    /// large, and the model can take a new one). Saved mid-request, it's as if the request
+    /// had been stopped there: it can be undone, and the next one goes on from it.
     public var saved: Saved {
-        let history = history.map { message in
+        var history = history
+        var transcript = transcript
+        var turns = turns
+        var note = pendingNote
+        if var turn = inProgress {
+            // Calls whose results hadn't come back can't be sent again without them.
+            if history.last?.role == .assistant, !(history.last?.toolCalls.isEmpty ?? true) { history.removeLast() }
+            let notice = Entry(id: nextID + 1, kind: .notice("Stopped when the app closed."))
+            transcript.append(notice)
+            turn.outcome = .cancelled
+            turn.entries = turn.entries.map { $0.lowerBound..<(notice.id + 1) }
+            turns.append(turn)
+            note = (note.map { $0 + "\n" } ?? "")
+                + "(Your work on “\(turn.prompt)” was interrupted when the app closed: the files are as you left them.)"
+        }
+        history = history.map { message in
             guard !message.images.isEmpty else { return message }
             var message = message
             message.images = []
             message.text += message.text.isEmpty ? "(screenshot not kept)" : "\n(screenshot not kept)"
             return message
         }
-        return Saved(transcript: transcript, history: history, turns: turns, usage: usage, cost: cost, note: pendingNote)
+        return Saved(transcript: transcript, history: history, turns: turns, usage: usage, cost: cost, note: note)
     }
 
     /// Picks up a saved conversation (before the first request).
@@ -185,14 +207,14 @@ public final class Agent {
         answerContinuation.resume(returning: text)
     }
 
-    /// Puts the app back to how it was before the last request.
-    @discardableResult
     /// Context for the model that goes with the person's next message (who an app is for,
     /// say), without showing in the conversation.
     public func addNote(_ text: String) {
         pendingNote = (pendingNote.map { $0 + "\n" } ?? "") + text
     }
 
+    /// Puts the app back to how it was before the last request.
+    @discardableResult
     public func undo() async -> Bool {
         guard !isRunning, let turn = turns.popLast() else { return false }
         await session.restore(turn.before)
@@ -203,8 +225,11 @@ public final class Agent {
     }
 
     private func work(_ text: String) async -> Outcome {
-        add(.person(text))
         var turn = Turn(prompt: text, before: session.app)
+        let firstEntry = add(.person(text))
+        turn.entries = firstEntry..<(firstEntry + 1)
+        inProgress = turn
+        defer { inProgress = nil }
         if let summaryCost = await compactIfNeeded() {
             turn.usage = turn.usage + summaryCost.usage
             turn.cost = summaryCost.cost
@@ -283,8 +308,9 @@ public final class Agent {
             }
         }
         turn.outcome = outcome
-        turns.append(turn)
         if let notice = Self.notice(outcome) { add(.notice(notice)) }
+        turn.entries = firstEntry..<(nextID + 1)
+        turns.append(turn)
         return outcome
     }
 
@@ -437,18 +463,26 @@ public final class Agent {
         return nextID
     }
 
+    /// A reply as it streams in, shown as it will be when it's done: without the blank lines
+    /// before a tool call, or the text protocol's tool blocks (a file's code), which `setReply`
+    /// takes out at the end. Shown as they came, the bubble grew tall and then shrank.
     private func append(_ piece: String, to id: Int) {
-        guard let i = transcript.lastIndex(where: { $0.id == id }), case .reply(let text) = transcript[i].kind else { return }
-        transcript[i].kind = .reply(text + piece)
+        guard let i = transcript.lastIndex(where: { $0.id == id }), case .reply(let shown) = transcript[i].kind else { return }
+        let text = writing[id, default: ""] + piece
+        writing[id] = text
+        let now = model.nativeTools ? text.trimmingCharacters(in: .whitespacesAndNewlines) : TextToolProvider.visibleWhileWriting(text)
+        if now != shown { transcript[i].kind = .reply(now) }
     }
 
     private func setReply(_ text: String, id: Int) {
+        writing[id] = nil
         guard let i = transcript.lastIndex(where: { $0.id == id }) else { return }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty { transcript.remove(at: i) } else { transcript[i].kind = .reply(trimmed) }
     }
 
     private func remove(_ id: Int) {
+        writing[id] = nil
         transcript.removeAll { $0.id == id }
     }
 

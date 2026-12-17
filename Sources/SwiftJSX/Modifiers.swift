@@ -817,6 +817,10 @@ struct SystemOverlays: ViewModifier {
             .modifier(Optional(node.string("persistentSystemOverlays")) { view, value in
                 view.persistentSystemOverlays(value == "hidden" ? .hidden : value == "visible" ? .visible : .automatic)
             })
+            #if os(iOS)
+            .onChange(of: node.has("statusBarHidden") && node.bool("statusBarHidden")) { refreshSystemOverlays() }
+            .onChange(of: node.string("persistentSystemOverlays")) { refreshSystemOverlays() }
+            #endif
     }
 
     /// Applies `transform` when `value` is non-nil.

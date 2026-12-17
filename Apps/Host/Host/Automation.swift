@@ -81,7 +81,8 @@ enum Automation {
         }
         guard args.contains(where: { ["--open", "--create-demo", "--cycle", "--agent-demo", "--agent", "--agent-eval", "--settings",
                                       "--atproto-dev", "--publish", "--request-access", "--approve-requests", "--install-shared", "--widgets", "--show-groups", "--publish-group",
-                                      "--background-refresh", "--run-action", "--spotlight", "--gallery", "--live-activity", "--share", "--share-sheet", "--toggle", "--background", "--example-shots", "--show", "--welcome", "--account"].contains($0) }) else { return }
+                                      "--background-refresh", "--run-action", "--spotlight", "--gallery", "--live-activity", "--share", "--share-sheet", "--toggle", "--background", "--example-shots", "--show", "--welcome", "--account",
+                                      "--opens-full-screen", "--forget-full-screen", "--demo-agent", "--demo-agent-slow"].contains($0) }) else { return }
         try? FileManager.default.removeItem(at: logURL)
         // A locked phone suspends the app mid-run.
         UIApplication.shared.isIdleTimerDisabled = true
@@ -175,11 +176,27 @@ enum Automation {
         if args.contains(where: { ["--atproto-dev", "--publish", "--request-access", "--approve-requests", "--install-shared"].contains($0) }) {
             await gadgat(values(after: "--atproto-dev").first.flatMap(URL.init(string:)), values: values, args: args, library)
         }
+        // --opens-full-screen on|off: the setting (gadgets open as a cover, not a sheet).
+        // --demo-agent: Create has the scripted demo as its agent, waiting for the person (UI tests).
+        if args.contains("--demo-agent") { library.demoAgent = true }
+        // --demo-agent-slow: the same, three seconds a reply (time to stop it).
+        if args.contains("--demo-agent-slow") { library.demoAgent = true; library.demoPause = .seconds(3) }
+        if let value = values(after: "--opens-full-screen").first { library.opensGadgetsFullScreen = value == "on" }
+        // --forget-full-screen: no gadget remembers being put in or out of full screen.
+        if args.contains("--forget-full-screen") { library.forgetFullScreenChoices() }
         // Last, so it's what's on screen afterwards (for a screenshot).
         // --show <example>: an example open, as you'd see it (the zoom from its card).
         if let name = values(after: "--show").first, let app = library.examples.first(where: { $0.id == "dev.swiftjsx.\(name)" }) {
             try? await Task.sleep(for: .seconds(2.5))  // the library on screen first, to grow out of
             await library.open(app, from: "example:\(app.id)")
+            // --full-screen [seconds…]: then in and out of full screen, waiting each time.
+            if args.contains("--full-screen") {
+                for (index, wait) in values(after: "--full-screen").compactMap(Double.init).enumerated() {
+                    try? await Task.sleep(for: .seconds(wait))
+                    library.setFullScreen(index % 2 == 0)
+                    log("full screen: \(library.fullScreen) (gadget sees \(library.running?.runtime.isFullScreen ?? false))")
+                }
+            }
         }
         if args.contains("--welcome") { library.showWelcome = true }
         if args.contains("--settings") { library.showSettings = true }

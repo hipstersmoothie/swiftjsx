@@ -4,6 +4,8 @@ import SwiftUI
 
 /// An open gadget: its splash (its icon's glyph on its color) while it builds, then the
 /// gadget itself under a slim bar with its name, Close, and what you can do with it.
+/// Full screen, the bar goes (and the status bar), leaving a small control in the corner:
+/// in place when it's shown as a cover, or as a cover over the sheet.
 struct GadgetScreen: View {
     @Bindable var library: Library
     let shown: Library.ShownGadget
@@ -11,6 +13,13 @@ struct GadgetScreen: View {
 
     private var app: MiniApp { shown.app }
     private var running: RunningMiniApp? { library.running.flatMap { $0.app.id == app.id ? $0 : nil } }
+    /// Full screen right here (a cover); from a sheet, full screen covers it instead.
+    private var fullHere: Bool { shown.covers && library.fullScreen }
+    private var coversSheet: Binding<Bool> {
+        Binding { !shown.covers && library.fullScreen && running != nil } set: { on in
+            if !on, library.fullScreen { library.setFullScreen(false) }
+        }
+    }
 
     var body: some View {
         // The bar sits above the gadget, not over it: gadgets ignore the safe area to draw
@@ -24,9 +33,17 @@ struct GadgetScreen: View {
                 .transition(.opacity)
             }
             VStack(spacing: 0) {
-                GadgetBar(library: library, app: app, ready: running != nil)
-                if let running {
-                    ReactView(runtime: running.runtime)
+                // Full screen, in place or over the sheet (where VoiceOver could still find it).
+                if !fullHere && !coversSheet.wrappedValue {
+                    GadgetBar(library: library, app: app, ready: running != nil)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
+                if let running, let stage = library.stage {
+                    // While full screen covers the sheet, the gadget is over there.
+                    GadgetStageView(stage: stage, active: !coversSheet.wrappedValue)
+                        // A new build of it (an edit, an update) is a new stage.
+                        .id(ObjectIdentifier(stage))
+                        .ignoresSafeArea(.all, edges: fullHere ? .all : [.bottom, .horizontal])
                         .transition(.opacity)
                         .task(id: ObjectIdentifier(running)) { await recordScreens(running) }
                 } else {
@@ -34,7 +51,20 @@ struct GadgetScreen: View {
                 }
             }
         }
+        .overlay {
+            if fullHere { FullScreenControl(library: library, app: app) }
+        }
+        .statusBarHidden(fullHere)
+        .persistentSystemOverlays(fullHere ? .hidden : .automatic)
+        .onChange(of: fullHere) { refreshSystemOverlays() }
         .animation(.easeOut(duration: 0.22), value: running == nil)
+        // Not animated (Library.setFullScreen): the gadget moves into it as it appears,
+        // so a cover sliding up would carry the gadget up from the bottom of the screen.
+        .fullScreenCover(isPresented: coversSheet) {
+            if let stage = library.stage {
+                FullScreenGadget(library: library, app: app, stage: stage)
+            }
+        }
         .onChange(of: scenePhase) { _, phase in
             // Leaving the app: what's on screen now is the last screen.
             if phase != .active, let running { record(running) }
@@ -86,7 +116,9 @@ private struct GadgetBar: View {
             .accessibilityElement(children: .combine)
             Spacer(minLength: 0)
             Menu {
-                GadgetActions(library: library, app: app, inGadget: true)
+                Button("Full Screen", systemImage: "arrow.up.left.and.arrow.down.right") { library.setFullScreen(true) }
+                    .disabled(!ready)
+                Section { GadgetActions(library: library, app: app, inGadget: true) }
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 15, weight: .bold))
@@ -103,6 +135,105 @@ private struct GadgetBar: View {
         .background(.bar.opacity(ready ? 1 : 0))
         .overlay(alignment: .bottom) { Divider().opacity(ready ? 1 : 0) }
         .animation(.easeOut(duration: 0.22), value: ready)
+    }
+}
+
+/// Full screen over the sheet: just the gadget, and the control to leave.
+private struct FullScreenGadget: View {
+    @Bindable var library: Library
+    let app: MiniApp
+    let stage: GadgetStage
+
+    var body: some View {
+        GadgetStageView(stage: stage)
+            .id(ObjectIdentifier(stage))
+            .ignoresSafeArea()
+            .overlay { FullScreenControl(library: library, app: app) }
+            .statusBarHidden()
+            .persistentSystemOverlays(.hidden)
+    }
+}
+
+/// The one thing of gadg.at's on a full-screen gadget: a small button in the corner. A tap
+/// leaves full screen; holding it shows the rest (Close, Edit, Share…). It sits in the space
+/// beside the Dynamic Island or notch where there is one, clear of the gadget's own bar,
+/// and fades back after a moment so it doesn't sit over a game or a film.
+struct FullScreenControl: View {
+    @Bindable var library: Library
+    let app: MiniApp
+    /// Room around the 30-point button for a fingertip.
+    private static let size: CGFloat = 46
+
+    var body: some View {
+        GeometryReader { proxy in
+            let insets = proxy.safeAreaInsets
+            // Portrait on a phone with a notch or the Island: the space beside it. Else just
+            // inside the safe area's corner (landscape, iPad, a Home button).
+            let beside = insets.top >= 44
+            // Over the gadget's own UIKit view, so in a layer of its own: SwiftUI drawn over
+            // a UIKit view doesn't get the touches (UIKit gives them to the view below).
+            UIKitLayer(ExitFullScreenButton(library: library, app: app))
+                .frame(width: Self.size, height: Self.size)
+                .padding(.top, beside ? max(0, (insets.top - Self.size) / 2 - 4) : insets.top)
+                .padding(.trailing, beside ? 18 : insets.trailing + 4)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                .ignoresSafeArea()
+        }
+    }
+}
+
+private struct ExitFullScreenButton: View {
+    @Bindable var library: Library
+    let app: MiniApp
+    @State private var faded = false
+
+    var body: some View {
+        Menu {
+            Button("Exit Full Screen", systemImage: "arrow.down.right.and.arrow.up.left") { library.setFullScreen(false) }
+            Section { GadgetActions(library: library, app: app, inGadget: true) }
+            Button("Close \(app.manifest.name)", systemImage: "xmark") { library.closeRunning() }
+        } label: {
+            Image(systemName: "arrow.down.right.and.arrow.up.left")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 30, height: 30)
+                .background(.black.opacity(0.45), in: Circle())
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().strokeBorder(.white.opacity(0.25)))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+        } primaryAction: {
+            library.setFullScreen(false)
+        }
+        .opacity(faded ? 0.5 : 1)
+        .accessibilityLabel("Exit Full Screen")
+        .accessibilityHint("Hold for more, like Close")
+        .accessibilityIdentifier("exitFullScreen")
+        .task {
+            try? await Task.sleep(for: .seconds(2.5))
+            withAnimation(.easeOut(duration: 0.6)) { faded = true }
+        }
+    }
+}
+
+/// SwiftUI in a UIKit view of its own, so it sits above (and takes touches over) a UIKit
+/// view drawn before it, like the gadget's stage.
+private struct UIKitLayer<Content: View>: UIViewControllerRepresentable {
+    let content: Content
+    init(_ content: Content) { self.content = content }
+
+    func makeUIViewController(context: Context) -> UIHostingController<Content> {
+        let host = UIHostingController(rootView: content)
+        host.view.backgroundColor = .clear
+        host.sizingOptions = []
+        // Placed by the view around it: it may sit in the unsafe area on purpose (beside
+        // the Island), and its own inset would push the content out of its frame.
+        host.safeAreaRegions = []
+        return host
+    }
+
+    func updateUIViewController(_ host: UIHostingController<Content>, context: Context) {
+        host.rootView = content
     }
 }
 

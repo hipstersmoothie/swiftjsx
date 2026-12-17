@@ -26,6 +26,8 @@ public final class JSXRuntime {
     @ObservationIgnored private var watcher: Timer?
     @ObservationIgnored private var lastModified: Date?
     @ObservationIgnored private var loadStarted: ContinuousClock.Instant?
+    /// Whether an app was loaded (there's JS to tell things to).
+    @ObservationIgnored private var hasLoaded = false
 
     /// The guest policy this runtime enforces; nil for the host's own app.
     public let guest: GuestPolicy?
@@ -56,6 +58,24 @@ public final class JSXRuntime {
 
     /// When React last committed (nil: not yet since loading).
     @ObservationIgnored public private(set) var lastCommit: ContinuousClock.Instant?
+
+    /// Whether the host shows the app full screen now, without a frame of its own around it
+    /// (gadg.at's sheet and bar). The app sees it in `useFullScreen()`; the host sets it
+    /// (`setFullScreen(_:)`), whether the app asked or the person did.
+    public private(set) var isFullScreen = false
+    /// What the host does when the app asks to go full screen or back (`useFullScreen()`'s
+    /// setter): it may refuse, and calls `setFullScreen(_:)` when it goes. Nil: the app
+    /// can't change it (a standalone app is already the whole screen).
+    @ObservationIgnored public var onFullScreenRequest: ((Bool) -> Void)?
+
+    /// Tells the app whether it's full screen (`useFullScreen()` re-renders).
+    public func setFullScreen(_ on: Bool) {
+        guard on != isFullScreen else { return }
+        isFullScreen = on
+        // Before loading, `load` sends it.
+        guard !isClosed, hasLoaded else { return }
+        engine.call("__swiftjsx_fullScreen", [on])
+    }
     #if canImport(UIKit)
     /// The view `ReactView` is drawn in (for `screenshot()`).
     @ObservationIgnored weak var hostView: UIView?
@@ -237,11 +257,13 @@ public final class JSXRuntime {
         error = nil
         isProduction = app.hasPrefix(Self.productionBanner)
         loadStarted = .now
+        hasLoaded = true
         let name = isProduction ? "runtime.production" : "runtime"
         guard let runtime = Self.runtimeScript(name) else {
             return report("SwiftJSX: \(name).js is missing from the package resources. Run `npm run build`.")
         }
-        engine.start(runtime: runtime, app: app, appURL: sourceURL)
+        engine.start(runtime: runtime, app: app, appURL: sourceURL,
+                     beforeApp: isFullScreen ? [("__swiftjsx_fullScreen", [true])] : [])
         if !environment.isEmpty { engine.call("__swiftjsx_environment", [environment]) }
         if let devToolsHost, !isProduction { engine.call("__swiftjsx_connectDevTools", [devToolsHost]) }
         NotificationHub.shared.attach(self)
@@ -442,6 +464,10 @@ public final class JSXRuntime {
         case "keepAwake":
             KeepAwake.set(self, args["on"] as? Bool ?? false)
             engine.resolve(callback: callback, value: NSNull())
+        case "setFullScreen":
+            // The host decides (and may say no); the answer is where it ended up.
+            onFullScreenRequest?(args["on"] as? Bool ?? false)
+            engine.resolve(callback: callback, value: isFullScreen)
         case "speak":
             speakerMade().speak(args, callback: callback)
         case "speechStop", "speechPause", "speechResume":

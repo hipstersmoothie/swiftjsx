@@ -42,7 +42,14 @@ import XCTest
         shot("chat-full-screen")
         back.tap()
         XCTAssertTrue(app.buttons["Open full screen"].waitForExistence(timeout: 10), app.debugDescription)
+
+        // Close asks first: it builds, so Save is offered beside Discard.
         app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Close without saving?"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.buttons["Save"].exists, app.debugDescription)
+        shot("chat-close")
+        app.buttons["Discard Changes"].firstMatch.tap()
+        XCTAssertTrue(new.waitForExistence(timeout: 10), app.debugDescription)
     }
 
     private func shot(_ name: String) {

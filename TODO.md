@@ -65,7 +65,10 @@ for the record.
       or "25%"): placement is layout, so transitions scale around a child's own frame and
       moves animate; no measuring for fractional boards.
 - [x] Window size and safe-area insets in `useEnvironment()`; an `ignoresSafeArea` prop.
-- [x] `statusBarHidden`, `persistentSystemOverlays`.
+- [x] `statusBarHidden`, `persistentSystemOverlays`. They work with a `<Portal>` up too: the
+      portal window passes the question to the app's window (it used to answer "shown").
+- [x] `useFullScreen()` and the manifest's `fullScreen`: full screen in a host that frames
+      apps (gadg.at), which decides and can always take it back.
 - [x] On a material background, `cornerRadius` clips the content (before the background,
       so hierarchical text and dividers stay vibrant).
 - [x] `<Portal alignment interactive>`: a window above everything (sheets, bars) for toasts

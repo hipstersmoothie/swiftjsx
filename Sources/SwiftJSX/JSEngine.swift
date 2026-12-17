@@ -352,8 +352,11 @@ final class JSEngine: @unchecked Sendable {
     // MARK: Lifecycle
 
     /// Fresh app context: polyfills, then the runtime, then the app.
-    func start(runtime: String, app: String, appURL: URL?) {
+    /// `beforeApp`: global functions the runtime defines, called with their arguments
+    /// before the app's code runs (what its first render should already know).
+    func start(runtime: String, app: String, appURL: URL?, beforeApp: [(String, [Any])] = []) {
         guard !lock.withLock({ stopped }) else { return }
+        let beforeApp = UncheckedSendable(beforeApp)
         onJSThread { [self] in
             stopTimers()
             let ctx = JSContext(virtualMachine: vm)!
@@ -367,6 +370,9 @@ final class JSEngine: @unchecked Sendable {
             installNative(in: ctx)
             ctx.evaluateScript(Self.prelude)
             ctx.evaluateScript(runtime, withSourceURL: URL(string: "swiftjsx://runtime.js"))
+            for (name, arguments) in beforeApp.value {
+                ctx.objectForKeyedSubscript(name)?.call(withArguments: arguments)
+            }
             ctx.evaluateScript(app, withSourceURL: appURL)
         }
     }

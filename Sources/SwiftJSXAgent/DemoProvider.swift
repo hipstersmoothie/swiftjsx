@@ -12,8 +12,11 @@ public struct DemoProvider: ModelProvider {
     }
 
     let steps: [Step]
+    /// How long each reply takes.
+    let pause: Duration
 
-    public init(script: [ScriptStep], base: MiniAppManifest) {
+    public init(script: [ScriptStep], base: MiniAppManifest, pause: Duration = .milliseconds(400)) {
+        self.pause = pause
         var manifest = base
         steps = script.enumerated().map { n, step in
             var calls: [ToolCall] = []
@@ -45,7 +48,7 @@ public struct DemoProvider: ModelProvider {
 
     public func send(_ request: ModelRequest, onEvent: @escaping @Sendable (StreamEvent) -> Void) async throws -> ModelReply {
         let index = request.messages.filter { $0.role == .user }.count - 1
-        try await Task.sleep(for: .milliseconds(400))
+        try await Task.sleep(for: pause)
         guard steps.indices.contains(index) else {
             return Self.reply("That's the end of the demo script.", onEvent)
         }

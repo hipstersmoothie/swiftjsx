@@ -322,6 +322,12 @@ agent). `Apps/Host` is the iOS app around them: a library grid that opens each a
 own runtime, and a create screen with a live preview, problems, the view tree and
 the agent. See `Apps/Host/README.md`.
 
+A host that frames its apps (gadg.at's sheet and bar) can show one full screen: the
+manifest's `fullScreen: true` opens it that way, and `useFullScreen()` returns
+`[fullScreen, setFullScreen]` for an app that goes full screen only sometimes. The host
+decides (`JSXRuntime.onFullScreenRequest`) and tells the app (`setFullScreen(_:)`), so the
+person can always leave.
+
 A mini-app keeps its data with `useCollection(type)` over record types its manifest
 declares (`data`, in lexicon syntax), or over existing atproto lexicons (`lexicons`:
 `read`, `write` or `publish`). The host validates each write, generates

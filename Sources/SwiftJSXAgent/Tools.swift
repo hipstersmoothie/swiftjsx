@@ -59,7 +59,7 @@ public final class Toolbox {
             ToolSpec(name: "delete_file", description: "Deletes a file.",
                      parameters: ["type": "object", "properties": ["path": ["type": "string"]], "required": ["path"]]),
             ToolSpec(name: "set_manifest",
-                     description: "Changes the app's name, description, icon, permissions, network hosts, data types, lexicons, Home Screen widgets, Shortcuts actions, Live Activities, share target, Control Center toggles or background work. Only the fields you pass change.",
+                     description: "Changes the app's name, description, icon, permissions, network hosts, data types, lexicons, Home Screen widgets, Shortcuts actions, Live Activities, share target, Control Center toggles, background work or whether it opens full screen. Only the fields you pass change.",
                      parameters: ["type": "object", "properties": [
                         "name": ["type": "string", "description": "Short, like a home screen name"],
                         "description": ["type": "string"],
@@ -95,6 +95,7 @@ public final class Toolbox {
                             "title": ["type": "string", "description": "What the share sheet's list says, like \"Add to Todos\""],
                             "accepts": ["type": "array", "items": ["type": "string", "enum": ["text", "url"]]],
                         ], "description": "What the app takes from the share sheet (docs \"share\"); {} removes it"],
+                        "full_screen": ["type": "boolean", "description": "Opens full screen, with no bar above it and no status bar: games, video players, cameras. For full screen only sometimes (while a video plays), leave this off and use useFullScreen() (docs \"layout\")."],
                         "background_minutes": ["type": "integer", "description": "Run the `background` export of App.tsx at most this often (15–1440 minutes; docs \"background\"); 0 removes it"],
                         "toggles": ["type": "array", "items": ["type": "object", "properties": [
                             "id": ["type": "string", "description": "Its key in the `toggles` export of App.tsx"],
@@ -246,6 +247,7 @@ public final class Toolbox {
                     let title = share.object?["title"]?.string ?? ""
                     manifest.shareTarget = accepts.isEmpty && title.isEmpty ? nil : ShareDeclaration(title: title, accepts: accepts)
                 }
+                if let fullScreen = args["full_screen"]?.bool { manifest.fullScreen = fullScreen }
                 if let minutes = args["background_minutes"]?.number {
                     manifest.background = minutes <= 0 ? nil : BackgroundDeclaration(minutes: Int(minutes))
                 }

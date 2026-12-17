@@ -47,6 +47,9 @@ final class Editor: Identifiable {
     /// to publish it there.
     let group: AtmosphereGroup?
 
+    /// The app and conversation as they were opened, to tell whether Close loses anything.
+    @ObservationIgnored private let opened: (app: MiniApp, entries: Int, fromDraft: Bool)
+
     init(app: MiniApp, library: Library, script: [ScriptStep], group: AtmosphereGroup? = nil) {
         self.group = group
         // Unsaved work from a launch that ended without Save or Close comes back.
@@ -58,6 +61,7 @@ final class Editor: Identifiable {
             agent.restore(chat)
         }
         self.library = library
+        opened = (session.app, agent?.transcript.count ?? 0, draft != nil)
         self.script = agent == nil ? script : []
         let isNew = app.sources.count <= 1 && app.manifest.forkedFrom == nil && !library.mine.contains { $0.id == app.id }
         if let group, let agent { agent.addNote(Self.note(for: group)) }
@@ -67,8 +71,8 @@ final class Editor: Identifiable {
             ? (isNew ? (group.map { "What would you like to make for \($0.name)?" } ?? "What would you like to make?")
                      : "What would you like to change in \(app.manifest.name)?")
             : script.isEmpty
-                ? "Set up the agent (the gear in the library) to make changes. Without it there are no edits for this app."
-                : "Set up the agent (the gear in the library) to describe your own app. Until then, these turns are scripted.")]
+                ? "To make changes, set up an agent: Account (your picture at the top of the library), then Agent Settings. Without one there are no edits for this app."
+                : "To describe your own app, set up an agent: Account (your picture at the top of the library), then Agent Settings. Until then, these turns are scripted.")]
     }
 
     /// What the agent is told about the group it's making an app for. The group's own words
@@ -98,10 +102,27 @@ final class Editor: Identifiable {
                 return named
             }
         }
+        // It goes on if the person leaves the app while it works.
+        let background = BackgroundBuild(making: title, agent: agent)
+        // Saved as it goes, so a request cut short (the app ended in the background, say)
+        // keeps what it had done.
+        let autosave = Task { [weak self] in
+            var last: (app: MiniApp, entries: Int)?
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(2))
+                guard let self, !Task.isCancelled, !session.isClosed else { return }
+                if last?.app != session.app || last?.entries != agent.transcript.count {
+                    saveDraft()
+                    last = (session.app, agent.transcript.count)
+                }
+            }
+        }
         Task {
             let before = agent.cost
             let tokensBefore = agent.usage.total
-            await agent.send(text)
+            let outcome = await agent.send(text)
+            autosave.cancel()
+            background.finish(outcome)
             UsageLog.add(appID: session.app.id, cost: agent.cost - before, tokens: agent.usage.total - tokensBefore)
             if let (identity, usage) = await naming?.value {
                 UsageLog.add(appID: session.app.id, cost: usage.cost(helper?.model.prices) ?? 0, tokens: usage.total)
@@ -115,8 +136,30 @@ final class Editor: Identifiable {
             }
             proposedName = nil
             suggestNext(after: text)
-            guard !session.isClosed, let library else { return }
-            try? library.storage.saveDraft(.init(app: session.app, chat: agent.saved))
+            saveDraft()
+        }
+    }
+
+    private func saveDraft() {
+        guard !session.isClosed, let library, let agent else { return }
+        try? library.storage.saveDraft(.init(app: session.app, chat: agent.saved))
+    }
+
+    /// Whether Close would lose anything: edits, conversation, or a request under way.
+    var hasUnsavedWork: Bool {
+        opened.fromDraft || session.app != opened.app || stepsDone > 0
+            || agent.map { $0.isRunning || $0.transcript.count != opened.entries } ?? false
+    }
+
+    /// What to send to pick up the last request when it stopped short: failed, stopped, or
+    /// cut off by a limit (nil when it finished, or the conversation has moved on).
+    var retry: String? {
+        guard let agent, !agent.isRunning, let turn = agent.turns.last,
+              let last = agent.transcript.last?.id, turn.entries?.contains(last) == true else { return nil }
+        switch turn.outcome {
+        case .finished, .refused: return nil
+        case .failed, .repeatedProblem: return "Try again"
+        case .cancelled, .tooManySteps, .tokenBudget: return "Keep going"
         }
     }
 
@@ -208,6 +251,7 @@ struct CreateView: View {
     }
     @State private var dragStart: CGFloat?
     @State private var sent = 0
+    @State private var confirmingClose = false
     @FocusState private var composing: Bool
 
     /// The developer panels, behind the gadget's name at the top (like a contact's details).
@@ -235,23 +279,45 @@ struct CreateView: View {
         .task { await editor.start() }
         .onDisappear { editor.session.close() }
         .sensoryFeedback(.impact(weight: .light), trigger: sent)
-        .sensoryFeedback(.success, trigger: editor.agent?.turns.count ?? 0)
+        // A request ending: success when it did what was asked, an error when it fell short
+        // (nothing when the person stopped it, or undid one).
+        .sensoryFeedback(trigger: editor.agent?.turns.count ?? 0) { old, new in
+            guard new > old, let outcome = editor.agent?.turns.last?.outcome else { return nil }
+            switch outcome {
+            case .finished: return .success
+            case .cancelled: return nil
+            default: return .error
+            }
+        }
     }
+
+    private var canSave: Bool { session.running != nil && editor.agent?.isRunning != true }
 
     /// Like the top of a conversation in Messages: back on the left, the gadget as the
     /// contact in the middle (its details behind it), and Save on the right.
     private var topBar: some View {
         ZStack {
             HStack {
-                Button("Close", systemImage: "chevron.left") { editor.close() }
-                    .labelStyle(.iconOnly)
-                    .font(.system(size: 17, weight: .semibold))
-                    .modifier(BarButton(circle: true))
+                Button("Close", systemImage: "chevron.left") {
+                    if editor.hasUnsavedWork { confirmingClose = true } else { editor.close() }
+                }
+                .labelStyle(.iconOnly)
+                .font(.system(size: 17, weight: .semibold))
+                .modifier(BarButton(circle: true))
+                .confirmationDialog("Close without saving?", isPresented: $confirmingClose, titleVisibility: .visible) {
+                    if canSave { Button("Save") { editor.save() } }
+                    Button(editor.agent?.isRunning == true ? "Stop and Discard" : "Discard Changes", role: .destructive) { editor.close() }
+                } message: {
+                    Text(editor.agent?.isRunning == true
+                         ? "The agent is still working. Closing stops it, and the changes and conversation are lost."
+                         : canSave ? "The changes and conversation are lost unless you save."
+                         : "It doesn't build yet, so it can't be saved. Closing loses the changes and conversation.")
+                }
                 Spacer()
                 Button("Save") { editor.save() }
                     .fontWeight(.semibold)
                     .modifier(BarButton(prominent: true))
-                    .disabled(session.running == nil || editor.agent?.isRunning == true)
+                    .disabled(!canSave)
             }
             Button {
                 detail = session.problems.isEmpty ? .files : .problems
@@ -399,10 +465,15 @@ struct CreateView: View {
         }
     }
 
-    /// The last turn's work line offers Undo (like Undo Send), when the agent made it.
+    /// The last request's work line offers Undo (like Undo Send) when it changed the app:
+    /// Undo takes back that request, so it goes on no other line.
     private var undoableWork: String? {
-        guard let agent = editor.agent, !agent.isRunning, !agent.turns.isEmpty else { return nil }
-        return items.last { if case .work = $0 { true } else { false } }?.id
+        guard let agent = editor.agent, !agent.isRunning, let turn = agent.turns.last,
+              let entries = turn.entries, turn.before != session.app else { return nil }
+        return items.last { item in
+            guard case .work(let id, _, _) = item, id.hasPrefix("w"), let entry = Int(id.dropFirst()) else { return false }
+            return entries.contains(entry)
+        }?.id
     }
 
     /// Messages' rhythm: bubbles in a run sit close; a change of speaker gets room.
@@ -436,6 +507,11 @@ struct CreateView: View {
                         sent += 1
                         agent.answer(choice)
                     }
+                } else if let retry = editor.retry, draft.isEmpty {
+                    ChipRow(chips: [retry], symbol: "arrow.clockwise", label: "Send") { retry in
+                        sent += 1
+                        editor.send(retry)
+                    }
                 } else if !agent.isRunning, draft.isEmpty, !editor.ideas.isEmpty {
                     ChipRow(chips: editor.ideas, symbol: "sparkles", label: "Idea") { idea in draft = idea }
                 }
@@ -462,8 +538,25 @@ struct CreateView: View {
                 .padding(.vertical, 8)
                 .submitLabel(.send)
                 .onSubmit { submit(agent) }
+                // The key says Send, but in a field that grows to more lines it types a
+                // newline (onSubmit doesn't come): a newline typed sends instead. It may come
+                // with more (the word autocorrect fixed as Return was pressed, keys run
+                // together), but it's the one new line, at the end; or on its own, mid-text.
+                // A pasted block keeps its lines.
+                .onChange(of: draft) { old, new in
+                    guard new.count(where: \.isNewline) == old.count(where: \.isNewline) + 1 else { return }
+                    if new.last?.isNewline == true {
+                        draft = String(new.dropLast())
+                    } else if new.count == old.count + 1 {
+                        draft = old
+                    } else {
+                        return
+                    }
+                    submit(agent)
+                }
             Group {
-                if agent.isRunning && agent.question == nil {
+                // Asking a question, it can be stopped too, until an answer's typed.
+                if agent.isRunning && (agent.question == nil || empty) {
                     Button("Stop", systemImage: "stop.circle.fill") { agent.cancel() }
                         .foregroundStyle(Color(.systemGray))
                 } else {
@@ -485,7 +578,8 @@ struct CreateView: View {
 
     private func submit(_ agent: Agent) {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
+        // Still working (and not asking): the message waits in the field, not lost.
+        guard !text.isEmpty, agent.question != nil || !agent.isRunning else { return }
         draft = ""
         sent += 1
         if agent.question != nil { agent.answer(text) } else { editor.send(text) }

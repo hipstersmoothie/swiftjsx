@@ -85,7 +85,7 @@ final class PortalWindows {
             window.portals = self
             window.windowLevel = .alert + 1
             window.backgroundColor = .clear
-            let host = UIHostingController(rootView: PortalRoot(windows: self).environment(\.jsxRuntime, runtime))
+            let host = PortalHostingController(rootView: PortalRoot(windows: self).environment(\.jsxRuntime, runtime))
             host.view.backgroundColor = .clear
             window.rootViewController = host
             window.isHidden = false
@@ -141,6 +141,50 @@ private struct PortalRoot: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea(.container, edges: [])
     }
+}
+
+/// The portal window's root. The window is above the app's, so UIKit asks it about the
+/// status bar and the home indicator; the app decides those (`statusBarHidden`, a
+/// full-screen cover that hides them), so it passes the question down to the app's window.
+private final class PortalHostingController<Content: View>: UIHostingController<Content> {
+    /// What the app's window would answer with: its root, or the last view controller
+    /// presented over it that takes over the status bar (a full-screen cover).
+    private var appController: UIViewController? {
+        guard let scene = view.window?.windowScene else { return nil }
+        let app = scene.windows.last { !($0 is PassthroughWindow) && !$0.isHidden && $0.windowLevel == .normal }
+        guard var answer = app?.rootViewController else { return nil }
+        var next = answer.presentedViewController
+        while let presented = next {
+            if presented.modalPresentationStyle == .fullScreen || presented.modalPresentationCapturesStatusBarAppearance {
+                answer = presented
+            }
+            next = presented.presentedViewController
+        }
+        return answer
+    }
+
+    override var childForStatusBarHidden: UIViewController? { appController }
+    override var childForStatusBarStyle: UIViewController? { appController }
+    override var childForHomeIndicatorAutoHidden: UIViewController? { appController }
+}
+
+/// Asks every window again about the status bar and the home indicator. A portal window
+/// sits above the app's and answers for it, so the app's own updates (SwiftUI's
+/// `statusBarHidden` changing) don't reach UIKit until something asks again.
+@MainActor
+public func refreshSystemOverlays() {
+    func ask() {
+        for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+            for window in scene.windows {
+                window.rootViewController?.setNeedsStatusBarAppearanceUpdate()
+                window.rootViewController?.setNeedsUpdateOfHomeIndicatorAutoHidden()
+            }
+        }
+    }
+    // After this update, when SwiftUI hands its preferences to UIKit; and again once an
+    // animated change has settled (it hands them over later).
+    DispatchQueue.main.async { ask() }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { ask() }
 }
 
 /// Takes touches only inside interactive portals' children; the rest go to

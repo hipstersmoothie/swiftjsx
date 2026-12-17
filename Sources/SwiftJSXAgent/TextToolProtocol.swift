@@ -88,6 +88,30 @@ public struct TextToolProvider: ModelProvider {
         }
     }
 
+    /// The text of a reply still being written, as `parse` will show it once it's done: so
+    /// the chat's bubble doesn't fill with a file's code and then collapse. A block is hidden
+    /// from its tag on, before it closes or its tag is even finished, and so is what may be
+    /// the start of one at the very end ("<to").
+    public static func visibleWhileWriting(_ text: String) -> String {
+        var shown = ""
+        var rest = Substring(text)
+        while let open = rest.range(of: "<tool") {
+            let after = rest[open.upperBound...]
+            // A tag is "<tool" then a space (as `parse` reads it), or it may be when more comes.
+            guard after.first.map(\.isWhitespace) ?? true else {
+                shown += rest[..<open.upperBound]
+                rest = after
+                continue
+            }
+            shown += rest[..<open.lowerBound]
+            guard let close = after.range(of: "</tool>") else { rest = ""; break }
+            rest = after[close.upperBound...]
+        }
+        if let start = rest.lastIndex(of: "<"), "<tool".hasPrefix(rest[start...]) { rest = rest[..<start] }
+        shown += rest
+        return shown.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     /// The text outside tool blocks, and the calls in it. Lenient: unclosed
     /// blocks run to the end, unknown attributes are kept, and a body that
     /// isn't JSON is the `content` argument when the tool has one.

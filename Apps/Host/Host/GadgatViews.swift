@@ -18,6 +18,8 @@ struct AccountView: View {
         let detail: String
         let open: () -> Void
     }
+    /// The library's setting: gadgets open full screen rather than in a sheet.
+    var opensGadgetsFullScreen: Binding<Bool>?
     @Environment(\.webAuthenticationSession) private var webAuth
     @Environment(\.dismiss) private var dismiss
     @State private var handle = ""
@@ -41,6 +43,16 @@ struct AccountView: View {
                         .accessibilityIdentifier("agentSettings")
                     } footer: {
                         Text("The model that builds your gadgets, and its key.")
+                    }
+                }
+                if let opensGadgetsFullScreen {
+                    Section {
+                        Toggle(isOn: opensGadgetsFullScreen) {
+                            Label("Open Gadgets Full Screen", systemImage: "arrow.up.left.and.arrow.down.right")
+                        }
+                        .accessibilityIdentifier("opensGadgetsFullScreen")
+                    } footer: {
+                        Text("Gadgets fill the screen instead of opening in a card you swipe down. Any gadget can also go all the way full screen, with no bar, from its ⋯ menu.")
                     }
                 }
             }

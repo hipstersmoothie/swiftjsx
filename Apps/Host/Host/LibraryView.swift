@@ -70,11 +70,16 @@ struct LibraryView: View {
         .sheet(item: $library.gadgetSheet) { subject in
             GadgetSheet(subject: subject, account: library.account) { library.installed($0) }
         }
-        // Each gadget runs in its own runtime; dismissing the sheet ends it.
-        .sheet(item: $library.shown, onDismiss: { library.gadgetDismissed() }) { shown in
+        // Each gadget runs in its own runtime; dismissing its sheet (or cover) ends it.
+        .sheet(item: shownGadget(covers: false), onDismiss: { library.gadgetDismissed() }) { shown in
             GadgetScreen(library: library, shown: shown)
                 .zoomed(from: shown.source, in: zoom)
                 .presentationDragIndicator(.visible)
+        }
+        // Full screen: the person's setting, or it's full screen from the start.
+        .fullScreenCover(item: shownGadget(covers: true), onDismiss: { library.gadgetDismissed() }) { shown in
+            GadgetScreen(library: library, shown: shown)
+                .zoomed(from: shown.source, in: zoom)
         }
         // Automation (--example-shots): a fresh copy of an example, for the gallery.
         .sheet(item: $library.shooting) { shooting in
@@ -447,6 +452,13 @@ struct AppIcon: View {
     }
 }
 
+extension LibraryView {
+    /// The shown gadget, if it's shown that way (in a sheet, or covering the screen).
+    func shownGadget(covers: Bool) -> Binding<Library.ShownGadget?> {
+        Binding { library.shown?.covers == covers ? library.shown : nil } set: { library.shown = $0 }
+    }
+}
+
 extension View {
     /// Grows out of `source` when there is one (the zoom transition), else the usual sheet.
     @ViewBuilder func zoomed(from source: String?, in namespace: Namespace.ID) -> some View {
@@ -474,7 +486,8 @@ private struct AccountSheet: View {
 
     var body: some View {
         AccountView(account: library.account,
-                    agent: .init(detail: library.agentSettings.model?.name ?? "Not set up") { showSettings = true })
+                    agent: .init(detail: library.agentSettings.model?.name ?? "Not set up") { showSettings = true },
+                    opensGadgetsFullScreen: $library.opensGadgetsFullScreen)
             .sheet(isPresented: $showSettings) { SettingsView(library: library) }
     }
 }

@@ -81,23 +81,25 @@ public final class RunningMiniApp: Identifiable {
     /// Builds `app` (from the cache when it hasn't changed) and starts it.
     /// Production builds for apps people use; development builds (React
     /// Refresh) for the one being edited.
+    /// `fullScreen`: it starts full screen, so its first render already knows (`useFullScreen()`).
     public static func launch(_ app: MiniApp, compiler: GuestCompiler, storage: HostStorage,
-                              recordsFrames: Bool = false) async throws -> RunningMiniApp {
+                              recordsFrames: Bool = false, fullScreen: Bool = false) async throws -> RunningMiniApp {
         let problems = app.manifest.problems()
         guard problems.isEmpty else { throw LaunchError.invalidManifest(problems) }
         let build = try await compiler.build(files: app.buildFiles, entry: MiniApp.entryFile)
-        return try start(app, build: build, storage: storage, recordsFrames: recordsFrames)
+        return try start(app, build: build, storage: storage, recordsFrames: recordsFrames, fullScreen: fullScreen)
     }
 
     /// Starts `app` from a build of it (`GuestCompiler.build(files: app.buildFiles, entry: MiniApp.entryFile)`).
     public static func start(_ app: MiniApp, build: GuestBuild, storage: HostStorage,
-                             recordsFrames: Bool = false) throws -> RunningMiniApp {
+                             recordsFrames: Bool = false, fullScreen: Bool = false) throws -> RunningMiniApp {
         guard let bundle = build.bundle else { throw LaunchError.buildFailed(build.errors) }
         let policy = app.manifest.policy(storageDirectory: storage.dataDirectory(for: app))
         let runtime = JSXRuntime(guest: policy, recordsFrames: recordsFrames)
         let sourceURL = URL(string: "swiftjsx-app://\(app.id)/app.js")!
         let running = RunningMiniApp(app: app, runtime: runtime, build: build, sourceURL: sourceURL)
         running.useSourceMap(build)
+        runtime.setFullScreen(fullScreen)
         runtime.load(app: bundle, sourceURL: sourceURL)
         return running
     }

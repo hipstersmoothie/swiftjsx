@@ -382,10 +382,10 @@
                       return [stateHook, function() {
                       }];
                     },
-                    useSyncExternalStore: function useSyncExternalStore7(subscribe3, getSnapshot) {
-                      subscribe3 = nextHook();
+                    useSyncExternalStore: function useSyncExternalStore8(subscribe4, getSnapshot) {
+                      subscribe4 = nextHook();
                       nextHook();
-                      getSnapshot = null !== subscribe3 ? subscribe3.memoizedState : getSnapshot();
+                      getSnapshot = null !== subscribe4 ? subscribe4.memoizedState : getSnapshot();
                       hookLog.push({
                         displayName: null,
                         primitive: "SyncExternalStore",
@@ -1184,8 +1184,8 @@
                   exports2.useState = function(initialState) {
                     return ReactSharedInternals.H.useState(initialState);
                   };
-                  exports2.useSyncExternalStore = function(subscribe3, getSnapshot, getServerSnapshot) {
-                    return ReactSharedInternals.H.useSyncExternalStore(subscribe3, getSnapshot, getServerSnapshot);
+                  exports2.useSyncExternalStore = function(subscribe4, getSnapshot, getServerSnapshot) {
+                    return ReactSharedInternals.H.useSyncExternalStore(subscribe4, getSnapshot, getServerSnapshot);
                   };
                   exports2.useTransition = function() {
                     return ReactSharedInternals.H.useTransition();
@@ -2828,31 +2828,31 @@
                 return _createClass(EventEmitter2, [{
                   key: "addListener",
                   value: function addListener(event, listener) {
-                    var listeners6 = this.listenersMap.get(event);
-                    if (listeners6 === void 0) {
+                    var listeners7 = this.listenersMap.get(event);
+                    if (listeners7 === void 0) {
                       this.listenersMap.set(event, [listener]);
                     } else {
-                      var index = listeners6.indexOf(listener);
+                      var index = listeners7.indexOf(listener);
                       if (index < 0) {
-                        listeners6.push(listener);
+                        listeners7.push(listener);
                       }
                     }
                   }
                 }, {
                   key: "emit",
                   value: function emit(event) {
-                    var listeners6 = this.listenersMap.get(event);
-                    if (listeners6 !== void 0) {
+                    var listeners7 = this.listenersMap.get(event);
+                    if (listeners7 !== void 0) {
                       for (var _len = arguments.length, args = new Array(_len > 1 ? _len - 1 : 0), _key = 1; _key < _len; _key++) {
                         args[_key - 1] = arguments[_key];
                       }
-                      if (listeners6.length === 1) {
-                        var listener = listeners6[0];
+                      if (listeners7.length === 1) {
+                        var listener = listeners7[0];
                         listener.apply(null, args);
                       } else {
                         var didThrow = false;
                         var caughtError = null;
-                        var clonedListeners = Array.from(listeners6);
+                        var clonedListeners = Array.from(listeners7);
                         for (var i = 0; i < clonedListeners.length; i++) {
                           var _listener = clonedListeners[i];
                           try {
@@ -2880,11 +2880,11 @@
                 }, {
                   key: "removeListener",
                   value: function removeListener(event, listener) {
-                    var listeners6 = this.listenersMap.get(event);
-                    if (listeners6 !== void 0) {
-                      var index = listeners6.indexOf(listener);
+                    var listeners7 = this.listenersMap.get(event);
+                    if (listeners7 !== void 0) {
+                      var index = listeners7.indexOf(listener);
                       if (index >= 0) {
-                        listeners6.splice(index, 1);
+                        listeners7.splice(index, 1);
                       }
                     }
                   }
@@ -3246,18 +3246,18 @@
               }
               function getAllEnumerableKeys(obj) {
                 var keys = /* @__PURE__ */ new Set();
-                var current3 = obj;
+                var current4 = obj;
                 var _loop = function _loop2() {
-                  var currentKeys = [].concat(_toConsumableArray(Object.keys(current3)), _toConsumableArray(Object.getOwnPropertySymbols(current3)));
-                  var descriptors = Object.getOwnPropertyDescriptors(current3);
+                  var currentKeys = [].concat(_toConsumableArray(Object.keys(current4)), _toConsumableArray(Object.getOwnPropertySymbols(current4)));
+                  var descriptors = Object.getOwnPropertyDescriptors(current4);
                   currentKeys.forEach(function(key) {
                     if (descriptors[key].enumerable) {
                       keys.add(key);
                     }
                   });
-                  current3 = Object.getPrototypeOf(current3);
+                  current4 = Object.getPrototypeOf(current4);
                 };
-                while (current3 != null) {
+                while (current4 != null) {
                   _loop();
                 }
                 return keys;
@@ -7504,21 +7504,21 @@
                   if (getCurrentComponentInfo === void 0) {
                     return null;
                   }
-                  var current3 = getCurrentComponentInfo();
-                  if (current3 === null) {
+                  var current4 = getCurrentComponentInfo();
+                  if (current4 === null) {
                     return null;
                   }
-                  if (supportsConsoleTasks(current3)) {
+                  if (supportsConsoleTasks(current4)) {
                     return null;
                   }
-                  var enableOwnerStacks = current3.debugStack != null;
+                  var enableOwnerStacks = current4.debugStack != null;
                   var componentStack = "";
                   if (enableOwnerStacks) {
                     var topStackFrames = formatOwnerStack(topFrame);
                     if (topStackFrames) {
                       componentStack += "\n" + topStackFrames;
                     }
-                    componentStack += getOwnerStackByComponentInfoInDev(current3);
+                    componentStack += getOwnerStackByComponentInfoInDev(current4);
                   }
                   return {
                     enableOwnerStacks,
@@ -9259,27 +9259,27 @@
                   if (getCurrentFiber == null) {
                     return null;
                   }
-                  var current3 = getCurrentFiber();
-                  if (current3 === null) {
+                  var current4 = getCurrentFiber();
+                  if (current4 === null) {
                     return null;
                   }
-                  if (DevToolsFiberComponentStack_supportsConsoleTasks(current3)) {
+                  if (DevToolsFiberComponentStack_supportsConsoleTasks(current4)) {
                     return null;
                   }
                   var dispatcherRef = getDispatcherRef(renderer);
                   if (dispatcherRef === void 0) {
                     return null;
                   }
-                  var enableOwnerStacks = supportsOwnerStacks(current3);
+                  var enableOwnerStacks = supportsOwnerStacks(current4);
                   var componentStack = "";
                   if (enableOwnerStacks) {
                     var topStackFrames = formatOwnerStack(topFrame);
                     if (topStackFrames) {
                       componentStack += "\n" + topStackFrames;
                     }
-                    componentStack += getOwnerStackByFiberInDev(ReactTypeOfWork, current3, dispatcherRef);
+                    componentStack += getOwnerStackByFiberInDev(ReactTypeOfWork, current4, dispatcherRef);
                   } else {
-                    componentStack = getStackByFiberInDevAndProd(ReactTypeOfWork, current3, dispatcherRef);
+                    componentStack = getStackByFiberInDevAndProd(ReactTypeOfWork, current4, dispatcherRef);
                   }
                   return {
                     enableOwnerStacks,
@@ -9488,8 +9488,8 @@
                     }
                   }
                   hook.getFiberRoots(rendererID).forEach(function(root2) {
-                    var current3 = root2.current;
-                    var newRoot = createFiberInstance(current3);
+                    var current4 = root2.current;
+                    var newRoot = createFiberInstance(current4);
                     rootToFiberInstanceMap.set(root2, newRoot);
                     idToDevToolsInstanceMap.set(newRoot.id, newRoot);
                     if (trackedPath !== null) {
@@ -11874,8 +11874,8 @@
                       mightBeOnTrackedPath = true;
                     }
                     hook.getFiberRoots(rendererID).forEach(function(root2) {
-                      var current3 = root2.current;
-                      var newRoot = createFiberInstance(current3);
+                      var current4 = root2.current;
+                      var newRoot = createFiberInstance(current4);
                       rootToFiberInstanceMap.set(root2, newRoot);
                       idToDevToolsInstanceMap.set(newRoot.id, newRoot);
                       currentRoot = newRoot;
@@ -12647,19 +12647,19 @@
                     hooks = inspectHooks(fiber);
                   }
                   var rootType = null;
-                  var current3 = fiber;
+                  var current4 = fiber;
                   var hasErrorBoundary = false;
                   var hasSuspenseBoundary = false;
-                  while (current3.return !== null) {
-                    var temp = current3;
-                    current3 = current3.return;
+                  while (current4.return !== null) {
+                    var temp = current4;
+                    current4 = current4.return;
                     if (temp.tag === SuspenseComponent) {
                       hasSuspenseBoundary = true;
                     } else if (isErrorBoundary(ReactTypeOfWork, temp)) {
                       hasErrorBoundary = true;
                     }
                   }
-                  var fiberRoot = current3.stateNode;
+                  var fiberRoot = current4.stateNode;
                   if (fiberRoot != null && fiberRoot._debugRootType !== null) {
                     rootType = fiberRoot._debugRootType;
                   }
@@ -12750,17 +12750,17 @@
                   var hasSuspenseBoundary = false;
                   var nearestFiber = getNearestFiber(virtualInstance);
                   if (nearestFiber !== null) {
-                    var current3 = nearestFiber;
-                    while (current3.return !== null) {
-                      var temp = current3;
-                      current3 = current3.return;
+                    var current4 = nearestFiber;
+                    while (current4.return !== null) {
+                      var temp = current4;
+                      current4 = current4.return;
                       if (temp.tag === SuspenseComponent) {
                         hasSuspenseBoundary = true;
                       } else if (isErrorBoundary(ReactTypeOfWork, temp)) {
                         hasErrorBoundary = true;
                       }
                     }
-                    var fiberRoot = current3.stateNode;
+                    var fiberRoot = current4.stateNode;
                     if (fiberRoot != null && fiberRoot._debugRootType !== null) {
                       rootType = fiberRoot._debugRootType;
                     }
@@ -12827,12 +12827,12 @@
                   return isMostRecentlyInspectedElement(id) && !hasElementUpdatedSinceLastInspected;
                 }
                 function mergeInspectedPaths(path) {
-                  var current3 = currentlyInspectedPaths;
+                  var current4 = currentlyInspectedPaths;
                   path.forEach(function(key) {
-                    if (!current3[key]) {
-                      current3[key] = {};
+                    if (!current4[key]) {
+                      current4[key] = {};
                     }
-                    current3 = current3[key];
+                    current4 = current4[key];
                   });
                 }
                 function createIsPathAllowed(key, secondaryCategory) {
@@ -12857,13 +12857,13 @@
                       default:
                         break;
                     }
-                    var current3 = key === null ? currentlyInspectedPaths : currentlyInspectedPaths[key];
-                    if (!current3) {
+                    var current4 = key === null ? currentlyInspectedPaths : currentlyInspectedPaths[key];
+                    if (!current4) {
                       return false;
                     }
                     for (var i = 0; i < path.length; i++) {
-                      current3 = current3[path[i]];
-                      if (!current3) {
+                      current4 = current4[path[i]];
+                      if (!current4) {
                         return false;
                       }
                     }
@@ -14334,23 +14334,23 @@
                 var currentlyInspectedElementID = null;
                 var currentlyInspectedPaths = {};
                 function mergeInspectedPaths(path) {
-                  var current3 = currentlyInspectedPaths;
+                  var current4 = currentlyInspectedPaths;
                   path.forEach(function(key) {
-                    if (!current3[key]) {
-                      current3[key] = {};
+                    if (!current4[key]) {
+                      current4[key] = {};
                     }
-                    current3 = current3[key];
+                    current4 = current4[key];
                   });
                 }
                 function createIsPathAllowed(key) {
                   return function isPathAllowed(path) {
-                    var current3 = currentlyInspectedPaths[key];
-                    if (!current3) {
+                    var current4 = currentlyInspectedPaths[key];
+                    if (!current4) {
                       return false;
                     }
                     for (var i = 0; i < path.length; i++) {
-                      current3 = current3[path[i]];
-                      if (!current3) {
+                      current4 = current4[path[i]];
+                      if (!current4) {
                         return false;
                       }
                     }
@@ -15144,26 +15144,26 @@
                   };
                 }
                 function on2(event, fn) {
-                  if (!listeners6[event]) {
-                    listeners6[event] = [];
+                  if (!listeners7[event]) {
+                    listeners7[event] = [];
                   }
-                  listeners6[event].push(fn);
+                  listeners7[event].push(fn);
                 }
                 function off(event, fn) {
-                  if (!listeners6[event]) {
+                  if (!listeners7[event]) {
                     return;
                   }
-                  var index = listeners6[event].indexOf(fn);
+                  var index = listeners7[event].indexOf(fn);
                   if (index !== -1) {
-                    listeners6[event].splice(index, 1);
+                    listeners7[event].splice(index, 1);
                   }
-                  if (!listeners6[event].length) {
-                    delete listeners6[event];
+                  if (!listeners7[event].length) {
+                    delete listeners7[event];
                   }
                 }
                 function emit(event, data) {
-                  if (listeners6[event]) {
-                    listeners6[event].map(function(fn) {
+                  if (listeners7[event]) {
+                    listeners7[event].map(function(fn) {
                       return fn(data);
                     });
                   }
@@ -15183,9 +15183,9 @@
                 }
                 function onCommitFiberRoot(rendererID, root2, priorityLevel) {
                   var mountedRoots = hook.getFiberRoots(rendererID);
-                  var current3 = root2.current;
+                  var current4 = root2.current;
                   var isKnownRoot = mountedRoots.has(root2);
-                  var isUnmounting = current3.memoizedState == null || current3.memoizedState.element == null;
+                  var isUnmounting = current4.memoizedState == null || current4.memoizedState.element == null;
                   if (!isKnownRoot && !isUnmounting) {
                     mountedRoots.add(root2);
                   } else if (isKnownRoot && isUnmounting) {
@@ -15367,12 +15367,12 @@
                 }
                 var fiberRoots = {};
                 var rendererInterfaces = /* @__PURE__ */ new Map();
-                var listeners6 = {};
+                var listeners7 = {};
                 var renderers = /* @__PURE__ */ new Map();
                 var backends = /* @__PURE__ */ new Map();
                 var hook = {
                   rendererInterfaces,
-                  listeners: listeners6,
+                  listeners: listeners7,
                   backends,
                   renderers,
                   hasUnsupportedRendererAttached: false,
@@ -17245,9 +17245,9 @@
         exports.useState = function(initialState) {
           return resolveDispatcher().useState(initialState);
         };
-        exports.useSyncExternalStore = function(subscribe3, getSnapshot, getServerSnapshot) {
+        exports.useSyncExternalStore = function(subscribe4, getSnapshot, getServerSnapshot) {
           return resolveDispatcher().useSyncExternalStore(
-            subscribe3,
+            subscribe4,
             getSnapshot,
             getServerSnapshot
           );
@@ -19985,8 +19985,8 @@
           }
         }
         function getCurrentFiberStackInDev() {
-          if (null === current3) return "";
-          var workInProgress2 = current3;
+          if (null === current4) return "";
+          var workInProgress2 = current4;
           try {
             var info = "";
             6 === workInProgress2.tag && (workInProgress2 = workInProgress2.return);
@@ -20040,7 +20040,7 @@
           return JSCompiler_inline_result;
         }
         function runWithFiberInDEV(fiber, callback, arg0, arg1, arg2, arg3, arg4) {
-          var previousFiber = current3;
+          var previousFiber = current4;
           setCurrentFiber(fiber);
           try {
             return null !== fiber && fiber._debugTask ? fiber._debugTask.run(
@@ -20056,7 +20056,7 @@
         function setCurrentFiber(fiber) {
           ReactSharedInternals.getCurrentStack = null === fiber ? null : getCurrentFiberStackInDev;
           isRendering = false;
-          current3 = fiber;
+          current4 = fiber;
         }
         function buildHydrationDiffNode(fiber, distanceFromLeaf) {
           if (null === fiber.return) {
@@ -20305,8 +20305,8 @@
             fiber = nextFiber;
           }
         }
-        function propagateParentContextChanges(current4, workInProgress2, renderLanes2, forcePropagateEntireTree) {
-          current4 = null;
+        function propagateParentContextChanges(current5, workInProgress2, renderLanes2, forcePropagateEntireTree) {
+          current5 = null;
           for (var parent = workInProgress2, isInsidePropagationBailout = false; null !== parent; ) {
             if (!isInsidePropagationBailout) {
               if (0 !== (parent.flags & 524288)) isInsidePropagationBailout = true;
@@ -20319,24 +20319,24 @@
               currentParent = currentParent.memoizedProps;
               if (null !== currentParent) {
                 var context = parent.type;
-                objectIs(parent.pendingProps.value, currentParent.value) || (null !== current4 ? current4.push(context) : current4 = [context]);
+                objectIs(parent.pendingProps.value, currentParent.value) || (null !== current5 ? current5.push(context) : current5 = [context]);
               }
             } else if (parent === hostTransitionProviderCursor.current) {
               currentParent = parent.alternate;
               if (null === currentParent)
                 throw Error("Should have a current fiber. This is a bug in React.");
-              currentParent.memoizedState.memoizedState !== parent.memoizedState.memoizedState && (null !== current4 ? current4.push(HostTransitionContext) : current4 = [HostTransitionContext]);
+              currentParent.memoizedState.memoizedState !== parent.memoizedState.memoizedState && (null !== current5 ? current5.push(HostTransitionContext) : current5 = [HostTransitionContext]);
             }
             parent = parent.return;
           }
-          null !== current4 && propagateContextChanges(
+          null !== current5 && propagateContextChanges(
             workInProgress2,
-            current4,
+            current5,
             renderLanes2,
             forcePropagateEntireTree
           );
           workInProgress2.flags |= 262144;
-          return null !== current4;
+          return null !== current5;
         }
         function checkIfContextChanged(currentDependencies) {
           for (currentDependencies = currentDependencies.firstContext; null !== currentDependencies; ) {
@@ -20718,33 +20718,33 @@
         function pingEngtangledActionScope() {
           if (0 === --currentEntangledPendingCount && (-1 < transitionUpdateTime || (transitionStartTime = -1.1), entangledTransitionTypes = null, null !== currentEntangledListeners)) {
             null !== currentEntangledActionThenable && (currentEntangledActionThenable.status = "fulfilled");
-            var listeners6 = currentEntangledListeners;
+            var listeners7 = currentEntangledListeners;
             currentEntangledListeners = null;
             currentEntangledLane = 0;
             currentEntangledActionThenable = null;
-            for (var i = 0; i < listeners6.length; i++) (0, listeners6[i])();
+            for (var i = 0; i < listeners7.length; i++) (0, listeners7[i])();
           }
         }
         function chainThenableValue(thenable, result) {
-          var listeners6 = [], thenableWithOverride = {
+          var listeners7 = [], thenableWithOverride = {
             status: "pending",
             value: null,
             reason: null,
             then: function(resolve) {
-              listeners6.push(resolve);
+              listeners7.push(resolve);
             }
           };
           thenable.then(
             function() {
               thenableWithOverride.status = "fulfilled";
               thenableWithOverride.value = result;
-              for (var i = 0; i < listeners6.length; i++) (0, listeners6[i])(result);
+              for (var i = 0; i < listeners7.length; i++) (0, listeners7[i])(result);
             },
             function(error) {
               thenableWithOverride.status = "rejected";
               thenableWithOverride.reason = error;
-              for (error = 0; error < listeners6.length; error++)
-                (0, listeners6[error])(void 0);
+              for (error = 0; error < listeners7.length; error++)
+                (0, listeners7[error])(void 0);
             }
           );
           return thenableWithOverride;
@@ -21024,56 +21024,56 @@
             shouldTrackSideEffects && null === newFiber.alternate && (newFiber.flags |= 134217730);
             return newFiber;
           }
-          function updateTextNode(returnFiber, current4, textContent, lanes) {
-            if (null === current4 || 6 !== current4.tag)
-              return current4 = createFiberFromText(
+          function updateTextNode(returnFiber, current5, textContent, lanes) {
+            if (null === current5 || 6 !== current5.tag)
+              return current5 = createFiberFromText(
                 textContent,
                 returnFiber.mode,
                 lanes
-              ), current4.return = returnFiber, current4._debugOwner = returnFiber, current4._debugTask = returnFiber._debugTask, current4._debugInfo = currentDebugInfo, current4;
-            current4 = useFiber(current4, textContent);
-            current4.return = returnFiber;
-            current4._debugInfo = currentDebugInfo;
-            return current4;
+              ), current5.return = returnFiber, current5._debugOwner = returnFiber, current5._debugTask = returnFiber._debugTask, current5._debugInfo = currentDebugInfo, current5;
+            current5 = useFiber(current5, textContent);
+            current5.return = returnFiber;
+            current5._debugInfo = currentDebugInfo;
+            return current5;
           }
-          function updateElement(returnFiber, current4, element, lanes) {
+          function updateElement(returnFiber, current5, element, lanes) {
             var elementType = element.type;
             if (elementType === REACT_FRAGMENT_TYPE)
-              return current4 = updateFragment(
+              return current5 = updateFragment(
                 returnFiber,
-                current4,
+                current5,
                 element.props.children,
                 lanes,
                 element.key
-              ), coerceRef(current4, element), validateFragmentProps(element, current4, returnFiber), current4;
-            if (null !== current4 && (current4.elementType === elementType || isCompatibleFamilyForHotReloading(current4, element) || "object" === typeof elementType && null !== elementType && elementType.$$typeof === REACT_LAZY_TYPE && resolveLazy(elementType) === current4.type))
-              return current4 = useFiber(current4, element.props), coerceRef(current4, element), current4.return = returnFiber, current4._debugOwner = element._owner, current4._debugInfo = currentDebugInfo, current4;
-            current4 = createFiberFromElement(element, returnFiber.mode, lanes);
-            coerceRef(current4, element);
-            current4.return = returnFiber;
-            current4._debugInfo = currentDebugInfo;
-            return current4;
+              ), coerceRef(current5, element), validateFragmentProps(element, current5, returnFiber), current5;
+            if (null !== current5 && (current5.elementType === elementType || isCompatibleFamilyForHotReloading(current5, element) || "object" === typeof elementType && null !== elementType && elementType.$$typeof === REACT_LAZY_TYPE && resolveLazy(elementType) === current5.type))
+              return current5 = useFiber(current5, element.props), coerceRef(current5, element), current5.return = returnFiber, current5._debugOwner = element._owner, current5._debugInfo = currentDebugInfo, current5;
+            current5 = createFiberFromElement(element, returnFiber.mode, lanes);
+            coerceRef(current5, element);
+            current5.return = returnFiber;
+            current5._debugInfo = currentDebugInfo;
+            return current5;
           }
-          function updatePortal(returnFiber, current4, portal, lanes) {
-            if (null === current4 || 4 !== current4.tag || current4.stateNode.containerInfo !== portal.containerInfo || current4.stateNode.implementation !== portal.implementation)
-              return current4 = createFiberFromPortal(portal, returnFiber.mode, lanes), current4.return = returnFiber, current4._debugInfo = currentDebugInfo, current4;
-            current4 = useFiber(current4, portal.children || []);
-            current4.return = returnFiber;
-            current4._debugInfo = currentDebugInfo;
-            return current4;
+          function updatePortal(returnFiber, current5, portal, lanes) {
+            if (null === current5 || 4 !== current5.tag || current5.stateNode.containerInfo !== portal.containerInfo || current5.stateNode.implementation !== portal.implementation)
+              return current5 = createFiberFromPortal(portal, returnFiber.mode, lanes), current5.return = returnFiber, current5._debugInfo = currentDebugInfo, current5;
+            current5 = useFiber(current5, portal.children || []);
+            current5.return = returnFiber;
+            current5._debugInfo = currentDebugInfo;
+            return current5;
           }
-          function updateFragment(returnFiber, current4, fragment, lanes, key) {
-            if (null === current4 || 7 !== current4.tag)
-              return current4 = createFiberFromFragment(
+          function updateFragment(returnFiber, current5, fragment, lanes, key) {
+            if (null === current5 || 7 !== current5.tag)
+              return current5 = createFiberFromFragment(
                 fragment,
                 returnFiber.mode,
                 lanes,
                 key
-              ), current4.return = returnFiber, current4._debugOwner = returnFiber, current4._debugTask = returnFiber._debugTask, current4._debugInfo = currentDebugInfo, current4;
-            current4 = useFiber(current4, fragment);
-            current4.return = returnFiber;
-            current4._debugInfo = currentDebugInfo;
-            return current4;
+              ), current5.return = returnFiber, current5._debugOwner = returnFiber, current5._debugTask = returnFiber._debugTask, current5._debugInfo = currentDebugInfo, current5;
+            current5 = useFiber(current5, fragment);
+            current5.return = returnFiber;
+            current5._debugInfo = currentDebugInfo;
+            return current5;
           }
           function createChild(returnFiber, newChild, lanes) {
             if ("string" === typeof newChild && "" !== newChild || "number" === typeof newChild || "bigint" === typeof newChild)
@@ -21678,13 +21678,13 @@
             callbacks: null
           };
         }
-        function cloneUpdateQueue(current4, workInProgress2) {
-          current4 = current4.updateQueue;
-          workInProgress2.updateQueue === current4 && (workInProgress2.updateQueue = {
-            baseState: current4.baseState,
-            firstBaseUpdate: current4.firstBaseUpdate,
-            lastBaseUpdate: current4.lastBaseUpdate,
-            shared: current4.shared,
+        function cloneUpdateQueue(current5, workInProgress2) {
+          current5 = current5.updateQueue;
+          workInProgress2.updateQueue === current5 && (workInProgress2.updateQueue = {
+            baseState: current5.baseState,
+            firstBaseUpdate: current5.firstBaseUpdate,
+            lastBaseUpdate: current5.lastBaseUpdate,
+            shared: current5.shared,
             callbacks: null
           });
         }
@@ -21725,8 +21725,8 @@
           }
         }
         function enqueueCapturedUpdate(workInProgress2, capturedUpdate) {
-          var queue2 = workInProgress2.updateQueue, current4 = workInProgress2.alternate;
-          if (null !== current4 && (current4 = current4.updateQueue, queue2 === current4)) {
+          var queue2 = workInProgress2.updateQueue, current5 = workInProgress2.alternate;
+          if (null !== current5 && (current5 = current5.updateQueue, queue2 === current5)) {
             var newFirst = null, newLast = null;
             queue2 = queue2.firstBaseUpdate;
             if (null !== queue2) {
@@ -21744,11 +21744,11 @@
               null === newLast ? newFirst = newLast = capturedUpdate : newLast = newLast.next = capturedUpdate;
             } else newFirst = newLast = capturedUpdate;
             queue2 = {
-              baseState: current4.baseState,
+              baseState: current5.baseState,
               firstBaseUpdate: newFirst,
               lastBaseUpdate: newLast,
-              shared: current4.shared,
-              callbacks: current4.callbacks
+              shared: current5.shared,
+              callbacks: current5.callbacks
             };
             workInProgress2.updateQueue = queue2;
             return;
@@ -21775,19 +21775,19 @@
             lastPendingUpdate.next = null;
             null === lastBaseUpdate ? firstBaseUpdate = firstPendingUpdate : lastBaseUpdate.next = firstPendingUpdate;
             lastBaseUpdate = lastPendingUpdate;
-            var current4 = workInProgress2.alternate;
-            null !== current4 && (current4 = current4.updateQueue, pendingQueue = current4.lastBaseUpdate, pendingQueue !== lastBaseUpdate && (null === pendingQueue ? current4.firstBaseUpdate = firstPendingUpdate : pendingQueue.next = firstPendingUpdate, current4.lastBaseUpdate = lastPendingUpdate));
+            var current5 = workInProgress2.alternate;
+            null !== current5 && (current5 = current5.updateQueue, pendingQueue = current5.lastBaseUpdate, pendingQueue !== lastBaseUpdate && (null === pendingQueue ? current5.firstBaseUpdate = firstPendingUpdate : pendingQueue.next = firstPendingUpdate, current5.lastBaseUpdate = lastPendingUpdate));
           }
           if (null !== firstBaseUpdate) {
             var newState = queue2.baseState;
             lastBaseUpdate = 0;
-            current4 = firstPendingUpdate = lastPendingUpdate = null;
+            current5 = firstPendingUpdate = lastPendingUpdate = null;
             pendingQueue = firstBaseUpdate;
             do {
               var updateLane = pendingQueue.lane & -536870913, isHiddenUpdate = updateLane !== pendingQueue.lane;
               if (isHiddenUpdate ? (workInProgressRootRenderLanes & updateLane) === updateLane : (renderLanes2 & updateLane) === updateLane) {
                 0 !== updateLane && updateLane === currentEntangledLane && (didReadFromEntangledAsyncAction = true);
-                null !== current4 && (current4 = current4.next = {
+                null !== current5 && (current5 = current5.next = {
                   lane: 0,
                   tag: pendingQueue.tag,
                   payload: pendingQueue.payload,
@@ -21859,7 +21859,7 @@
                   payload: pendingQueue.payload,
                   callback: pendingQueue.callback,
                   next: null
-                }, null === current4 ? (firstPendingUpdate = current4 = isHiddenUpdate, lastPendingUpdate = newState) : current4 = current4.next = isHiddenUpdate, lastBaseUpdate |= updateLane;
+                }, null === current5 ? (firstPendingUpdate = current5 = isHiddenUpdate, lastPendingUpdate = newState) : current5 = current5.next = isHiddenUpdate, lastBaseUpdate |= updateLane;
               pendingQueue = pendingQueue.next;
               if (null === pendingQueue)
                 if (pendingQueue = queue2.shared.pending, null === pendingQueue)
@@ -21867,10 +21867,10 @@
                 else
                   isHiddenUpdate = pendingQueue, pendingQueue = isHiddenUpdate.next, isHiddenUpdate.next = null, queue2.lastBaseUpdate = isHiddenUpdate, queue2.shared.pending = null;
             } while (1);
-            null === current4 && (lastPendingUpdate = newState);
+            null === current5 && (lastPendingUpdate = newState);
             queue2.baseState = lastPendingUpdate;
             queue2.firstBaseUpdate = firstPendingUpdate;
-            queue2.lastBaseUpdate = current4;
+            queue2.lastBaseUpdate = current5;
             null === firstBaseUpdate && (queue2.shared.lanes = 0);
             workInProgressRootSkippedLanes |= lastBaseUpdate;
             workInProgress2.lanes = lastBaseUpdate;
@@ -21917,14 +21917,14 @@
           pop(prevEntangledRenderLanesCursor, fiber);
         }
         function pushPrimaryTreeSuspenseHandler(handler) {
-          var current4 = handler.alternate;
+          var current5 = handler.alternate;
           push(
             suspenseStackCursor,
             suspenseStackCursor.current & SubtreeSuspenseContextMask,
             handler
           );
           push(suspenseHandlerStackCursor, handler, handler);
-          null === shellBoundary && (null === current4 || null !== currentTreeHiddenStackCursor.current ? shellBoundary = handler : null !== current4.memoizedState && (shellBoundary = handler));
+          null === shellBoundary && (null === current5 || null !== currentTreeHiddenStackCursor.current ? shellBoundary = handler : null !== current5.memoizedState && (shellBoundary = handler));
         }
         function pushDehydratedActivitySuspenseHandler(fiber) {
           push(suspenseStackCursor, suspenseStackCursor.current, fiber);
@@ -22043,12 +22043,12 @@
             if (!objectIs(nextDeps[i], prevDeps[i])) return false;
           return true;
         }
-        function renderWithHooks(current4, workInProgress2, Component, props, secondArg, nextRenderLanes) {
+        function renderWithHooks(current5, workInProgress2, Component, props, secondArg, nextRenderLanes) {
           renderLanes = nextRenderLanes;
           currentlyRenderingFiber = workInProgress2;
-          hookTypesDev = null !== current4 ? current4._debugHookTypes : null;
+          hookTypesDev = null !== current5 ? current5._debugHookTypes : null;
           hookTypesUpdateIndexDev = -1;
-          ignorePreviousDependencies = null !== current4 && current4.type !== workInProgress2.type;
+          ignorePreviousDependencies = null !== current5 && current5.type !== workInProgress2.type;
           if ("[object AsyncFunction]" === Object.prototype.toString.call(Component) || "[object AsyncGeneratorFunction]" === Object.prototype.toString.call(Component))
             nextRenderLanes = getComponentNameFromFiber(currentlyRenderingFiber), didWarnAboutAsyncClientComponent.has(nextRenderLanes) || (didWarnAboutAsyncClientComponent.add(nextRenderLanes), console.error(
               "%s is an async Client Component. Only Server Components can be async at the moment. This error is often caused by accidentally adding `'use client'` to a module that was originally written for the server.",
@@ -22057,7 +22057,7 @@
           workInProgress2.memoizedState = null;
           workInProgress2.updateQueue = null;
           workInProgress2.lanes = 0;
-          ReactSharedInternals.H = null !== current4 && null !== current4.memoizedState ? HooksDispatcherOnUpdateInDEV : null !== hookTypesDev ? HooksDispatcherOnMountWithHookTypesInDEV : HooksDispatcherOnMountInDEV;
+          ReactSharedInternals.H = null !== current5 && null !== current5.memoizedState ? HooksDispatcherOnUpdateInDEV : null !== hookTypesDev ? HooksDispatcherOnMountWithHookTypesInDEV : HooksDispatcherOnMountInDEV;
           shouldDoubleInvokeUserFnsInHooksDEV = nextRenderLanes = (workInProgress2.mode & 8) !== NoMode;
           var children = callComponentInDEV(Component, props, secondArg);
           shouldDoubleInvokeUserFnsInHooksDEV = false;
@@ -22080,10 +22080,10 @@
               setIsStrictModeForDevtools(false);
             }
           }
-          finishRenderingHooks(current4, workInProgress2);
+          finishRenderingHooks(current5, workInProgress2);
           return children;
         }
-        function finishRenderingHooks(current4, workInProgress2) {
+        function finishRenderingHooks(current5, workInProgress2) {
           workInProgress2._debugHookTypes = hookTypesDev;
           null === workInProgress2.dependencies ? null !== thenableState && (workInProgress2.dependencies = {
             lanes: 0,
@@ -22097,7 +22097,7 @@
           renderLanes = 0;
           hookTypesDev = currentHookNameInDev = workInProgressHook = currentHook = currentlyRenderingFiber = null;
           hookTypesUpdateIndexDev = -1;
-          null !== current4 && (current4.flags & 1206910976) !== (workInProgress2.flags & 1206910976) && console.error(
+          null !== current5 && (current5.flags & 1206910976) !== (workInProgress2.flags & 1206910976) && console.error(
             "Internal React error: Expected static flag was missing. Please notify the React team."
           );
           didScheduleRenderPhaseUpdate = false;
@@ -22107,9 +22107,9 @@
             throw Error(
               "Rendered fewer hooks than expected. This may be caused by an accidental early return statement."
             );
-          null === current4 || didReceiveUpdate || (current4 = current4.dependencies, null !== current4 && checkIfContextChanged(current4) && (didReceiveUpdate = true));
-          needsToResetSuspendedThenableDEV ? (needsToResetSuspendedThenableDEV = false, current4 = true) : current4 = false;
-          current4 && (workInProgress2 = getComponentNameFromFiber(workInProgress2) || "Unknown", didWarnAboutUseWrappedInTryCatch.has(workInProgress2) || didWarnAboutAsyncClientComponent.has(workInProgress2) || (didWarnAboutUseWrappedInTryCatch.add(workInProgress2), console.error(
+          null === current5 || didReceiveUpdate || (current5 = current5.dependencies, null !== current5 && checkIfContextChanged(current5) && (didReceiveUpdate = true));
+          needsToResetSuspendedThenableDEV ? (needsToResetSuspendedThenableDEV = false, current5 = true) : current5 = false;
+          current5 && (workInProgress2 = getComponentNameFromFiber(workInProgress2) || "Unknown", didWarnAboutUseWrappedInTryCatch.has(workInProgress2) || didWarnAboutAsyncClientComponent.has(workInProgress2) || (didWarnAboutUseWrappedInTryCatch.add(workInProgress2), console.error(
             "`use` was called from inside a try/catch block. This is not allowed and can lead to unexpected behavior. To handle errors triggered by `use`, wrap your component in a error boundary."
           )));
         }
@@ -22152,10 +22152,10 @@
           localIdCounter = 0;
           return didRenderIdHook;
         }
-        function bailoutHooks(current4, workInProgress2, lanes) {
-          workInProgress2.updateQueue = current4.updateQueue;
+        function bailoutHooks(current5, workInProgress2, lanes) {
+          workInProgress2.updateQueue = current5.updateQueue;
           workInProgress2.flags = (workInProgress2.mode & 16) !== NoMode ? workInProgress2.flags & -805308421 : workInProgress2.flags & -2053;
-          current4.lanes &= ~lanes;
+          current5.lanes &= ~lanes;
         }
         function resetHooksOnUnwind(workInProgress2) {
           if (didScheduleRenderPhaseUpdate) {
@@ -22242,9 +22242,9 @@
           var memoCache = null, updateQueue = currentlyRenderingFiber.updateQueue;
           null !== updateQueue && (memoCache = updateQueue.memoCache);
           if (null == memoCache) {
-            var current4 = currentlyRenderingFiber.alternate;
-            null !== current4 && (current4 = current4.updateQueue, null !== current4 && (current4 = current4.memoCache, null != current4 && (memoCache = {
-              data: current4.data.map(function(array) {
+            var current5 = currentlyRenderingFiber.alternate;
+            null !== current5 && (current5 = current5.updateQueue, null !== current5 && (current5 = current5.memoCache, null != current5 && (memoCache = {
+              data: current5.data.map(function(array) {
                 return array.slice();
               }),
               index: 0
@@ -22255,8 +22255,8 @@
           updateQueue.memoCache = memoCache;
           updateQueue = memoCache.data[memoCache.index];
           if (void 0 === updateQueue || ignorePreviousDependencies)
-            for (updateQueue = memoCache.data[memoCache.index] = Array(size), current4 = 0; current4 < size; current4++)
-              updateQueue[current4] = REACT_MEMO_CACHE_SENTINEL;
+            for (updateQueue = memoCache.data[memoCache.index] = Array(size), current5 = 0; current5 < size; current5++)
+              updateQueue[current5] = REACT_MEMO_CACHE_SENTINEL;
           else
             updateQueue.length !== size && console.error(
               "Expected a constant size argument for each invocation of useMemoCache. The previous cache was allocated with size %s but size %s was requested.",
@@ -22302,7 +22302,7 @@
           var hook = updateWorkInProgressHook();
           return updateReducerImpl(hook, currentHook, reducer);
         }
-        function updateReducerImpl(hook, current4, reducer) {
+        function updateReducerImpl(hook, current5, reducer) {
           var queue2 = hook.queue;
           if (null === queue2)
             throw Error(
@@ -22316,17 +22316,17 @@
               baseQueue.next = pendingQueue.next;
               pendingQueue.next = baseFirst;
             }
-            current4.baseQueue !== baseQueue && console.error(
+            current5.baseQueue !== baseQueue && console.error(
               "Internal error: Expected work-in-progress queue to be a clone. This is a bug in React."
             );
-            current4.baseQueue = baseQueue = pendingQueue;
+            current5.baseQueue = baseQueue = pendingQueue;
             queue2.pending = null;
           }
           pendingQueue = hook.baseState;
           if (null === baseQueue) hook.memoizedState = pendingQueue;
           else {
-            current4 = baseQueue.next;
-            var newBaseQueueFirst = baseFirst = null, newBaseQueueLast = null, update = current4, didReadFromEntangledAsyncAction2 = false;
+            current5 = baseQueue.next;
+            var newBaseQueueFirst = baseFirst = null, newBaseQueueLast = null, update = current5, didReadFromEntangledAsyncAction2 = false;
             do {
               var updateLane = update.lane & -536870913;
               if (updateLane !== update.lane ? (workInProgressRootRenderLanes & updateLane) === updateLane : (renderLanes & updateLane) === updateLane) {
@@ -22369,7 +22369,7 @@
                   next: null
                 }, null === newBaseQueueLast ? (newBaseQueueFirst = newBaseQueueLast = revertLane, baseFirst = pendingQueue) : newBaseQueueLast = newBaseQueueLast.next = revertLane, currentlyRenderingFiber.lanes |= updateLane, workInProgressRootSkippedLanes |= updateLane;
               update = update.next;
-            } while (null !== update && update !== current4);
+            } while (null !== update && update !== current5);
             null === newBaseQueueLast ? baseFirst = pendingQueue : newBaseQueueLast.next = newBaseQueueFirst;
             if (!objectIs(pendingQueue, hook.memoizedState) && (didReceiveUpdate = true, didReadFromEntangledAsyncAction2 && (reducer = currentEntangledActionThenable, null !== reducer)))
               throw reducer;
@@ -22402,7 +22402,7 @@
           }
           return [newState, dispatch];
         }
-        function mountSyncExternalStore(subscribe3, getSnapshot, getServerSnapshot) {
+        function mountSyncExternalStore(subscribe4, getSnapshot, getServerSnapshot) {
           var fiber = currentlyRenderingFiber, hook = mountWorkInProgressHook();
           if (isHydrating) {
             if (void 0 === getServerSnapshot)
@@ -22428,8 +22428,8 @@
           getServerSnapshot = { value: nextSnapshot, getSnapshot };
           hook.queue = getServerSnapshot;
           mountEffect(
-            subscribeToStore.bind(null, fiber, getServerSnapshot, subscribe3),
-            [subscribe3]
+            subscribeToStore.bind(null, fiber, getServerSnapshot, subscribe4),
+            [subscribe4]
           );
           fiber.flags |= 2048;
           pushSimpleEffect(
@@ -22446,7 +22446,7 @@
           );
           return nextSnapshot;
         }
-        function updateSyncExternalStore(subscribe3, getSnapshot, getServerSnapshot) {
+        function updateSyncExternalStore(subscribe4, getSnapshot, getServerSnapshot) {
           var fiber = currentlyRenderingFiber, hook = updateWorkInProgressHook(), isHydrating$jscomp$0 = isHydrating;
           if (isHydrating$jscomp$0) {
             if (void 0 === getServerSnapshot)
@@ -22466,11 +22466,11 @@
           ))
             hook.memoizedState = getServerSnapshot, didReceiveUpdate = true;
           hook = hook.queue;
-          var create = subscribeToStore.bind(null, fiber, hook, subscribe3);
-          updateEffectImpl(2048, Passive, create, [subscribe3]);
-          subscribe3 = hook.getSnapshot !== getSnapshot || cachedSnapshot || null !== workInProgressHook && (workInProgressHook.memoizedState.tag & HasEffect) !== NoFlags;
+          var create = subscribeToStore.bind(null, fiber, hook, subscribe4);
+          updateEffectImpl(2048, Passive, create, [subscribe4]);
+          subscribe4 = hook.getSnapshot !== getSnapshot || cachedSnapshot || null !== workInProgressHook && (workInProgressHook.memoizedState.tag & HasEffect) !== NoFlags;
           pushSimpleEffect(
-            subscribe3 ? HasEffect | Passive : Passive,
+            subscribe4 ? HasEffect | Passive : Passive,
             { destroy: void 0 },
             updateStoreInstance.bind(
               null,
@@ -22481,7 +22481,7 @@
             ),
             null
           );
-          if (subscribe3) {
+          if (subscribe4) {
             fiber.flags |= 2048;
             if (null === workInProgressRoot)
               throw Error(
@@ -22502,8 +22502,8 @@
           inst.getSnapshot = getSnapshot;
           checkIfSnapshotChanged(inst) && forceStoreRerender(fiber);
         }
-        function subscribeToStore(fiber, inst, subscribe3) {
-          return subscribe3(function() {
+        function subscribeToStore(fiber, inst, subscribe4) {
+          return subscribe4(function() {
             checkIfSnapshotChanged(inst) && (startUpdateTimerByLane(2, "updateSyncExternalStore()", fiber), forceStoreRerender(fiber));
           });
         }
@@ -22575,7 +22575,7 @@
           var hook = updateWorkInProgressHook();
           return updateOptimisticImpl(hook, currentHook, passthrough, reducer);
         }
-        function updateOptimisticImpl(hook, current4, passthrough, reducer) {
+        function updateOptimisticImpl(hook, current5, passthrough, reducer) {
           hook.baseState = passthrough;
           return updateReducerImpl(
             hook,
@@ -23514,18 +23514,18 @@
           } while (null !== sourceFiber);
           return false;
         }
-        function reconcileChildren(current4, workInProgress2, nextChildren, renderLanes2) {
-          workInProgress2.child = null === current4 ? mountChildFibers(workInProgress2, null, nextChildren, renderLanes2) : reconcileChildFibers(
+        function reconcileChildren(current5, workInProgress2, nextChildren, renderLanes2) {
+          workInProgress2.child = null === current5 ? mountChildFibers(workInProgress2, null, nextChildren, renderLanes2) : reconcileChildFibers(
             workInProgress2,
-            current4.child,
+            current5.child,
             nextChildren,
             renderLanes2
           );
         }
-        function updateForwardRef(current4, workInProgress2, Component, nextProps, renderLanes2) {
+        function updateForwardRef(current5, workInProgress2, Component, nextProps, renderLanes2) {
           Component = Component.render;
           var resolvedRender = resolveTypeForHotReloading(Component);
-          resolvedRender !== Component && (Component = resolvedRender, null !== current4 && (didReceiveUpdate = true));
+          resolvedRender !== Component && (Component = resolvedRender, null !== current5 && (didReceiveUpdate = true));
           resolvedRender = workInProgress2.ref;
           if ("ref" in nextProps) {
             var propsWithoutRef = {};
@@ -23534,7 +23534,7 @@
           } else propsWithoutRef = nextProps;
           prepareToReadContext(workInProgress2);
           nextProps = renderWithHooks(
-            current4,
+            current5,
             workInProgress2,
             Component,
             propsWithoutRef,
@@ -23542,25 +23542,25 @@
             renderLanes2
           );
           key = checkDidRenderIdHook();
-          if (null !== current4 && !didReceiveUpdate)
-            return bailoutHooks(current4, workInProgress2, renderLanes2), bailoutOnAlreadyFinishedWork(current4, workInProgress2, renderLanes2);
+          if (null !== current5 && !didReceiveUpdate)
+            return bailoutHooks(current5, workInProgress2, renderLanes2), bailoutOnAlreadyFinishedWork(current5, workInProgress2, renderLanes2);
           isHydrating && key && pushMaterializedTreeId(workInProgress2);
           workInProgress2.flags |= 1;
-          reconcileChildren(current4, workInProgress2, nextProps, renderLanes2);
+          reconcileChildren(current5, workInProgress2, nextProps, renderLanes2);
           return workInProgress2.child;
         }
-        function updateMemoComponent(current4, workInProgress2, Component, nextProps, renderLanes2) {
-          if (null === current4) {
+        function updateMemoComponent(current5, workInProgress2, Component, nextProps, renderLanes2) {
+          if (null === current5) {
             var type = Component.type;
             if ("function" === typeof type && !shouldConstruct(type) && void 0 === type.defaultProps && null === Component.compare)
               return Component = resolveTypeForHotReloading(type), workInProgress2.tag = 15, workInProgress2.type = Component, validateFunctionComponentInDev(workInProgress2, type), updateSimpleMemoComponent(
-                current4,
+                current5,
                 workInProgress2,
                 Component,
                 nextProps,
                 renderLanes2
               );
-            current4 = createFiberFromTypeAndProps(
+            current5 = createFiberFromTypeAndProps(
               Component.type,
               null,
               nextProps,
@@ -23568,48 +23568,48 @@
               workInProgress2.mode,
               renderLanes2
             );
-            current4.ref = workInProgress2.ref;
-            current4.return = workInProgress2;
-            return workInProgress2.child = current4;
+            current5.ref = workInProgress2.ref;
+            current5.return = workInProgress2;
+            return workInProgress2.child = current5;
           }
-          type = current4.child;
-          if (!checkScheduledUpdateOrContext(current4, renderLanes2)) {
+          type = current5.child;
+          if (!checkScheduledUpdateOrContext(current5, renderLanes2)) {
             var prevProps = type.memoizedProps;
             Component = Component.compare;
             Component = null !== Component ? Component : shallowEqual;
-            if (Component(prevProps, nextProps) && current4.ref === workInProgress2.ref)
+            if (Component(prevProps, nextProps) && current5.ref === workInProgress2.ref)
               return bailoutOnAlreadyFinishedWork(
-                current4,
+                current5,
                 workInProgress2,
                 renderLanes2
               );
           }
           workInProgress2.flags |= 1;
-          current4 = createWorkInProgress(type, nextProps);
-          current4.ref = workInProgress2.ref;
-          current4.return = workInProgress2;
-          return workInProgress2.child = current4;
+          current5 = createWorkInProgress(type, nextProps);
+          current5.ref = workInProgress2.ref;
+          current5.return = workInProgress2;
+          return workInProgress2.child = current5;
         }
-        function updateSimpleMemoComponent(current4, workInProgress2, Component, nextProps, renderLanes2) {
-          if (null !== current4) {
-            var prevProps = current4.memoizedProps;
-            if (shallowEqual(prevProps, nextProps) && current4.ref === workInProgress2.ref && workInProgress2.type === current4.type)
-              if (didReceiveUpdate = false, workInProgress2.pendingProps = nextProps = prevProps, checkScheduledUpdateOrContext(current4, renderLanes2))
-                0 !== (current4.flags & 131072) && (didReceiveUpdate = true);
+        function updateSimpleMemoComponent(current5, workInProgress2, Component, nextProps, renderLanes2) {
+          if (null !== current5) {
+            var prevProps = current5.memoizedProps;
+            if (shallowEqual(prevProps, nextProps) && current5.ref === workInProgress2.ref && workInProgress2.type === current5.type)
+              if (didReceiveUpdate = false, workInProgress2.pendingProps = nextProps = prevProps, checkScheduledUpdateOrContext(current5, renderLanes2))
+                0 !== (current5.flags & 131072) && (didReceiveUpdate = true);
               else
-                return workInProgress2.lanes = current4.lanes, bailoutOnAlreadyFinishedWork(current4, workInProgress2, renderLanes2);
+                return workInProgress2.lanes = current5.lanes, bailoutOnAlreadyFinishedWork(current5, workInProgress2, renderLanes2);
           }
           return updateFunctionComponent(
-            current4,
+            current5,
             workInProgress2,
             Component,
             nextProps,
             renderLanes2
           );
         }
-        function updateOffscreenComponent(current4, workInProgress2, renderLanes2, nextProps) {
-          var nextChildren = nextProps.children, prevState = null !== current4 ? current4.memoizedState : null;
-          null === current4 && null === workInProgress2.stateNode && (workInProgress2.stateNode = {
+        function updateOffscreenComponent(current5, workInProgress2, renderLanes2, nextProps) {
+          var nextChildren = nextProps.children, prevState = null !== current5 ? current5.memoizedState : null;
+          null === current5 && null === workInProgress2.stateNode && (workInProgress2.stateNode = {
             _visibility: OffscreenVisible,
             _pendingMarkers: null,
             _retryCache: null,
@@ -23618,14 +23618,14 @@
           if ("hidden" === nextProps.mode) {
             if (0 !== (workInProgress2.flags & 128)) {
               prevState = null !== prevState ? prevState.baseLanes | renderLanes2 : renderLanes2;
-              if (null !== current4) {
-                nextProps = workInProgress2.child = current4.child;
+              if (null !== current5) {
+                nextProps = workInProgress2.child = current5.child;
                 for (nextChildren = 0; null !== nextProps; )
                   nextChildren = nextChildren | nextProps.lanes | nextProps.childLanes, nextProps = nextProps.sibling;
                 nextProps = nextChildren & ~prevState;
               } else nextProps = 0, workInProgress2.child = null;
               return deferHiddenOffscreenComponent(
-                current4,
+                current5,
                 workInProgress2,
                 prevState,
                 renderLanes2,
@@ -23633,25 +23633,25 @@
               );
             }
             if (0 !== (renderLanes2 & 536870912))
-              workInProgress2.memoizedState = { baseLanes: 0, cachePool: null }, null !== current4 && pushTransition(
+              workInProgress2.memoizedState = { baseLanes: 0, cachePool: null }, null !== current5 && pushTransition(
                 workInProgress2,
                 null !== prevState ? prevState.cachePool : null
               ), null !== prevState ? pushHiddenContext(workInProgress2, prevState) : reuseHiddenContextOnStack(workInProgress2), pushOffscreenSuspenseHandler(workInProgress2);
             else
               return nextProps = workInProgress2.lanes = 536870912, deferHiddenOffscreenComponent(
-                current4,
+                current5,
                 workInProgress2,
                 null !== prevState ? prevState.baseLanes | renderLanes2 : renderLanes2,
                 renderLanes2,
                 nextProps
               );
           } else
-            null !== prevState ? (pushTransition(workInProgress2, prevState.cachePool), pushHiddenContext(workInProgress2, prevState), reuseSuspenseHandlerOnStack(workInProgress2), workInProgress2.memoizedState = null) : (null !== current4 && pushTransition(workInProgress2, null), reuseHiddenContextOnStack(workInProgress2), reuseSuspenseHandlerOnStack(workInProgress2));
-          reconcileChildren(current4, workInProgress2, nextChildren, renderLanes2);
+            null !== prevState ? (pushTransition(workInProgress2, prevState.cachePool), pushHiddenContext(workInProgress2, prevState), reuseSuspenseHandlerOnStack(workInProgress2), workInProgress2.memoizedState = null) : (null !== current5 && pushTransition(workInProgress2, null), reuseHiddenContextOnStack(workInProgress2), reuseSuspenseHandlerOnStack(workInProgress2));
+          reconcileChildren(current5, workInProgress2, nextChildren, renderLanes2);
           return workInProgress2.child;
         }
-        function bailoutOffscreenComponent(current4, workInProgress2) {
-          null !== current4 && 22 === current4.tag || null !== workInProgress2.stateNode || (workInProgress2.stateNode = {
+        function bailoutOffscreenComponent(current5, workInProgress2) {
+          null !== current5 && 22 === current5.tag || null !== workInProgress2.stateNode || (workInProgress2.stateNode = {
             _visibility: OffscreenVisible,
             _pendingMarkers: null,
             _retryCache: null,
@@ -23659,7 +23659,7 @@
           });
           return workInProgress2.sibling;
         }
-        function deferHiddenOffscreenComponent(current4, workInProgress2, nextBaseLanes, renderLanes2, remainingChildLanes) {
+        function deferHiddenOffscreenComponent(current5, workInProgress2, nextBaseLanes, renderLanes2, remainingChildLanes) {
           var JSCompiler_inline_result = peekCacheFromPool();
           JSCompiler_inline_result = null === JSCompiler_inline_result ? null : {
             parent: isPrimaryRenderer ? CacheContext._currentValue : CacheContext._currentValue2,
@@ -23669,10 +23669,10 @@
             baseLanes: nextBaseLanes,
             cachePool: JSCompiler_inline_result
           };
-          null !== current4 && pushTransition(workInProgress2, null);
+          null !== current5 && pushTransition(workInProgress2, null);
           reuseHiddenContextOnStack(workInProgress2);
           pushOffscreenSuspenseHandler(workInProgress2);
-          null !== current4 && propagateParentContextChanges(current4, workInProgress2, renderLanes2, true);
+          null !== current5 && propagateParentContextChanges(current5, workInProgress2, renderLanes2, true);
           workInProgress2.childLanes = remainingChildLanes;
           return null;
         }
@@ -23694,27 +23694,27 @@
           nextProps.return = workInProgress2;
           return nextProps;
         }
-        function retryActivityComponentWithoutHydrating(current4, workInProgress2, renderLanes2) {
-          reconcileChildFibers(workInProgress2, current4.child, null, renderLanes2);
-          current4 = mountActivityChildren(
+        function retryActivityComponentWithoutHydrating(current5, workInProgress2, renderLanes2) {
+          reconcileChildFibers(workInProgress2, current5.child, null, renderLanes2);
+          current5 = mountActivityChildren(
             workInProgress2,
             workInProgress2.pendingProps
           );
-          current4.flags |= 2;
+          current5.flags |= 2;
           popSuspenseHandler(workInProgress2);
           workInProgress2.memoizedState = null;
-          return current4;
+          return current5;
         }
-        function updateActivityComponent(current4, workInProgress2, renderLanes2) {
+        function updateActivityComponent(current5, workInProgress2, renderLanes2) {
           var nextProps = workInProgress2.pendingProps, didSuspend = 0 !== (workInProgress2.flags & 128);
           workInProgress2.flags &= -129;
-          if (null === current4) {
+          if (null === current5) {
             if (isHydrating) {
               if ("hidden" === nextProps.mode)
-                return current4 = mountActivityChildren(workInProgress2, nextProps), workInProgress2.lanes = 536870912, current4.memoizedState = { baseLanes: 0, cachePool: null }, bailoutOffscreenComponent(null, current4);
+                return current5 = mountActivityChildren(workInProgress2, nextProps), workInProgress2.lanes = 536870912, current5.memoizedState = { baseLanes: 0, cachePool: null }, bailoutOffscreenComponent(null, current5);
               pushDehydratedActivitySuspenseHandler(workInProgress2);
-              (current4 = nextHydratableInstance) ? (renderLanes2 = canHydrateActivityInstance(
-                current4,
+              (current5 = nextHydratableInstance) ? (renderLanes2 = canHydrateActivityInstance(
+                current5,
                 rootOrSingletonContext
               ), null !== renderLanes2 && (nextProps = {
                 dehydrated: renderLanes2,
@@ -23723,78 +23723,78 @@
                 hydrationErrors: null
               }, workInProgress2.memoizedState = nextProps, nextProps = createFiberFromDehydratedFragment(renderLanes2), nextProps.return = workInProgress2, workInProgress2.child = nextProps, hydrationParentFiber = workInProgress2, nextHydratableInstance = null)) : renderLanes2 = null;
               if (null === renderLanes2)
-                throw warnNonHydratedInstance(workInProgress2, current4), throwOnHydrationMismatch(workInProgress2);
+                throw warnNonHydratedInstance(workInProgress2, current5), throwOnHydrationMismatch(workInProgress2);
               workInProgress2.lanes = 536870912;
               return null;
             }
             return mountActivityChildren(workInProgress2, nextProps);
           }
-          var prevState = current4.memoizedState;
+          var prevState = current5.memoizedState;
           if (null !== prevState) {
             var activityInstance = prevState.dehydrated;
             pushDehydratedActivitySuspenseHandler(workInProgress2);
             if (didSuspend)
               if (workInProgress2.flags & 256)
                 workInProgress2.flags &= -257, workInProgress2 = retryActivityComponentWithoutHydrating(
-                  current4,
+                  current5,
                   workInProgress2,
                   renderLanes2
                 );
               else if (null !== workInProgress2.memoizedState)
-                workInProgress2.child = current4.child, workInProgress2.flags |= 128, workInProgress2 = null;
+                workInProgress2.child = current5.child, workInProgress2.flags |= 128, workInProgress2 = null;
               else
                 throw Error(
                   "Client rendering an Activity suspended it again. This is a bug in React."
                 );
             else if (warnIfHydrating(), 0 !== (renderLanes2 & 536870912) && markRenderDerivedCause(workInProgress2), didReceiveUpdate || propagateParentContextChanges(
-              current4,
+              current5,
               workInProgress2,
               renderLanes2,
               false
-            ), didSuspend = 0 !== (renderLanes2 & current4.childLanes), didReceiveUpdate || didSuspend) {
+            ), didSuspend = 0 !== (renderLanes2 & current5.childLanes), didReceiveUpdate || didSuspend) {
               if (null === currentTreeHiddenStackCursor.current) {
                 nextProps = workInProgressRoot;
                 if (null !== nextProps && (activityInstance = getBumpedLaneForHydration(
                   nextProps,
                   renderLanes2
                 ), 0 !== activityInstance && activityInstance !== prevState.retryLane))
-                  throw prevState.retryLane = activityInstance, enqueueConcurrentRenderForLane(current4, activityInstance), scheduleUpdateOnFiber(nextProps, current4, activityInstance), SelectiveHydrationException;
+                  throw prevState.retryLane = activityInstance, enqueueConcurrentRenderForLane(current5, activityInstance), scheduleUpdateOnFiber(nextProps, current5, activityInstance), SelectiveHydrationException;
                 renderDidSuspendDelayIfPossible();
               }
               workInProgress2 = retryActivityComponentWithoutHydrating(
-                current4,
+                current5,
                 workInProgress2,
                 renderLanes2
               );
             } else
-              current4 = prevState.treeContext, supportsHydration && (nextHydratableInstance = getFirstHydratableChildWithinActivityInstance(
+              current5 = prevState.treeContext, supportsHydration && (nextHydratableInstance = getFirstHydratableChildWithinActivityInstance(
                 activityInstance
-              ), hydrationParentFiber = workInProgress2, isHydrating = true, hydrationErrors = null, didSuspendOrErrorDEV = false, hydrationDiffRootDEV = null, rootOrSingletonContext = false, null !== current4 && restoreSuspendedTreeContext(workInProgress2, current4)), workInProgress2 = mountActivityChildren(workInProgress2, nextProps), workInProgress2.flags |= 134221824;
+              ), hydrationParentFiber = workInProgress2, isHydrating = true, hydrationErrors = null, didSuspendOrErrorDEV = false, hydrationDiffRootDEV = null, rootOrSingletonContext = false, null !== current5 && restoreSuspendedTreeContext(workInProgress2, current5)), workInProgress2 = mountActivityChildren(workInProgress2, nextProps), workInProgress2.flags |= 134221824;
             return workInProgress2;
           }
-          prevState = current4.child;
+          prevState = current5.child;
           nextProps = { mode: nextProps.mode, children: nextProps.children };
-          0 !== (renderLanes2 & 536870912) && 0 !== (renderLanes2 & current4.lanes) && markRenderDerivedCause(workInProgress2);
-          current4 = createWorkInProgress(prevState, nextProps);
-          current4.ref = workInProgress2.ref;
-          workInProgress2.child = current4;
-          current4.return = workInProgress2;
-          return current4;
+          0 !== (renderLanes2 & 536870912) && 0 !== (renderLanes2 & current5.lanes) && markRenderDerivedCause(workInProgress2);
+          current5 = createWorkInProgress(prevState, nextProps);
+          current5.ref = workInProgress2.ref;
+          workInProgress2.child = current5;
+          current5.return = workInProgress2;
+          return current5;
         }
-        function markRef(current4, workInProgress2) {
+        function markRef(current5, workInProgress2) {
           var ref = workInProgress2.ref;
           if (null === ref)
-            null !== current4 && null !== current4.ref && (workInProgress2.flags |= 4194816);
+            null !== current5 && null !== current5.ref && (workInProgress2.flags |= 4194816);
           else {
             if ("function" !== typeof ref && "object" !== typeof ref)
               throw Error(
                 "Expected ref to be a function, an object returned by React.createRef(), or undefined/null."
               );
-            if (null === current4 || current4.ref !== ref)
+            if (null === current5 || current5.ref !== ref)
               workInProgress2.flags |= 4194816;
           }
         }
-        function updateFunctionComponent(current4, workInProgress2, Component, nextProps, renderLanes2) {
+        function updateFunctionComponent(current5, workInProgress2, Component, nextProps, renderLanes2) {
           if (Component.prototype && "function" === typeof Component.prototype.render) {
             var componentName2 = getComponentNameFromType(Component) || "Unknown";
             didWarnAboutBadClass[componentName2] || (console.error(
@@ -23807,13 +23807,13 @@
             workInProgress2,
             null
           );
-          null === current4 && (validateFunctionComponentInDev(workInProgress2, workInProgress2.type), Component.contextTypes && (componentName2 = getComponentNameFromType(Component) || "Unknown", didWarnAboutContextTypes[componentName2] || (didWarnAboutContextTypes[componentName2] = true, console.error(
+          null === current5 && (validateFunctionComponentInDev(workInProgress2, workInProgress2.type), Component.contextTypes && (componentName2 = getComponentNameFromType(Component) || "Unknown", didWarnAboutContextTypes[componentName2] || (didWarnAboutContextTypes[componentName2] = true, console.error(
             "%s uses the legacy contextTypes API which was removed in React 19. Use React.createContext() with React.useContext() instead. (https://react.dev/link/legacy-context)",
             componentName2
           ))));
           prepareToReadContext(workInProgress2);
           Component = renderWithHooks(
-            current4,
+            current5,
             workInProgress2,
             Component,
             nextProps,
@@ -23821,17 +23821,17 @@
             renderLanes2
           );
           nextProps = checkDidRenderIdHook();
-          if (null !== current4 && !didReceiveUpdate)
-            return bailoutHooks(current4, workInProgress2, renderLanes2), bailoutOnAlreadyFinishedWork(current4, workInProgress2, renderLanes2);
+          if (null !== current5 && !didReceiveUpdate)
+            return bailoutHooks(current5, workInProgress2, renderLanes2), bailoutOnAlreadyFinishedWork(current5, workInProgress2, renderLanes2);
           isHydrating && nextProps && pushMaterializedTreeId(workInProgress2);
           workInProgress2.flags |= 1;
-          reconcileChildren(current4, workInProgress2, Component, renderLanes2);
+          reconcileChildren(current5, workInProgress2, Component, renderLanes2);
           return workInProgress2.child;
         }
-        function replayFunctionComponent(current4, workInProgress2, nextProps, Component, secondArg, renderLanes2) {
+        function replayFunctionComponent(current5, workInProgress2, nextProps, Component, secondArg, renderLanes2) {
           prepareToReadContext(workInProgress2);
           hookTypesUpdateIndexDev = -1;
-          ignorePreviousDependencies = null !== current4 && current4.type !== workInProgress2.type;
+          ignorePreviousDependencies = null !== current5 && current5.type !== workInProgress2.type;
           workInProgress2.updateQueue = null;
           nextProps = renderWithHooksAgain(
             workInProgress2,
@@ -23839,16 +23839,16 @@
             nextProps,
             secondArg
           );
-          finishRenderingHooks(current4, workInProgress2);
+          finishRenderingHooks(current5, workInProgress2);
           Component = checkDidRenderIdHook();
-          if (null !== current4 && !didReceiveUpdate)
-            return bailoutHooks(current4, workInProgress2, renderLanes2), bailoutOnAlreadyFinishedWork(current4, workInProgress2, renderLanes2);
+          if (null !== current5 && !didReceiveUpdate)
+            return bailoutHooks(current5, workInProgress2, renderLanes2), bailoutOnAlreadyFinishedWork(current5, workInProgress2, renderLanes2);
           isHydrating && Component && pushMaterializedTreeId(workInProgress2);
           workInProgress2.flags |= 1;
-          reconcileChildren(current4, workInProgress2, nextProps, renderLanes2);
+          reconcileChildren(current5, workInProgress2, nextProps, renderLanes2);
           return workInProgress2.child;
         }
-        function updateClassComponent(current4, workInProgress2, Component, nextProps, renderLanes2) {
+        function updateClassComponent(current5, workInProgress2, Component, nextProps, renderLanes2) {
           switch (shouldErrorImpl(workInProgress2)) {
             case false:
               var _instance = workInProgress2.stateNode, state2 = new workInProgress2.type(
@@ -24047,7 +24047,7 @@
             "function" === typeof _instance.componentDidMount && (workInProgress2.flags |= 4194308);
             (workInProgress2.mode & 16) !== NoMode && (workInProgress2.flags |= 268435456);
             _instance = true;
-          } else if (null === current4) {
+          } else if (null === current5) {
             _instance = workInProgress2.stateNode;
             var unresolvedOldProps = workInProgress2.memoizedProps;
             lane = resolveClassComponentProps(Component, unresolvedOldProps);
@@ -24087,7 +24087,7 @@
             )) ? (foundWillUpdateName || "function" !== typeof _instance.UNSAFE_componentWillMount && "function" !== typeof _instance.componentWillMount || ("function" === typeof _instance.componentWillMount && _instance.componentWillMount(), "function" === typeof _instance.UNSAFE_componentWillMount && _instance.UNSAFE_componentWillMount()), "function" === typeof _instance.componentDidMount && (workInProgress2.flags |= 4194308), (workInProgress2.mode & 16) !== NoMode && (workInProgress2.flags |= 268435456)) : ("function" === typeof _instance.componentDidMount && (workInProgress2.flags |= 4194308), (workInProgress2.mode & 16) !== NoMode && (workInProgress2.flags |= 268435456), workInProgress2.memoizedProps = nextProps, workInProgress2.memoizedState = oldContext), _instance.props = nextProps, _instance.state = oldContext, _instance.context = state2, _instance = lane) : ("function" === typeof _instance.componentDidMount && (workInProgress2.flags |= 4194308), (workInProgress2.mode & 16) !== NoMode && (workInProgress2.flags |= 268435456), _instance = false);
           } else {
             _instance = workInProgress2.stateNode;
-            cloneUpdateQueue(current4, workInProgress2);
+            cloneUpdateQueue(current5, workInProgress2);
             state2 = workInProgress2.memoizedProps;
             foundWillUpdateName = resolveClassComponentProps(Component, state2);
             _instance.props = foundWillUpdateName;
@@ -24109,7 +24109,7 @@
             processUpdateQueue(workInProgress2, nextProps, _instance, renderLanes2);
             suspendIfUpdateReadFromEntangledAsyncAction();
             var newState = workInProgress2.memoizedState;
-            state2 !== newApiName || oldState !== newState || hasForceUpdate || null !== current4 && null !== current4.dependencies && checkIfContextChanged(current4.dependencies) ? ("function" === typeof unresolvedOldProps && (applyDerivedStateFromProps(
+            state2 !== newApiName || oldState !== newState || hasForceUpdate || null !== current5 && null !== current5.dependencies && checkIfContextChanged(current5.dependencies) ? ("function" === typeof unresolvedOldProps && (applyDerivedStateFromProps(
               workInProgress2,
               Component,
               unresolvedOldProps,
@@ -24122,14 +24122,14 @@
               oldState,
               newState,
               lane
-            ) || null !== current4 && null !== current4.dependencies && checkIfContextChanged(current4.dependencies)) ? (oldContext || "function" !== typeof _instance.UNSAFE_componentWillUpdate && "function" !== typeof _instance.componentWillUpdate || ("function" === typeof _instance.componentWillUpdate && _instance.componentWillUpdate(nextProps, newState, lane), "function" === typeof _instance.UNSAFE_componentWillUpdate && _instance.UNSAFE_componentWillUpdate(
+            ) || null !== current5 && null !== current5.dependencies && checkIfContextChanged(current5.dependencies)) ? (oldContext || "function" !== typeof _instance.UNSAFE_componentWillUpdate && "function" !== typeof _instance.componentWillUpdate || ("function" === typeof _instance.componentWillUpdate && _instance.componentWillUpdate(nextProps, newState, lane), "function" === typeof _instance.UNSAFE_componentWillUpdate && _instance.UNSAFE_componentWillUpdate(
               nextProps,
               newState,
               lane
-            )), "function" === typeof _instance.componentDidUpdate && (workInProgress2.flags |= 4), "function" === typeof _instance.getSnapshotBeforeUpdate && (workInProgress2.flags |= 1024)) : ("function" !== typeof _instance.componentDidUpdate || state2 === current4.memoizedProps && oldState === current4.memoizedState || (workInProgress2.flags |= 4), "function" !== typeof _instance.getSnapshotBeforeUpdate || state2 === current4.memoizedProps && oldState === current4.memoizedState || (workInProgress2.flags |= 1024), workInProgress2.memoizedProps = nextProps, workInProgress2.memoizedState = newState), _instance.props = nextProps, _instance.state = newState, _instance.context = lane, _instance = foundWillUpdateName) : ("function" !== typeof _instance.componentDidUpdate || state2 === current4.memoizedProps && oldState === current4.memoizedState || (workInProgress2.flags |= 4), "function" !== typeof _instance.getSnapshotBeforeUpdate || state2 === current4.memoizedProps && oldState === current4.memoizedState || (workInProgress2.flags |= 1024), _instance = false);
+            )), "function" === typeof _instance.componentDidUpdate && (workInProgress2.flags |= 4), "function" === typeof _instance.getSnapshotBeforeUpdate && (workInProgress2.flags |= 1024)) : ("function" !== typeof _instance.componentDidUpdate || state2 === current5.memoizedProps && oldState === current5.memoizedState || (workInProgress2.flags |= 4), "function" !== typeof _instance.getSnapshotBeforeUpdate || state2 === current5.memoizedProps && oldState === current5.memoizedState || (workInProgress2.flags |= 1024), workInProgress2.memoizedProps = nextProps, workInProgress2.memoizedState = newState), _instance.props = nextProps, _instance.state = newState, _instance.context = lane, _instance = foundWillUpdateName) : ("function" !== typeof _instance.componentDidUpdate || state2 === current5.memoizedProps && oldState === current5.memoizedState || (workInProgress2.flags |= 4), "function" !== typeof _instance.getSnapshotBeforeUpdate || state2 === current5.memoizedProps && oldState === current5.memoizedState || (workInProgress2.flags |= 1024), _instance = false);
           }
           lane = _instance;
-          markRef(current4, workInProgress2);
+          markRef(current5, workInProgress2);
           state2 = 0 !== (workInProgress2.flags & 128);
           if (lane || state2) {
             lane = workInProgress2.stateNode;
@@ -24145,9 +24145,9 @@
               }
             }
             workInProgress2.flags |= 1;
-            null !== current4 && state2 ? (workInProgress2.child = reconcileChildFibers(
+            null !== current5 && state2 ? (workInProgress2.child = reconcileChildFibers(
               workInProgress2,
-              current4.child,
+              current5.child,
               null,
               renderLanes2
             ), workInProgress2.child = reconcileChildFibers(
@@ -24155,12 +24155,12 @@
               null,
               Component,
               renderLanes2
-            )) : reconcileChildren(current4, workInProgress2, Component, renderLanes2);
+            )) : reconcileChildren(current5, workInProgress2, Component, renderLanes2);
             workInProgress2.memoizedState = lane.state;
-            current4 = workInProgress2.child;
+            current5 = workInProgress2.child;
           } else
-            current4 = bailoutOnAlreadyFinishedWork(
-              current4,
+            current5 = bailoutOnAlreadyFinishedWork(
+              current5,
               workInProgress2,
               renderLanes2
             );
@@ -24169,12 +24169,12 @@
             "It looks like %s is reassigning its own `this.props` while rendering. This is not supported and can lead to confusing bugs.",
             getComponentNameFromFiber(workInProgress2) || "a component"
           ), didWarnAboutReassigningProps = true);
-          return current4;
+          return current5;
         }
-        function mountHostRootWithoutHydrating(current4, workInProgress2, nextChildren, renderLanes2) {
+        function mountHostRootWithoutHydrating(current5, workInProgress2, nextChildren, renderLanes2) {
           resetHydrationState();
           workInProgress2.flags |= 256;
-          reconcileChildren(current4, workInProgress2, nextChildren, renderLanes2);
+          reconcileChildren(current5, workInProgress2, nextChildren, renderLanes2);
           return workInProgress2.child;
         }
         function validateFunctionComponentInDev(workInProgress2, Component) {
@@ -24194,24 +24194,24 @@
         function mountSuspenseOffscreenState(renderLanes2) {
           return { baseLanes: renderLanes2, cachePool: getSuspendedCache() };
         }
-        function getRemainingWorkInPrimaryTree(current4, primaryTreeDidDefer, renderLanes2) {
-          current4 = null !== current4 ? current4.childLanes & ~renderLanes2 : 0;
-          primaryTreeDidDefer && (current4 |= workInProgressDeferredLane);
-          return current4;
+        function getRemainingWorkInPrimaryTree(current5, primaryTreeDidDefer, renderLanes2) {
+          current5 = null !== current5 ? current5.childLanes & ~renderLanes2 : 0;
+          primaryTreeDidDefer && (current5 |= workInProgressDeferredLane);
+          return current5;
         }
-        function updateSuspenseComponent(current4, workInProgress2, renderLanes2) {
+        function updateSuspenseComponent(current5, workInProgress2, renderLanes2) {
           var nextProps = workInProgress2.pendingProps;
           shouldSuspendImpl(workInProgress2) && (workInProgress2.flags |= 128);
           var showFallback = false, didSuspend = 0 !== (workInProgress2.flags & 128), JSCompiler_temp;
-          (JSCompiler_temp = didSuspend) || (JSCompiler_temp = null !== current4 && null === current4.memoizedState ? false : 0 !== (suspenseStackCursor.current & ForceSuspenseFallback));
+          (JSCompiler_temp = didSuspend) || (JSCompiler_temp = null !== current5 && null === current5.memoizedState ? false : 0 !== (suspenseStackCursor.current & ForceSuspenseFallback));
           JSCompiler_temp && (showFallback = true, workInProgress2.flags &= -129);
           JSCompiler_temp = 0 !== (workInProgress2.flags & 32);
           workInProgress2.flags &= -33;
-          if (null === current4) {
+          if (null === current5) {
             if (isHydrating) {
               showFallback ? pushPrimaryTreeSuspenseHandler(workInProgress2) : reuseSuspenseHandlerOnStack(workInProgress2);
-              (current4 = nextHydratableInstance) ? (renderLanes2 = canHydrateSuspenseInstance(
-                current4,
+              (current5 = nextHydratableInstance) ? (renderLanes2 = canHydrateSuspenseInstance(
+                current5,
                 rootOrSingletonContext
               ), null !== renderLanes2 && (JSCompiler_temp = {
                 dehydrated: renderLanes2,
@@ -24220,7 +24220,7 @@
                 hydrationErrors: null
               }, workInProgress2.memoizedState = JSCompiler_temp, JSCompiler_temp = createFiberFromDehydratedFragment(renderLanes2), JSCompiler_temp.return = workInProgress2, workInProgress2.child = JSCompiler_temp, hydrationParentFiber = workInProgress2, nextHydratableInstance = null)) : renderLanes2 = null;
               if (null === renderLanes2)
-                throw warnNonHydratedInstance(workInProgress2, current4), throwOnHydrationMismatch(workInProgress2);
+                throw warnNonHydratedInstance(workInProgress2, current5), throwOnHydrationMismatch(workInProgress2);
               isSuspenseInstanceFallback(renderLanes2) ? workInProgress2.lanes = 32 : workInProgress2.lanes = 536870912;
               return null;
             }
@@ -24236,19 +24236,19 @@
                 renderLanes2,
                 null
               ), didSuspend.return = workInProgress2, nextProps.return = workInProgress2, didSuspend.sibling = nextProps, workInProgress2.child = didSuspend, nextProps = workInProgress2.child, nextProps.memoizedState = mountSuspenseOffscreenState(renderLanes2), nextProps.childLanes = getRemainingWorkInPrimaryTree(
-                current4,
+                current5,
                 JSCompiler_temp,
                 renderLanes2
               ), workInProgress2.memoizedState = SUSPENDED_MARKER, bailoutOffscreenComponent(null, nextProps);
             pushPrimaryTreeSuspenseHandler(workInProgress2);
             return mountSuspensePrimaryChildren(workInProgress2, didSuspend);
           }
-          var prevState = current4.memoizedState;
+          var prevState = current5.memoizedState;
           if (null !== prevState) {
             var _dehydrated2 = prevState.dehydrated;
             if (null !== _dehydrated2)
               return updateDehydratedSuspenseComponent(
-                current4,
+                current5,
                 workInProgress2,
                 didSuspend,
                 JSCompiler_temp,
@@ -24259,7 +24259,7 @@
               );
           }
           if (showFallback)
-            return reuseSuspenseHandlerOnStack(workInProgress2), showFallback = nextProps.fallback, didSuspend = workInProgress2.mode, prevState = current4.child, _dehydrated2 = prevState.sibling, nextProps = createWorkInProgress(prevState, {
+            return reuseSuspenseHandlerOnStack(workInProgress2), showFallback = nextProps.fallback, didSuspend = workInProgress2.mode, prevState = current5.child, _dehydrated2 = prevState.sibling, nextProps = createWorkInProgress(prevState, {
               mode: "hidden",
               children: nextProps.children
             }), nextProps.subtreeFlags = prevState.subtreeFlags & 1206910976, null !== _dehydrated2 ? showFallback = createWorkInProgress(_dehydrated2, showFallback) : (showFallback = createFiberFromFragment(
@@ -24267,25 +24267,25 @@
               didSuspend,
               renderLanes2,
               null
-            ), showFallback.flags |= 2), showFallback.return = workInProgress2, nextProps.return = workInProgress2, nextProps.sibling = showFallback, workInProgress2.child = nextProps, bailoutOffscreenComponent(null, nextProps), nextProps = workInProgress2.child, showFallback = current4.child.memoizedState, null === showFallback ? showFallback = mountSuspenseOffscreenState(renderLanes2) : (didSuspend = showFallback.cachePool, null !== didSuspend ? (prevState = isPrimaryRenderer ? CacheContext._currentValue : CacheContext._currentValue2, didSuspend = didSuspend.parent !== prevState ? { parent: prevState, pool: prevState } : didSuspend) : didSuspend = getSuspendedCache(), showFallback = {
+            ), showFallback.flags |= 2), showFallback.return = workInProgress2, nextProps.return = workInProgress2, nextProps.sibling = showFallback, workInProgress2.child = nextProps, bailoutOffscreenComponent(null, nextProps), nextProps = workInProgress2.child, showFallback = current5.child.memoizedState, null === showFallback ? showFallback = mountSuspenseOffscreenState(renderLanes2) : (didSuspend = showFallback.cachePool, null !== didSuspend ? (prevState = isPrimaryRenderer ? CacheContext._currentValue : CacheContext._currentValue2, didSuspend = didSuspend.parent !== prevState ? { parent: prevState, pool: prevState } : didSuspend) : didSuspend = getSuspendedCache(), showFallback = {
               baseLanes: showFallback.baseLanes | renderLanes2,
               cachePool: didSuspend
             }), nextProps.memoizedState = showFallback, nextProps.childLanes = getRemainingWorkInPrimaryTree(
-              current4,
+              current5,
               JSCompiler_temp,
               renderLanes2
-            ), workInProgress2.memoizedState = SUSPENDED_MARKER, bailoutOffscreenComponent(current4.child, nextProps);
-          null !== prevState && (renderLanes2 & 62914560) === renderLanes2 && 0 !== (renderLanes2 & current4.lanes) && markRenderDerivedCause(workInProgress2);
+            ), workInProgress2.memoizedState = SUSPENDED_MARKER, bailoutOffscreenComponent(current5.child, nextProps);
+          null !== prevState && (renderLanes2 & 62914560) === renderLanes2 && 0 !== (renderLanes2 & current5.lanes) && markRenderDerivedCause(workInProgress2);
           pushPrimaryTreeSuspenseHandler(workInProgress2);
-          renderLanes2 = current4.child;
-          current4 = renderLanes2.sibling;
+          renderLanes2 = current5.child;
+          current5 = renderLanes2.sibling;
           renderLanes2 = createWorkInProgress(renderLanes2, {
             mode: "visible",
             children: nextProps.children
           });
           renderLanes2.return = workInProgress2;
           renderLanes2.sibling = null;
-          null !== current4 && (JSCompiler_temp = workInProgress2.deletions, null === JSCompiler_temp ? (workInProgress2.deletions = [current4], workInProgress2.flags |= 16) : JSCompiler_temp.push(current4));
+          null !== current5 && (JSCompiler_temp = workInProgress2.deletions, null === JSCompiler_temp ? (workInProgress2.deletions = [current5], workInProgress2.flags |= 16) : JSCompiler_temp.push(current5));
           workInProgress2.child = renderLanes2;
           workInProgress2.memoizedState = null;
           return renderLanes2;
@@ -24303,26 +24303,26 @@
           offscreenProps.lanes = 0;
           return offscreenProps;
         }
-        function retrySuspenseComponentWithoutHydrating(current4, workInProgress2, renderLanes2) {
-          reconcileChildFibers(workInProgress2, current4.child, null, renderLanes2);
-          current4 = mountSuspensePrimaryChildren(
+        function retrySuspenseComponentWithoutHydrating(current5, workInProgress2, renderLanes2) {
+          reconcileChildFibers(workInProgress2, current5.child, null, renderLanes2);
+          current5 = mountSuspensePrimaryChildren(
             workInProgress2,
             workInProgress2.pendingProps.children
           );
-          current4.flags |= 2;
+          current5.flags |= 2;
           workInProgress2.memoizedState = null;
-          return current4;
+          return current5;
         }
-        function updateDehydratedSuspenseComponent(current4, workInProgress2, didSuspend, didPrimaryChildrenDefer, nextProps, suspenseInstance, suspenseState, renderLanes2) {
+        function updateDehydratedSuspenseComponent(current5, workInProgress2, didSuspend, didPrimaryChildrenDefer, nextProps, suspenseInstance, suspenseState, renderLanes2) {
           if (didSuspend) {
             if (workInProgress2.flags & 256)
               return pushPrimaryTreeSuspenseHandler(workInProgress2), workInProgress2.flags &= -257, retrySuspenseComponentWithoutHydrating(
-                current4,
+                current5,
                 workInProgress2,
                 renderLanes2
               );
             if (null !== workInProgress2.memoizedState)
-              return reuseSuspenseHandlerOnStack(workInProgress2), workInProgress2.child = current4.child, workInProgress2.flags |= 128, null;
+              return reuseSuspenseHandlerOnStack(workInProgress2), workInProgress2.child = current5.child, workInProgress2.flags |= 128, null;
             reuseSuspenseHandlerOnStack(workInProgress2);
             suspenseInstance = nextProps.fallback;
             suspenseState = workInProgress2.mode;
@@ -24341,11 +24341,11 @@
             suspenseInstance.return = workInProgress2;
             nextProps.sibling = suspenseInstance;
             workInProgress2.child = nextProps;
-            reconcileChildFibers(workInProgress2, current4.child, null, renderLanes2);
+            reconcileChildFibers(workInProgress2, current5.child, null, renderLanes2);
             nextProps = workInProgress2.child;
             nextProps.memoizedState = mountSuspenseOffscreenState(renderLanes2);
             nextProps.childLanes = getRemainingWorkInPrimaryTree(
-              current4,
+              current5,
               didPrimaryChildrenDefer,
               renderLanes2
             );
@@ -24363,16 +24363,16 @@
               source: null,
               stack: didPrimaryChildrenDefer
             }, "string" === typeof didPrimaryChildrenDefer && CapturedStacks.set(suspenseInstance, nextProps), queueHydrationError(nextProps)), retrySuspenseComponentWithoutHydrating(
-              current4,
+              current5,
               workInProgress2,
               renderLanes2
             );
-          didReceiveUpdate || propagateParentContextChanges(current4, workInProgress2, renderLanes2, false);
-          didPrimaryChildrenDefer = 0 !== (renderLanes2 & current4.childLanes);
+          didReceiveUpdate || propagateParentContextChanges(current5, workInProgress2, renderLanes2, false);
+          didPrimaryChildrenDefer = 0 !== (renderLanes2 & current5.childLanes);
           if (didReceiveUpdate || didPrimaryChildrenDefer) {
             if (null !== currentTreeHiddenStackCursor.current)
               return retrySuspenseComponentWithoutHydrating(
-                current4,
+                current5,
                 workInProgress2,
                 renderLanes2
               );
@@ -24381,18 +24381,18 @@
               didPrimaryChildrenDefer,
               renderLanes2
             ), 0 !== nextProps && nextProps !== suspenseState.retryLane))
-              throw suspenseState.retryLane = nextProps, enqueueConcurrentRenderForLane(current4, nextProps), scheduleUpdateOnFiber(didPrimaryChildrenDefer, current4, nextProps), SelectiveHydrationException;
+              throw suspenseState.retryLane = nextProps, enqueueConcurrentRenderForLane(current5, nextProps), scheduleUpdateOnFiber(didPrimaryChildrenDefer, current5, nextProps), SelectiveHydrationException;
             isSuspenseInstancePending(suspenseInstance) || renderDidSuspendDelayIfPossible();
             return retrySuspenseComponentWithoutHydrating(
-              current4,
+              current5,
               workInProgress2,
               renderLanes2
             );
           }
           if (isSuspenseInstancePending(suspenseInstance))
-            return workInProgress2.flags |= 192, workInProgress2.child = current4.child, null;
-          current4 = suspenseState.treeContext;
-          supportsHydration && (nextHydratableInstance = getFirstHydratableChildWithinSuspenseInstance(suspenseInstance), hydrationParentFiber = workInProgress2, isHydrating = true, hydrationErrors = null, didSuspendOrErrorDEV = false, hydrationDiffRootDEV = null, rootOrSingletonContext = false, null !== current4 && restoreSuspendedTreeContext(workInProgress2, current4));
+            return workInProgress2.flags |= 192, workInProgress2.child = current5.child, null;
+          current5 = suspenseState.treeContext;
+          supportsHydration && (nextHydratableInstance = getFirstHydratableChildWithinSuspenseInstance(suspenseInstance), hydrationParentFiber = workInProgress2, isHydrating = true, hydrationErrors = null, didSuspendOrErrorDEV = false, hydrationDiffRootDEV = null, rootOrSingletonContext = false, null !== current5 && restoreSuspendedTreeContext(workInProgress2, current5));
           workInProgress2 = mountSuspensePrimaryChildren(
             workInProgress2,
             nextProps.children
@@ -24439,7 +24439,7 @@
             row = nextRow;
           }
         }
-        function updateSuspenseListComponent(current4, workInProgress2, renderLanes2) {
+        function updateSuspenseListComponent(current5, workInProgress2, renderLanes2) {
           var nextProps = workInProgress2.pendingProps, revealOrder = nextProps.revealOrder, tailMode = nextProps.tail, newChildren = nextProps.children, suspenseContext = suspenseStackCursor.current;
           if (workInProgress2.flags & 128)
             return pushSuspenseListContext(workInProgress2, suspenseContext), null;
@@ -24506,27 +24506,27 @@
                 'A single row was passed to a <SuspenseList revealOrder="%s" />. This is not useful since it needs multiple rows. Did you mean to pass multiple children or an array?',
                 revealOrder
               );
-          "backwards" === revealOrder && null !== current4 ? (reverseChildren(current4), reconcileChildren(current4, workInProgress2, newChildren, renderLanes2), reverseChildren(current4)) : reconcileChildren(current4, workInProgress2, newChildren, renderLanes2);
+          "backwards" === revealOrder && null !== current5 ? (reverseChildren(current5), reconcileChildren(current5, workInProgress2, newChildren, renderLanes2), reverseChildren(current5)) : reconcileChildren(current5, workInProgress2, newChildren, renderLanes2);
           isHydrating ? (warnIfNotHydrating(), newChildren = treeForkCount) : newChildren = 0;
-          if (!nextProps && null !== current4 && 0 !== (current4.flags & 128))
-            a: for (current4 = workInProgress2.child; null !== current4; ) {
-              if (13 === current4.tag)
-                null !== current4.memoizedState && scheduleSuspenseWorkOnFiber(current4, renderLanes2, workInProgress2);
-              else if (19 === current4.tag)
-                scheduleSuspenseWorkOnFiber(current4, renderLanes2, workInProgress2);
-              else if (null !== current4.child) {
-                current4.child.return = current4;
-                current4 = current4.child;
+          if (!nextProps && null !== current5 && 0 !== (current5.flags & 128))
+            a: for (current5 = workInProgress2.child; null !== current5; ) {
+              if (13 === current5.tag)
+                null !== current5.memoizedState && scheduleSuspenseWorkOnFiber(current5, renderLanes2, workInProgress2);
+              else if (19 === current5.tag)
+                scheduleSuspenseWorkOnFiber(current5, renderLanes2, workInProgress2);
+              else if (null !== current5.child) {
+                current5.child.return = current5;
+                current5 = current5.child;
                 continue;
               }
-              if (current4 === workInProgress2) break a;
-              for (; null === current4.sibling; ) {
-                if (null === current4.return || current4.return === workInProgress2)
+              if (current5 === workInProgress2) break a;
+              for (; null === current5.sibling; ) {
+                if (null === current5.return || current5.return === workInProgress2)
                   break a;
-                current4 = current4.return;
+                current5 = current5.return;
               }
-              current4.sibling.return = current4.return;
-              current4 = current4.sibling;
+              current5.sibling.return = current5.return;
+              current5 = current5.sibling;
             }
           switch (revealOrder) {
             case "backwards":
@@ -24545,15 +24545,15 @@
               renderLanes2 = null;
               revealOrder = workInProgress2.child;
               for (workInProgress2.child = null; null !== revealOrder; ) {
-                current4 = revealOrder.alternate;
-                if (null !== current4 && null === findFirstSuspended(current4)) {
+                current5 = revealOrder.alternate;
+                if (null !== current5 && null === findFirstSuspended(current5)) {
                   workInProgress2.child = revealOrder;
                   break;
                 }
-                current4 = revealOrder.sibling;
+                current5 = revealOrder.sibling;
                 revealOrder.sibling = renderLanes2;
                 renderLanes2 = revealOrder;
-                revealOrder = current4;
+                revealOrder = current5;
               }
               initSuspenseListRenderState(
                 workInProgress2,
@@ -24589,52 +24589,52 @@
           }
           return workInProgress2.child;
         }
-        function updateContextProvider(current4, workInProgress2, renderLanes2) {
+        function updateContextProvider(current5, workInProgress2, renderLanes2) {
           var context = workInProgress2.type, newProps = workInProgress2.pendingProps, newValue = newProps.value;
           "value" in newProps || hasWarnedAboutUsingNoValuePropOnContextProvider || (hasWarnedAboutUsingNoValuePropOnContextProvider = true, console.error(
             "The `value` prop is required for the `<Context.Provider>`. Did you misspell it or forget to pass it?"
           ));
           pushProvider(workInProgress2, context, newValue);
           reconcileChildren(
-            current4,
+            current5,
             workInProgress2,
             newProps.children,
             renderLanes2
           );
           return workInProgress2.child;
         }
-        function bailoutOnAlreadyFinishedWork(current4, workInProgress2, renderLanes2) {
-          null !== current4 && (workInProgress2.dependencies = current4.dependencies);
+        function bailoutOnAlreadyFinishedWork(current5, workInProgress2, renderLanes2) {
+          null !== current5 && (workInProgress2.dependencies = current5.dependencies);
           profilerStartTime = -1;
           workInProgressRootSkippedLanes |= workInProgress2.lanes;
           if (0 === (renderLanes2 & workInProgress2.childLanes))
-            if (null !== current4) {
+            if (null !== current5) {
               if (propagateParentContextChanges(
-                current4,
+                current5,
                 workInProgress2,
                 renderLanes2,
                 false
               ), 0 === (renderLanes2 & workInProgress2.childLanes))
                 return null;
             } else return null;
-          if (null !== current4 && workInProgress2.child !== current4.child)
+          if (null !== current5 && workInProgress2.child !== current5.child)
             throw Error("Resuming work not yet implemented.");
           if (null !== workInProgress2.child) {
-            current4 = workInProgress2.child;
-            renderLanes2 = createWorkInProgress(current4, current4.pendingProps);
+            current5 = workInProgress2.child;
+            renderLanes2 = createWorkInProgress(current5, current5.pendingProps);
             workInProgress2.child = renderLanes2;
-            for (renderLanes2.return = workInProgress2; null !== current4.sibling; )
-              current4 = current4.sibling, renderLanes2 = renderLanes2.sibling = createWorkInProgress(current4, current4.pendingProps), renderLanes2.return = workInProgress2;
+            for (renderLanes2.return = workInProgress2; null !== current5.sibling; )
+              current5 = current5.sibling, renderLanes2 = renderLanes2.sibling = createWorkInProgress(current5, current5.pendingProps), renderLanes2.return = workInProgress2;
             renderLanes2.sibling = null;
           }
           return workInProgress2.child;
         }
-        function checkScheduledUpdateOrContext(current4, renderLanes2) {
-          if (0 !== (current4.lanes & renderLanes2)) return true;
-          current4 = current4.dependencies;
-          return null !== current4 && checkIfContextChanged(current4) ? true : false;
+        function checkScheduledUpdateOrContext(current5, renderLanes2) {
+          if (0 !== (current5.lanes & renderLanes2)) return true;
+          current5 = current5.dependencies;
+          return null !== current5 && checkIfContextChanged(current5) ? true : false;
         }
-        function attemptEarlyBailoutIfNoScheduledUpdate(current4, workInProgress2, renderLanes2) {
+        function attemptEarlyBailoutIfNoScheduledUpdate(current5, workInProgress2, renderLanes2) {
           switch (workInProgress2.tag) {
             case 3:
               pushHostContainer(
@@ -24644,7 +24644,7 @@
               pushProvider(
                 workInProgress2,
                 CacheContext,
-                current4.memoizedState.cache
+                current5.memoizedState.cache
               );
               resetHydrationState();
               break;
@@ -24682,7 +24682,7 @@
                 if (null !== stateNode.dehydrated)
                   return pushPrimaryTreeSuspenseHandler(workInProgress2), workInProgress2.flags |= 128, null;
                 stateNode = propagateParentContextChanges(
-                  current4,
+                  current5,
                   workInProgress2,
                   renderLanes2,
                   false
@@ -24690,31 +24690,31 @@
                 var primaryChildLanes = workInProgress2.child.childLanes;
                 if (stateNode || 0 !== (renderLanes2 & primaryChildLanes))
                   return updateSuspenseComponent(
-                    current4,
+                    current5,
                     workInProgress2,
                     renderLanes2
                   );
                 pushPrimaryTreeSuspenseHandler(workInProgress2);
-                current4 = bailoutOnAlreadyFinishedWork(
-                  current4,
+                current5 = bailoutOnAlreadyFinishedWork(
+                  current5,
                   workInProgress2,
                   renderLanes2
                 );
-                return null !== current4 ? current4.sibling : null;
+                return null !== current5 ? current5.sibling : null;
               }
               pushPrimaryTreeSuspenseHandler(workInProgress2);
               break;
             case 19:
               if (workInProgress2.flags & 128)
                 return updateSuspenseListComponent(
-                  current4,
+                  current5,
                   workInProgress2,
                   renderLanes2
                 );
-              primaryChildLanes = 0 !== (current4.flags & 128);
+              primaryChildLanes = 0 !== (current5.flags & 128);
               stateNode = 0 !== (renderLanes2 & workInProgress2.childLanes);
               stateNode || (propagateParentContextChanges(
-                current4,
+                current5,
                 workInProgress2,
                 renderLanes2,
                 false
@@ -24722,7 +24722,7 @@
               if (primaryChildLanes) {
                 if (stateNode)
                   return updateSuspenseListComponent(
-                    current4,
+                    current5,
                     workInProgress2,
                     renderLanes2
                   );
@@ -24735,7 +24735,7 @@
               else return null;
             case 22:
               return workInProgress2.lanes = 0, updateOffscreenComponent(
-                current4,
+                current5,
                 workInProgress2,
                 renderLanes2,
                 workInProgress2.pendingProps
@@ -24744,13 +24744,13 @@
               pushProvider(
                 workInProgress2,
                 CacheContext,
-                current4.memoizedState.cache
+                current5.memoizedState.cache
               );
           }
-          return bailoutOnAlreadyFinishedWork(current4, workInProgress2, renderLanes2);
+          return bailoutOnAlreadyFinishedWork(current5, workInProgress2, renderLanes2);
         }
-        function beginWork(current4, workInProgress2, renderLanes2) {
-          if (workInProgress2._debugNeedsRemount && null !== current4) {
+        function beginWork(current5, workInProgress2, renderLanes2) {
+          if (workInProgress2._debugNeedsRemount && null !== current5) {
             renderLanes2 = createFiberFromTypeAndProps(
               resolveTypeForHotReloading(workInProgress2.elementType),
               workInProgress2.key,
@@ -24763,7 +24763,7 @@
             renderLanes2._debugTask = workInProgress2._debugTask;
             var returnFiber = workInProgress2.return;
             if (null === returnFiber) throw Error("Cannot swap the root fiber.");
-            current4.alternate = null;
+            current5.alternate = null;
             workInProgress2.alternate = null;
             renderLanes2.index = workInProgress2.index;
             renderLanes2.sibling = workInProgress2.sibling;
@@ -24782,21 +24782,21 @@
               prevSibling.sibling = renderLanes2;
             }
             workInProgress2 = returnFiber.deletions;
-            null === workInProgress2 ? (returnFiber.deletions = [current4], returnFiber.flags |= 16) : workInProgress2.push(current4);
+            null === workInProgress2 ? (returnFiber.deletions = [current5], returnFiber.flags |= 16) : workInProgress2.push(current5);
             renderLanes2.flags |= 134217730;
             return renderLanes2;
           }
-          if (null !== current4)
-            if (current4.memoizedProps !== workInProgress2.pendingProps || workInProgress2.type !== current4.type)
+          if (null !== current5)
+            if (current5.memoizedProps !== workInProgress2.pendingProps || workInProgress2.type !== current5.type)
               didReceiveUpdate = true;
             else {
-              if (!checkScheduledUpdateOrContext(current4, renderLanes2) && 0 === (workInProgress2.flags & 128))
+              if (!checkScheduledUpdateOrContext(current5, renderLanes2) && 0 === (workInProgress2.flags & 128))
                 return didReceiveUpdate = false, attemptEarlyBailoutIfNoScheduledUpdate(
-                  current4,
+                  current5,
                   workInProgress2,
                   renderLanes2
                 );
-              didReceiveUpdate = 0 !== (current4.flags & 131072) ? true : false;
+              didReceiveUpdate = 0 !== (current5.flags & 131072) ? true : false;
             }
           else {
             didReceiveUpdate = false;
@@ -24807,31 +24807,31 @@
           workInProgress2.lanes = 0;
           switch (workInProgress2.tag) {
             case 16:
-              a: if (returnFiber = workInProgress2.pendingProps, current4 = resolveLazy(workInProgress2.elementType), current4 = resolveTypeForHotReloading(current4), workInProgress2.type = current4, "function" === typeof current4)
-                shouldConstruct(current4) ? (returnFiber = resolveClassComponentProps(
-                  current4,
+              a: if (returnFiber = workInProgress2.pendingProps, current5 = resolveLazy(workInProgress2.elementType), current5 = resolveTypeForHotReloading(current5), workInProgress2.type = current5, "function" === typeof current5)
+                shouldConstruct(current5) ? (returnFiber = resolveClassComponentProps(
+                  current5,
                   returnFiber
                 ), workInProgress2.tag = 1, workInProgress2 = updateClassComponent(
                   null,
                   workInProgress2,
-                  current4,
+                  current5,
                   returnFiber,
                   renderLanes2
-                )) : (workInProgress2.tag = 0, validateFunctionComponentInDev(workInProgress2, current4), workInProgress2 = updateFunctionComponent(
+                )) : (workInProgress2.tag = 0, validateFunctionComponentInDev(workInProgress2, current5), workInProgress2 = updateFunctionComponent(
                   null,
                   workInProgress2,
-                  current4,
+                  current5,
                   returnFiber,
                   renderLanes2
                 ));
               else {
-                if (void 0 !== current4 && null !== current4) {
-                  if (prevSibling = current4.$$typeof, prevSibling === REACT_FORWARD_REF_TYPE) {
+                if (void 0 !== current5 && null !== current5) {
+                  if (prevSibling = current5.$$typeof, prevSibling === REACT_FORWARD_REF_TYPE) {
                     workInProgress2.tag = 11;
                     workInProgress2 = updateForwardRef(
                       null,
                       workInProgress2,
-                      current4,
+                      current5,
                       returnFiber,
                       renderLanes2
                     );
@@ -24841,14 +24841,14 @@
                     workInProgress2 = updateMemoComponent(
                       null,
                       workInProgress2,
-                      current4,
+                      current5,
                       returnFiber,
                       renderLanes2
                     );
                     break a;
                   } else if (prevSibling === REACT_CONTEXT_TYPE) {
                     workInProgress2.tag = 10;
-                    workInProgress2.type = current4;
+                    workInProgress2.type = current5;
                     workInProgress2 = updateContextProvider(
                       null,
                       workInProgress2,
@@ -24858,16 +24858,16 @@
                   }
                 }
                 workInProgress2 = "";
-                null !== current4 && "object" === typeof current4 && current4.$$typeof === REACT_LAZY_TYPE && (workInProgress2 = " Did you wrap a component in React.lazy() more than once?");
-                current4 = getComponentNameFromType(current4) || current4;
+                null !== current5 && "object" === typeof current5 && current5.$$typeof === REACT_LAZY_TYPE && (workInProgress2 = " Did you wrap a component in React.lazy() more than once?");
+                current5 = getComponentNameFromType(current5) || current5;
                 throw Error(
-                  "Element type is invalid. Received a promise that resolves to: " + current4 + ". Lazy element type must resolve to a class or function." + workInProgress2
+                  "Element type is invalid. Received a promise that resolves to: " + current5 + ". Lazy element type must resolve to a class or function." + workInProgress2
                 );
               }
               return workInProgress2;
             case 0:
               return updateFunctionComponent(
-                current4,
+                current5,
                 workInProgress2,
                 workInProgress2.type,
                 workInProgress2.pendingProps,
@@ -24878,7 +24878,7 @@
                 returnFiber,
                 workInProgress2.pendingProps
               ), updateClassComponent(
-                current4,
+                current5,
                 workInProgress2,
                 returnFiber,
                 prevSibling,
@@ -24890,14 +24890,14 @@
                   workInProgress2,
                   workInProgress2.stateNode.containerInfo
                 );
-                if (null === current4)
+                if (null === current5)
                   throw Error(
                     "Should have a current fiber. This is a bug in React."
                   );
                 var nextProps = workInProgress2.pendingProps;
                 prevSibling = workInProgress2.memoizedState;
                 returnFiber = prevSibling.element;
-                cloneUpdateQueue(current4, workInProgress2);
+                cloneUpdateQueue(current5, workInProgress2);
                 processUpdateQueue(workInProgress2, nextProps, null, renderLanes2);
                 var nextState = workInProgress2.memoizedState;
                 nextProps = nextState.cache;
@@ -24917,7 +24917,7 @@
                     cache: nextState.cache
                   }, workInProgress2.updateQueue.baseState = prevSibling, workInProgress2.memoizedState = prevSibling, workInProgress2.flags & 256) {
                     workInProgress2 = mountHostRootWithoutHydrating(
-                      current4,
+                      current5,
                       workInProgress2,
                       nextProps,
                       renderLanes2
@@ -24932,7 +24932,7 @@
                     );
                     queueHydrationError(returnFiber);
                     workInProgress2 = mountHostRootWithoutHydrating(
-                      current4,
+                      current5,
                       workInProgress2,
                       nextProps,
                       renderLanes2
@@ -24941,25 +24941,25 @@
                   } else
                     for (supportsHydration && (nextHydratableInstance = getFirstHydratableChildWithinContainer(
                       workInProgress2.stateNode.containerInfo
-                    ), hydrationParentFiber = workInProgress2, isHydrating = true, hydrationErrors = null, didSuspendOrErrorDEV = false, hydrationDiffRootDEV = null, rootOrSingletonContext = true), current4 = mountChildFibers(
+                    ), hydrationParentFiber = workInProgress2, isHydrating = true, hydrationErrors = null, didSuspendOrErrorDEV = false, hydrationDiffRootDEV = null, rootOrSingletonContext = true), current5 = mountChildFibers(
                       workInProgress2,
                       null,
                       nextProps,
                       renderLanes2
-                    ), workInProgress2.child = current4; current4; )
-                      current4.flags = current4.flags & -3 | 134221824, current4 = current4.sibling;
+                    ), workInProgress2.child = current5; current5; )
+                      current5.flags = current5.flags & -3 | 134221824, current5 = current5.sibling;
                 else {
                   resetHydrationState();
                   if (nextProps === returnFiber) {
                     workInProgress2 = bailoutOnAlreadyFinishedWork(
-                      current4,
+                      current5,
                       workInProgress2,
                       renderLanes2
                     );
                     break a;
                   }
                   reconcileChildren(
-                    current4,
+                    current5,
                     workInProgress2,
                     nextProps,
                     renderLanes2
@@ -24970,25 +24970,25 @@
               return workInProgress2;
             case 26:
               if (supportsResources)
-                return markRef(current4, workInProgress2), null === current4 ? (current4 = getResource(
+                return markRef(current5, workInProgress2), null === current5 ? (current5 = getResource(
                   workInProgress2.type,
                   null,
                   workInProgress2.pendingProps,
                   null
-                )) ? workInProgress2.memoizedState = current4 : isHydrating || (workInProgress2.stateNode = createHoistableInstance(
+                )) ? workInProgress2.memoizedState = current5 : isHydrating || (workInProgress2.stateNode = createHoistableInstance(
                   workInProgress2.type,
                   workInProgress2.pendingProps,
                   requiredContext(rootInstanceStackCursor.current),
                   workInProgress2
                 )) : workInProgress2.memoizedState = getResource(
                   workInProgress2.type,
-                  current4.memoizedProps,
+                  current5.memoizedProps,
                   workInProgress2.pendingProps,
-                  current4.memoizedState
+                  current5.memoizedState
                 ), null;
             case 27:
               if (supportsSingletons)
-                return pushHostContext(workInProgress2), null === current4 && supportsSingletons && isHydrating && (prevSibling = requiredContext(
+                return pushHostContext(workInProgress2), null === current5 && supportsSingletons && isHydrating && (prevSibling = requiredContext(
                   rootInstanceStackCursor.current
                 ), returnFiber = getHostContext(), prevSibling = workInProgress2.stateNode = resolveSingletonInstance(
                   workInProgress2.type,
@@ -25006,13 +25006,13 @@
                   prevSibling,
                   nextHydratableInstance
                 )), reconcileChildren(
-                  current4,
+                  current5,
                   workInProgress2,
                   workInProgress2.pendingProps.children,
                   renderLanes2
-                ), markRef(current4, workInProgress2), null === current4 && (workInProgress2.flags |= 4194304), workInProgress2.child;
+                ), markRef(current5, workInProgress2), null === current5 && (workInProgress2.flags |= 4194304), workInProgress2.child;
             case 5:
-              return null === current4 && isHydrating && (nextProps = getHostContext(), returnFiber = validateHydratableInstance(
+              return null === current5 && isHydrating && (nextProps = getHostContext(), returnFiber = validateHydratableInstance(
                 workInProgress2.type,
                 workInProgress2.pendingProps,
                 nextProps
@@ -25026,73 +25026,73 @@
                 workInProgress2.type,
                 workInProgress2.pendingProps,
                 nextProps
-              ), null !== nextProps && (buildHydrationDiffNode(workInProgress2, 0).serverProps = nextProps)), hydrationParentFiber = workInProgress2, nextHydratableInstance = getFirstHydratableChild(nextState), rootOrSingletonContext = false, nextProps = true) : nextProps = false, nextState = !nextProps), nextState && (returnFiber && warnNonHydratedInstance(workInProgress2, prevSibling), throwOnHydrationMismatch(workInProgress2))), pushHostContext(workInProgress2), prevSibling = workInProgress2.type, nextProps = workInProgress2.pendingProps, nextState = null !== current4 ? current4.memoizedProps : null, returnFiber = nextProps.children, shouldSetTextContent(prevSibling, nextProps) ? returnFiber = null : null !== nextState && shouldSetTextContent(prevSibling, nextState) && (workInProgress2.flags |= 32), null !== workInProgress2.memoizedState && (prevSibling = renderWithHooks(
-                current4,
+              ), null !== nextProps && (buildHydrationDiffNode(workInProgress2, 0).serverProps = nextProps)), hydrationParentFiber = workInProgress2, nextHydratableInstance = getFirstHydratableChild(nextState), rootOrSingletonContext = false, nextProps = true) : nextProps = false, nextState = !nextProps), nextState && (returnFiber && warnNonHydratedInstance(workInProgress2, prevSibling), throwOnHydrationMismatch(workInProgress2))), pushHostContext(workInProgress2), prevSibling = workInProgress2.type, nextProps = workInProgress2.pendingProps, nextState = null !== current5 ? current5.memoizedProps : null, returnFiber = nextProps.children, shouldSetTextContent(prevSibling, nextProps) ? returnFiber = null : null !== nextState && shouldSetTextContent(prevSibling, nextState) && (workInProgress2.flags |= 32), null !== workInProgress2.memoizedState && (prevSibling = renderWithHooks(
+                current5,
                 workInProgress2,
                 TransitionAwareHostComponent,
                 null,
                 null,
                 renderLanes2
-              ), isPrimaryRenderer ? HostTransitionContext._currentValue = prevSibling : HostTransitionContext._currentValue2 = prevSibling), markRef(current4, workInProgress2), reconcileChildren(
-                current4,
+              ), isPrimaryRenderer ? HostTransitionContext._currentValue = prevSibling : HostTransitionContext._currentValue2 = prevSibling), markRef(current5, workInProgress2), reconcileChildren(
+                current5,
                 workInProgress2,
                 returnFiber,
                 renderLanes2
               ), workInProgress2.child;
             case 6:
-              return null === current4 && isHydrating && (current4 = workInProgress2.pendingProps, renderLanes2 = getHostContext(), current4 = validateHydratableTextInstance(current4, renderLanes2), renderLanes2 = nextHydratableInstance, (returnFiber = !renderLanes2) || (returnFiber = canHydrateTextInstance(
+              return null === current5 && isHydrating && (current5 = workInProgress2.pendingProps, renderLanes2 = getHostContext(), current5 = validateHydratableTextInstance(current5, renderLanes2), renderLanes2 = nextHydratableInstance, (returnFiber = !renderLanes2) || (returnFiber = canHydrateTextInstance(
                 renderLanes2,
                 workInProgress2.pendingProps,
                 rootOrSingletonContext
-              ), null !== returnFiber ? (workInProgress2.stateNode = returnFiber, hydrationParentFiber = workInProgress2, nextHydratableInstance = null, returnFiber = true) : returnFiber = false, returnFiber = !returnFiber), returnFiber && (current4 && warnNonHydratedInstance(workInProgress2, renderLanes2), throwOnHydrationMismatch(workInProgress2))), null;
+              ), null !== returnFiber ? (workInProgress2.stateNode = returnFiber, hydrationParentFiber = workInProgress2, nextHydratableInstance = null, returnFiber = true) : returnFiber = false, returnFiber = !returnFiber), returnFiber && (current5 && warnNonHydratedInstance(workInProgress2, renderLanes2), throwOnHydrationMismatch(workInProgress2))), null;
             case 13:
-              return updateSuspenseComponent(current4, workInProgress2, renderLanes2);
+              return updateSuspenseComponent(current5, workInProgress2, renderLanes2);
             case 4:
               return pushHostContainer(
                 workInProgress2,
                 workInProgress2.stateNode.containerInfo
-              ), returnFiber = workInProgress2.pendingProps, null === current4 ? workInProgress2.child = reconcileChildFibers(
+              ), returnFiber = workInProgress2.pendingProps, null === current5 ? workInProgress2.child = reconcileChildFibers(
                 workInProgress2,
                 null,
                 returnFiber,
                 renderLanes2
               ) : reconcileChildren(
-                current4,
+                current5,
                 workInProgress2,
                 returnFiber,
                 renderLanes2
               ), workInProgress2.child;
             case 11:
               return updateForwardRef(
-                current4,
+                current5,
                 workInProgress2,
                 workInProgress2.type,
                 workInProgress2.pendingProps,
                 renderLanes2
               );
             case 7:
-              return returnFiber = workInProgress2.pendingProps, markRef(current4, workInProgress2), reconcileChildren(
-                current4,
+              return returnFiber = workInProgress2.pendingProps, markRef(current5, workInProgress2), reconcileChildren(
+                current5,
                 workInProgress2,
                 returnFiber,
                 renderLanes2
               ), workInProgress2.child;
             case 8:
               return reconcileChildren(
-                current4,
+                current5,
                 workInProgress2,
                 workInProgress2.pendingProps.children,
                 renderLanes2
               ), workInProgress2.child;
             case 12:
               return workInProgress2.flags |= 4, workInProgress2.flags |= 2048, returnFiber = workInProgress2.stateNode, returnFiber.effectDuration = -0, returnFiber.passiveEffectDuration = -0, reconcileChildren(
-                current4,
+                current5,
                 workInProgress2,
                 workInProgress2.pendingProps.children,
                 renderLanes2
               ), workInProgress2.child;
             case 10:
-              return updateContextProvider(current4, workInProgress2, renderLanes2);
+              return updateContextProvider(current5, workInProgress2, renderLanes2);
             case 9:
               return prevSibling = workInProgress2.type._context, returnFiber = workInProgress2.pendingProps.children, "function" !== typeof returnFiber && console.error(
                 "A context consumer was rendered with multiple children, or a child that isn't a function. A context consumer expects a single child that is a function. If you did pass a function, make sure there is no trailing or leading whitespace around it."
@@ -25101,14 +25101,14 @@
                 prevSibling,
                 void 0
               ), workInProgress2.flags |= 1, reconcileChildren(
-                current4,
+                current5,
                 workInProgress2,
                 returnFiber,
                 renderLanes2
               ), workInProgress2.child;
             case 14:
               return updateMemoComponent(
-                current4,
+                current5,
                 workInProgress2,
                 workInProgress2.type,
                 workInProgress2.pendingProps,
@@ -25116,7 +25116,7 @@
               );
             case 15:
               return updateSimpleMemoComponent(
-                current4,
+                current5,
                 workInProgress2,
                 workInProgress2.type,
                 workInProgress2.pendingProps,
@@ -25124,24 +25124,24 @@
               );
             case 19:
               return updateSuspenseListComponent(
-                current4,
+                current5,
                 workInProgress2,
                 renderLanes2
               );
             case 31:
-              return updateActivityComponent(current4, workInProgress2, renderLanes2);
+              return updateActivityComponent(current5, workInProgress2, renderLanes2);
             case 22:
               return updateOffscreenComponent(
-                current4,
+                current5,
                 workInProgress2,
                 renderLanes2,
                 workInProgress2.pendingProps
               );
             case 24:
-              return prepareToReadContext(workInProgress2), returnFiber = readContext(CacheContext), null === current4 ? (prevSibling = peekCacheFromPool(), null === prevSibling && (prevSibling = workInProgressRoot, nextProps = createCache(), prevSibling.pooledCache = nextProps, retainCache(nextProps), null !== nextProps && (prevSibling.pooledCacheLanes |= renderLanes2), prevSibling = nextProps), workInProgress2.memoizedState = {
+              return prepareToReadContext(workInProgress2), returnFiber = readContext(CacheContext), null === current5 ? (prevSibling = peekCacheFromPool(), null === prevSibling && (prevSibling = workInProgressRoot, nextProps = createCache(), prevSibling.pooledCache = nextProps, retainCache(nextProps), null !== nextProps && (prevSibling.pooledCacheLanes |= renderLanes2), prevSibling = nextProps), workInProgress2.memoizedState = {
                 parent: returnFiber,
                 cache: prevSibling
-              }, initializeUpdateQueue(workInProgress2), pushProvider(workInProgress2, CacheContext, prevSibling)) : (0 !== (current4.lanes & renderLanes2) && (cloneUpdateQueue(current4, workInProgress2), processUpdateQueue(workInProgress2, null, null, renderLanes2), suspendIfUpdateReadFromEntangledAsyncAction()), prevSibling = current4.memoizedState, nextProps = workInProgress2.memoizedState, prevSibling.parent !== returnFiber ? (prevSibling = {
+              }, initializeUpdateQueue(workInProgress2), pushProvider(workInProgress2, CacheContext, prevSibling)) : (0 !== (current5.lanes & renderLanes2) && (cloneUpdateQueue(current5, workInProgress2), processUpdateQueue(workInProgress2, null, null, renderLanes2), suspendIfUpdateReadFromEntangledAsyncAction()), prevSibling = current5.memoizedState, nextProps = workInProgress2.memoizedState, prevSibling.parent !== returnFiber ? (prevSibling = {
                 parent: returnFiber,
                 cache: returnFiber
               }, workInProgress2.memoizedState = prevSibling, 0 === workInProgress2.lanes && (workInProgress2.memoizedState = workInProgress2.updateQueue.baseState = prevSibling), pushProvider(workInProgress2, CacheContext, returnFiber)) : (returnFiber = nextProps.cache, pushProvider(workInProgress2, CacheContext, returnFiber), returnFiber !== prevSibling.cache && propagateContextChanges(
@@ -25150,7 +25150,7 @@
                 renderLanes2,
                 true
               ))), reconcileChildren(
-                current4,
+                current5,
                 workInProgress2,
                 workInProgress2.pendingProps.children,
                 renderLanes2
@@ -25161,14 +25161,14 @@
                 paired: null,
                 clones: null,
                 ref: null
-              }), returnFiber = workInProgress2.pendingProps, null != returnFiber.name && "auto" !== returnFiber.name ? workInProgress2.flags |= null === current4 ? 18882560 : 18874368 : isHydrating && pushMaterializedTreeId(workInProgress2), void 0 !== returnFiber.className && (prevSibling = "string" === typeof returnFiber.className ? JSON.stringify(returnFiber.className) : "{...}", didWarnAboutClassNameOnViewTransition[prevSibling] || (didWarnAboutClassNameOnViewTransition[prevSibling] = true, console.error(
+              }), returnFiber = workInProgress2.pendingProps, null != returnFiber.name && "auto" !== returnFiber.name ? workInProgress2.flags |= null === current5 ? 18882560 : 18874368 : isHydrating && pushMaterializedTreeId(workInProgress2), void 0 !== returnFiber.className && (prevSibling = "string" === typeof returnFiber.className ? JSON.stringify(returnFiber.className) : "{...}", didWarnAboutClassNameOnViewTransition[prevSibling] || (didWarnAboutClassNameOnViewTransition[prevSibling] = true, console.error(
                 `<ViewTransition> doesn't accept a "className" prop. It has been renamed to "default".
 -   <ViewTransition className=%s>
 +   <ViewTransition default=%s>`,
                 prevSibling,
                 prevSibling
-              ))), null !== current4 && current4.memoizedProps.name !== returnFiber.name ? workInProgress2.flags |= 4194816 : markRef(current4, workInProgress2), reconcileChildren(
-                current4,
+              ))), null !== current5 && current5.memoizedProps.name !== returnFiber.name ? workInProgress2.flags |= 4194816 : markRef(current5, workInProgress2), reconcileChildren(
+                current5,
                 workInProgress2,
                 returnFiber.children,
                 renderLanes2
@@ -25186,13 +25186,13 @@
         function markCloned(workInProgress2) {
           supportsPersistence && (workInProgress2.flags |= 8);
         }
-        function doesRequireClone(current4, completedWork) {
-          if (null !== current4 && current4.child === completedWork.child) return false;
+        function doesRequireClone(current5, completedWork) {
+          if (null !== current5 && current5.child === completedWork.child) return false;
           if (0 !== (completedWork.flags & 16)) return true;
-          for (current4 = completedWork.child; null !== current4; ) {
-            if (0 !== (current4.flags & 8218) || 0 !== (current4.subtreeFlags & 8218))
+          for (current5 = completedWork.child; null !== current5; ) {
+            if (0 !== (current5.flags & 8218) || 0 !== (current5.subtreeFlags & 8218))
               return true;
-            current4 = current4.sibling;
+            current5 = current5.sibling;
           }
           return false;
         }
@@ -25286,29 +25286,29 @@
             }
           return hasOffscreenComponentChild;
         }
-        function updateHostContainer(current4, workInProgress2) {
-          if (supportsPersistence && doesRequireClone(current4, workInProgress2)) {
-            current4 = workInProgress2.stateNode;
-            var container = current4.containerInfo, newChildSet = createContainerChildSet();
+        function updateHostContainer(current5, workInProgress2) {
+          if (supportsPersistence && doesRequireClone(current5, workInProgress2)) {
+            current5 = workInProgress2.stateNode;
+            var container = current5.containerInfo, newChildSet = createContainerChildSet();
             appendAllChildrenToContainer(newChildSet, workInProgress2, false, false);
-            current4.pendingChildren = newChildSet;
+            current5.pendingChildren = newChildSet;
             markUpdate(workInProgress2);
             finalizeContainerChildren(container, newChildSet);
           }
         }
-        function updateHostComponent(current4, workInProgress2, type, newProps) {
+        function updateHostComponent(current5, workInProgress2, type, newProps) {
           if (supportsMutation)
-            current4.memoizedProps !== newProps && markUpdate(workInProgress2);
+            current5.memoizedProps !== newProps && markUpdate(workInProgress2);
           else if (supportsPersistence) {
-            var currentInstance = current4.stateNode, _oldProps = current4.memoizedProps;
-            if ((current4 = doesRequireClone(current4, workInProgress2)) || _oldProps !== newProps) {
+            var currentInstance = current5.stateNode, _oldProps = current5.memoizedProps;
+            if ((current5 = doesRequireClone(current5, workInProgress2)) || _oldProps !== newProps) {
               var currentHostContext = getHostContext();
               _oldProps = cloneInstance(
                 currentInstance,
                 type,
                 _oldProps,
                 newProps,
-                !current4,
+                !current5,
                 null
               );
               _oldProps === currentInstance ? workInProgress2.stateNode = currentInstance : (markCloned(workInProgress2), finalizeInitialChildren(
@@ -25316,7 +25316,7 @@
                 type,
                 newProps,
                 currentHostContext
-              ) && markUpdate(workInProgress2), workInProgress2.stateNode = _oldProps, current4 && appendAllChildren(_oldProps, workInProgress2, false, false));
+              ) && markUpdate(workInProgress2), workInProgress2.stateNode = _oldProps, current5 && appendAllChildren(_oldProps, workInProgress2, false, false));
             } else workInProgress2.stateNode = currentInstance;
           }
         }
@@ -25383,7 +25383,7 @@
           completedWork.childLanes = newChildLanes;
           return didBailout;
         }
-        function completeWork(current4, workInProgress2, renderLanes2) {
+        function completeWork(current5, workInProgress2, renderLanes2) {
           var newProps = workInProgress2.pendingProps;
           popTreeContext(workInProgress2);
           switch (workInProgress2.tag) {
@@ -25402,20 +25402,20 @@
             case 3:
               renderLanes2 = workInProgress2.stateNode;
               newProps = null;
-              null !== current4 && (newProps = current4.memoizedState.cache);
+              null !== current5 && (newProps = current5.memoizedState.cache);
               workInProgress2.memoizedState.cache !== newProps && (workInProgress2.flags |= 2048);
               popProvider(CacheContext, workInProgress2);
               popHostContainer(workInProgress2);
               renderLanes2.pendingContext && (renderLanes2.context = renderLanes2.pendingContext, renderLanes2.pendingContext = null);
-              if (null === current4 || null === current4.child)
-                popHydrationState(workInProgress2) ? (emitPendingHydrationWarnings(), markUpdate(workInProgress2)) : null === current4 || current4.memoizedState.isDehydrated && 0 === (workInProgress2.flags & 256) || (workInProgress2.flags |= 1024, upgradeHydrationErrorsToRecoverable());
-              updateHostContainer(current4, workInProgress2);
+              if (null === current5 || null === current5.child)
+                popHydrationState(workInProgress2) ? (emitPendingHydrationWarnings(), markUpdate(workInProgress2)) : null === current5 || current5.memoizedState.isDehydrated && 0 === (workInProgress2.flags & 256) || (workInProgress2.flags |= 1024, upgradeHydrationErrorsToRecoverable());
+              updateHostContainer(current5, workInProgress2);
               bubbleProperties(workInProgress2);
               return null;
             case 26:
               if (supportsResources) {
                 var type = workInProgress2.type, nextResource = workInProgress2.memoizedState;
-                null === current4 ? (markUpdate(workInProgress2), null !== nextResource ? (bubbleProperties(workInProgress2), preloadResourceAndSuspendIfNeeded(
+                null === current5 ? (markUpdate(workInProgress2), null !== nextResource ? (bubbleProperties(workInProgress2), preloadResourceAndSuspendIfNeeded(
                   workInProgress2,
                   nextResource
                 )) : (bubbleProperties(workInProgress2), preloadInstanceAndSuspendIfNeeded(
@@ -25424,11 +25424,11 @@
                   null,
                   newProps,
                   renderLanes2
-                ))) : nextResource ? nextResource !== current4.memoizedState ? (markUpdate(workInProgress2), bubbleProperties(workInProgress2), preloadResourceAndSuspendIfNeeded(
+                ))) : nextResource ? nextResource !== current5.memoizedState ? (markUpdate(workInProgress2), bubbleProperties(workInProgress2), preloadResourceAndSuspendIfNeeded(
                   workInProgress2,
                   nextResource
-                )) : (bubbleProperties(workInProgress2), workInProgress2.flags &= -16777217) : (nextResource = current4.memoizedProps, supportsMutation ? nextResource !== newProps && markUpdate(workInProgress2) : updateHostComponent(
-                  current4,
+                )) : (bubbleProperties(workInProgress2), workInProgress2.flags &= -16777217) : (nextResource = current5.memoizedProps, supportsMutation ? nextResource !== newProps && markUpdate(workInProgress2) : updateHostComponent(
+                  current5,
                   workInProgress2,
                   type,
                   newProps
@@ -25446,8 +25446,8 @@
                 popHostContext(workInProgress2);
                 renderLanes2 = requiredContext(rootInstanceStackCursor.current);
                 type = workInProgress2.type;
-                if (null !== current4 && null != workInProgress2.stateNode)
-                  supportsMutation ? current4.memoizedProps !== newProps && markUpdate(workInProgress2) : updateHostComponent(current4, workInProgress2, type, newProps);
+                if (null !== current5 && null != workInProgress2.stateNode)
+                  supportsMutation ? current5.memoizedProps !== newProps && markUpdate(workInProgress2) : updateHostComponent(current5, workInProgress2, type, newProps);
                 else {
                   if (!newProps) {
                     if (null === workInProgress2.stateNode)
@@ -25458,14 +25458,14 @@
                     workInProgress2.subtreeFlags &= -33554433;
                     return null;
                   }
-                  current4 = getHostContext();
-                  popHydrationState(workInProgress2) ? prepareToHydrateHostInstance(workInProgress2, current4) : (current4 = resolveSingletonInstance(
+                  current5 = getHostContext();
+                  popHydrationState(workInProgress2) ? prepareToHydrateHostInstance(workInProgress2, current5) : (current5 = resolveSingletonInstance(
                     type,
                     newProps,
                     renderLanes2,
-                    current4,
+                    current5,
                     true
-                  ), workInProgress2.stateNode = current4, markUpdate(workInProgress2));
+                  ), workInProgress2.stateNode = current5, markUpdate(workInProgress2));
                 }
                 bubbleProperties(workInProgress2);
                 workInProgress2.subtreeFlags &= -33554433;
@@ -25474,8 +25474,8 @@
             case 5:
               popHostContext(workInProgress2);
               type = workInProgress2.type;
-              if (null !== current4 && null != workInProgress2.stateNode)
-                updateHostComponent(current4, workInProgress2, type, newProps);
+              if (null !== current5 && null != workInProgress2.stateNode)
+                updateHostComponent(current5, workInProgress2, type, newProps);
               else {
                 if (!newProps) {
                   if (null === workInProgress2.stateNode)
@@ -25521,34 +25521,34 @@
               preloadInstanceAndSuspendIfNeeded(
                 workInProgress2,
                 workInProgress2.type,
-                null === current4 ? null : current4.memoizedProps,
+                null === current5 ? null : current5.memoizedProps,
                 workInProgress2.pendingProps,
                 renderLanes2
               );
               return null;
             case 6:
-              if (current4 && null != workInProgress2.stateNode)
-                renderLanes2 = current4.memoizedProps, supportsMutation ? renderLanes2 !== newProps && markUpdate(workInProgress2) : supportsPersistence && (renderLanes2 !== newProps ? (current4 = requiredContext(
+              if (current5 && null != workInProgress2.stateNode)
+                renderLanes2 = current5.memoizedProps, supportsMutation ? renderLanes2 !== newProps && markUpdate(workInProgress2) : supportsPersistence && (renderLanes2 !== newProps ? (current5 = requiredContext(
                   rootInstanceStackCursor.current
                 ), renderLanes2 = getHostContext(), markCloned(workInProgress2), workInProgress2.stateNode = createTextInstance(
                   newProps,
-                  current4,
+                  current5,
                   renderLanes2,
                   workInProgress2
-                )) : workInProgress2.stateNode = current4.stateNode);
+                )) : workInProgress2.stateNode = current5.stateNode);
               else {
                 if ("string" !== typeof newProps && null === workInProgress2.stateNode)
                   throw Error(
                     "We must have new props for new mounts. This error is likely caused by a bug in React. Please file an issue."
                   );
-                current4 = requiredContext(rootInstanceStackCursor.current);
+                current5 = requiredContext(rootInstanceStackCursor.current);
                 renderLanes2 = getHostContext();
                 if (popHydrationState(workInProgress2)) {
                   if (!supportsHydration)
                     throw Error(
                       "Expected prepareToHydrateHostTextInstance() to never be called. This error is likely caused by a bug in React. Please file an issue."
                     );
-                  current4 = workInProgress2.stateNode;
+                  current5 = workInProgress2.stateNode;
                   renderLanes2 = workInProgress2.memoizedProps;
                   type = !didSuspendOrErrorDEV;
                   newProps = null;
@@ -25557,7 +25557,7 @@
                     switch (nextResource.tag) {
                       case 3:
                         type && (type = diffHydratedTextForDevWarnings(
-                          current4,
+                          current5,
                           renderLanes2,
                           newProps
                         ), null !== type && (buildHydrationDiffNode(workInProgress2, 0).serverProps = type));
@@ -25565,7 +25565,7 @@
                       case 27:
                       case 5:
                         newProps = nextResource.memoizedProps, type && (type = diffHydratedTextForDevWarnings(
-                          current4,
+                          current5,
                           renderLanes2,
                           newProps
                         ), null !== type && (buildHydrationDiffNode(
@@ -25574,7 +25574,7 @@
                         ).serverProps = type));
                     }
                   hydrateTextInstance(
-                    current4,
+                    current5,
                     renderLanes2,
                     workInProgress2,
                     newProps
@@ -25582,7 +25582,7 @@
                 } else
                   markCloned(workInProgress2), workInProgress2.stateNode = createTextInstance(
                     newProps,
-                    current4,
+                    current5,
                     renderLanes2,
                     workInProgress2
                   );
@@ -25591,10 +25591,10 @@
               return null;
             case 31:
               renderLanes2 = workInProgress2.memoizedState;
-              if (null === current4 || null !== current4.memoizedState) {
+              if (null === current5 || null !== current5.memoizedState) {
                 newProps = popHydrationState(workInProgress2);
                 if (null !== renderLanes2) {
-                  if (null === current4) {
+                  if (null === current5) {
                     if (!newProps)
                       throw Error(
                         "A dehydrated suspense component was completed without a hydrated node. This is probably a bug in React."
@@ -25603,21 +25603,21 @@
                       throw Error(
                         "Expected prepareToHydrateHostActivityInstance() to never be called. This error is likely caused by a bug in React. Please file an issue."
                       );
-                    current4 = workInProgress2.memoizedState;
-                    current4 = null !== current4 ? current4.dehydrated : null;
-                    if (!current4)
+                    current5 = workInProgress2.memoizedState;
+                    current5 = null !== current5 ? current5.dehydrated : null;
+                    if (!current5)
                       throw Error(
                         "Expected to have a hydrated activity instance. This error is likely caused by a bug in React. Please file an issue."
                       );
-                    hydrateActivityInstance(current4, workInProgress2);
+                    hydrateActivityInstance(current5, workInProgress2);
                     bubbleProperties(workInProgress2);
-                    (workInProgress2.mode & 2) !== NoMode && null !== renderLanes2 && (current4 = workInProgress2.child, null !== current4 && (workInProgress2.treeBaseDuration -= current4.treeBaseDuration));
+                    (workInProgress2.mode & 2) !== NoMode && null !== renderLanes2 && (current5 = workInProgress2.child, null !== current5 && (workInProgress2.treeBaseDuration -= current5.treeBaseDuration));
                   } else
-                    emitPendingHydrationWarnings(), resetHydrationState(), 0 === (workInProgress2.flags & 128) && (renderLanes2 = workInProgress2.memoizedState = null), workInProgress2.flags |= 4, bubbleProperties(workInProgress2), (workInProgress2.mode & 2) !== NoMode && null !== renderLanes2 && (current4 = workInProgress2.child, null !== current4 && (workInProgress2.treeBaseDuration -= current4.treeBaseDuration));
-                  current4 = false;
+                    emitPendingHydrationWarnings(), resetHydrationState(), 0 === (workInProgress2.flags & 128) && (renderLanes2 = workInProgress2.memoizedState = null), workInProgress2.flags |= 4, bubbleProperties(workInProgress2), (workInProgress2.mode & 2) !== NoMode && null !== renderLanes2 && (current5 = workInProgress2.child, null !== current5 && (workInProgress2.treeBaseDuration -= current5.treeBaseDuration));
+                  current5 = false;
                 } else
-                  renderLanes2 = upgradeHydrationErrorsToRecoverable(), null !== current4 && null !== current4.memoizedState && (current4.memoizedState.hydrationErrors = renderLanes2), current4 = true;
-                if (!current4) {
+                  renderLanes2 = upgradeHydrationErrorsToRecoverable(), null !== current5 && null !== current5.memoizedState && (current5.memoizedState.hydrationErrors = renderLanes2), current5 = true;
+                if (!current5) {
                   if (workInProgress2.flags & 256)
                     return popSuspenseHandler(workInProgress2), workInProgress2;
                   popSuspenseHandler(workInProgress2);
@@ -25632,11 +25632,11 @@
               return null;
             case 13:
               newProps = workInProgress2.memoizedState;
-              if (null === current4 || null !== current4.memoizedState && null !== current4.memoizedState.dehydrated) {
+              if (null === current5 || null !== current5.memoizedState && null !== current5.memoizedState.dehydrated) {
                 type = newProps;
                 nextResource = popHydrationState(workInProgress2);
                 if (null !== type && null !== type.dehydrated) {
-                  if (null === current4) {
+                  if (null === current5) {
                     if (!nextResource)
                       throw Error(
                         "A dehydrated suspense component was completed without a hydrated node. This is probably a bug in React."
@@ -25658,7 +25658,7 @@
                     emitPendingHydrationWarnings(), resetHydrationState(), 0 === (workInProgress2.flags & 128) && (type = workInProgress2.memoizedState = null), workInProgress2.flags |= 4, bubbleProperties(workInProgress2), (workInProgress2.mode & 2) !== NoMode && null !== type && (type = workInProgress2.child, null !== type && (workInProgress2.treeBaseDuration -= type.treeBaseDuration));
                   type = false;
                 } else
-                  type = upgradeHydrationErrorsToRecoverable(), null !== current4 && null !== current4.memoizedState && (current4.memoizedState.hydrationErrors = type), type = true;
+                  type = upgradeHydrationErrorsToRecoverable(), null !== current5 && null !== current5.memoizedState && (current5.memoizedState.hydrationErrors = type), type = true;
                 if (!type) {
                   if (workInProgress2.flags & 256)
                     return popSuspenseHandler(workInProgress2), workInProgress2;
@@ -25670,15 +25670,15 @@
               if (0 !== (workInProgress2.flags & 128))
                 return workInProgress2.lanes = renderLanes2, (workInProgress2.mode & 2) !== NoMode && transferActualDuration(workInProgress2), workInProgress2;
               renderLanes2 = null !== newProps;
-              current4 = null !== current4 && null !== current4.memoizedState;
+              current5 = null !== current5 && null !== current5.memoizedState;
               renderLanes2 && (newProps = workInProgress2.child, type = null, null !== newProps.alternate && null !== newProps.alternate.memoizedState && null !== newProps.alternate.memoizedState.cachePool && (type = newProps.alternate.memoizedState.cachePool.pool), nextResource = null, null !== newProps.memoizedState && null !== newProps.memoizedState.cachePool && (nextResource = newProps.memoizedState.cachePool.pool), nextResource !== type && (newProps.flags |= 2048));
-              renderLanes2 !== current4 && renderLanes2 && (workInProgress2.child.flags |= 8192);
+              renderLanes2 !== current5 && renderLanes2 && (workInProgress2.child.flags |= 8192);
               scheduleRetryEffect(workInProgress2, workInProgress2.updateQueue);
               bubbleProperties(workInProgress2);
-              (workInProgress2.mode & 2) !== NoMode && renderLanes2 && (current4 = workInProgress2.child, null !== current4 && (workInProgress2.treeBaseDuration -= current4.treeBaseDuration));
+              (workInProgress2.mode & 2) !== NoMode && renderLanes2 && (current5 = workInProgress2.child, null !== current5 && (workInProgress2.treeBaseDuration -= current5.treeBaseDuration));
               return null;
             case 4:
-              return popHostContainer(workInProgress2), updateHostContainer(current4, workInProgress2), null === current4 && preparePortalMount(workInProgress2.stateNode.containerInfo), workInProgress2.flags |= 67108864, bubbleProperties(workInProgress2), null;
+              return popHostContainer(workInProgress2), updateHostContainer(current5, workInProgress2), null === current5 && preparePortalMount(workInProgress2.stateNode.containerInfo), workInProgress2.flags |= 67108864, bubbleProperties(workInProgress2), null;
             case 10:
               return popProvider(workInProgress2.type, workInProgress2), bubbleProperties(workInProgress2), null;
             case 19:
@@ -25690,19 +25690,19 @@
               if (null === nextResource)
                 if (type) cutOffTailIfNeeded(newProps, false);
                 else {
-                  if (workInProgressRootExitStatus !== RootInProgress || null !== current4 && 0 !== (current4.flags & 128))
-                    for (current4 = workInProgress2.child; null !== current4; ) {
-                      nextResource = findFirstSuspended(current4);
+                  if (workInProgressRootExitStatus !== RootInProgress || null !== current5 && 0 !== (current5.flags & 128))
+                    for (current5 = workInProgress2.child; null !== current5; ) {
+                      nextResource = findFirstSuspended(current5);
                       if (null !== nextResource) {
                         workInProgress2.flags |= 128;
                         cutOffTailIfNeeded(newProps, false);
-                        current4 = nextResource.updateQueue;
-                        workInProgress2.updateQueue = current4;
-                        scheduleRetryEffect(workInProgress2, current4);
+                        current5 = nextResource.updateQueue;
+                        workInProgress2.updateQueue = current5;
+                        scheduleRetryEffect(workInProgress2, current5);
                         workInProgress2.subtreeFlags = 0;
-                        current4 = renderLanes2;
+                        current5 = renderLanes2;
                         for (renderLanes2 = workInProgress2.child; null !== renderLanes2; )
-                          resetWorkInProgress(renderLanes2, current4), renderLanes2 = renderLanes2.sibling;
+                          resetWorkInProgress(renderLanes2, current5), renderLanes2 = renderLanes2.sibling;
                         pushSuspenseListContext(
                           workInProgress2,
                           suspenseStackCursor.current & SubtreeSuspenseContextMask | ForceSuspenseFallback
@@ -25710,23 +25710,23 @@
                         isHydrating && pushTreeFork(workInProgress2, newProps.treeForkCount);
                         return workInProgress2.child;
                       }
-                      current4 = current4.sibling;
+                      current5 = current5.sibling;
                     }
                   null !== newProps.tail && now$1() > workInProgressRootRenderTargetTime && (workInProgress2.flags |= 128, type = true, cutOffTailIfNeeded(newProps, false), workInProgress2.lanes = 4194304);
                 }
               else {
                 if (!type)
-                  if (current4 = findFirstSuspended(nextResource), null !== current4) {
-                    if (workInProgress2.flags |= 128, type = true, current4 = current4.updateQueue, workInProgress2.updateQueue = current4, scheduleRetryEffect(workInProgress2, current4), cutOffTailIfNeeded(newProps, true), null === newProps.tail && "collapsed" !== newProps.tailMode && "visible" !== newProps.tailMode && !nextResource.alternate && !isHydrating)
+                  if (current5 = findFirstSuspended(nextResource), null !== current5) {
+                    if (workInProgress2.flags |= 128, type = true, current5 = current5.updateQueue, workInProgress2.updateQueue = current5, scheduleRetryEffect(workInProgress2, current5), cutOffTailIfNeeded(newProps, true), null === newProps.tail && "collapsed" !== newProps.tailMode && "visible" !== newProps.tailMode && !nextResource.alternate && !isHydrating)
                       return bubbleProperties(workInProgress2), null;
                   } else
                     2 * now$1() - newProps.renderingStartTime > workInProgressRootRenderTargetTime && 536870912 !== renderLanes2 && (workInProgress2.flags |= 128, type = true, cutOffTailIfNeeded(newProps, false), workInProgress2.lanes = 4194304);
-                newProps.isBackwards ? (nextResource.sibling = workInProgress2.child, workInProgress2.child = nextResource) : (current4 = newProps.last, null !== current4 ? current4.sibling = nextResource : workInProgress2.child = nextResource, newProps.last = nextResource);
+                newProps.isBackwards ? (nextResource.sibling = workInProgress2.child, workInProgress2.child = nextResource) : (current5 = newProps.last, null !== current5 ? current5.sibling = nextResource : workInProgress2.child = nextResource, newProps.last = nextResource);
               }
               if (null !== newProps.tail) {
-                current4 = newProps.tail;
+                current5 = newProps.tail;
                 a: {
-                  for (renderLanes2 = current4; null !== renderLanes2; ) {
+                  for (renderLanes2 = current5; null !== renderLanes2; ) {
                     if (null !== renderLanes2.alternate) {
                       renderLanes2 = false;
                       break a;
@@ -25735,10 +25735,10 @@
                   }
                   renderLanes2 = true;
                 }
-                newProps.rendering = current4;
-                newProps.tail = current4.sibling;
+                newProps.rendering = current5;
+                newProps.tail = current5.sibling;
                 newProps.renderingStartTime = now$1();
-                current4.sibling = null;
+                current5.sibling = null;
                 nextResource = suspenseStackCursor.current;
                 nextResource = type ? nextResource & SubtreeSuspenseContextMask | ForceSuspenseFallback : nextResource & SubtreeSuspenseContextMask;
                 "visible" === newProps.tailMode || "collapsed" === newProps.tailMode || !renderLanes2 || isHydrating ? pushSuspenseListContext(workInProgress2, nextResource) : (renderLanes2 = nextResource, push(
@@ -25747,15 +25747,15 @@
                   workInProgress2
                 ), push(suspenseStackCursor, renderLanes2, workInProgress2), null === shellBoundary && (shellBoundary = workInProgress2));
                 isHydrating && pushTreeFork(workInProgress2, newProps.treeForkCount);
-                return current4;
+                return current5;
               }
               bubbleProperties(workInProgress2);
               return null;
             case 22:
             case 23:
-              return popSuspenseHandler(workInProgress2), popHiddenContext(workInProgress2), newProps = null !== workInProgress2.memoizedState, null !== current4 ? null !== current4.memoizedState !== newProps && (workInProgress2.flags |= 8192) : newProps && (workInProgress2.flags |= 8192), newProps ? 0 !== (renderLanes2 & 536870912) && 0 === (workInProgress2.flags & 128) && (bubbleProperties(workInProgress2), workInProgress2.subtreeFlags & 6 && (workInProgress2.flags |= 8192)) : bubbleProperties(workInProgress2), renderLanes2 = workInProgress2.updateQueue, null !== renderLanes2 && scheduleRetryEffect(workInProgress2, renderLanes2.retryQueue), renderLanes2 = null, null !== current4 && null !== current4.memoizedState && null !== current4.memoizedState.cachePool && (renderLanes2 = current4.memoizedState.cachePool.pool), newProps = null, null !== workInProgress2.memoizedState && null !== workInProgress2.memoizedState.cachePool && (newProps = workInProgress2.memoizedState.cachePool.pool), newProps !== renderLanes2 && (workInProgress2.flags |= 2048), null !== current4 && pop(resumedCache, workInProgress2), null;
+              return popSuspenseHandler(workInProgress2), popHiddenContext(workInProgress2), newProps = null !== workInProgress2.memoizedState, null !== current5 ? null !== current5.memoizedState !== newProps && (workInProgress2.flags |= 8192) : newProps && (workInProgress2.flags |= 8192), newProps ? 0 !== (renderLanes2 & 536870912) && 0 === (workInProgress2.flags & 128) && (bubbleProperties(workInProgress2), workInProgress2.subtreeFlags & 6 && (workInProgress2.flags |= 8192)) : bubbleProperties(workInProgress2), renderLanes2 = workInProgress2.updateQueue, null !== renderLanes2 && scheduleRetryEffect(workInProgress2, renderLanes2.retryQueue), renderLanes2 = null, null !== current5 && null !== current5.memoizedState && null !== current5.memoizedState.cachePool && (renderLanes2 = current5.memoizedState.cachePool.pool), newProps = null, null !== workInProgress2.memoizedState && null !== workInProgress2.memoizedState.cachePool && (newProps = workInProgress2.memoizedState.cachePool.pool), newProps !== renderLanes2 && (workInProgress2.flags |= 2048), null !== current5 && pop(resumedCache, workInProgress2), null;
             case 24:
-              return renderLanes2 = null, null !== current4 && (renderLanes2 = current4.memoizedState.cache), workInProgress2.memoizedState.cache !== renderLanes2 && (workInProgress2.flags |= 2048), popProvider(CacheContext, workInProgress2), bubbleProperties(workInProgress2), null;
+              return renderLanes2 = null, null !== current5 && (renderLanes2 = current5.memoizedState.cache), workInProgress2.memoizedState.cache !== renderLanes2 && (workInProgress2.flags |= 2048), popProvider(CacheContext, workInProgress2), bubbleProperties(workInProgress2), null;
             case 25:
               return null;
             case 30:
@@ -25765,13 +25765,13 @@
             "Unknown unit of work tag (" + workInProgress2.tag + "). This error is likely caused by a bug in React. Please file an issue."
           );
         }
-        function unwindWork(current4, workInProgress2) {
+        function unwindWork(current5, workInProgress2) {
           popTreeContext(workInProgress2);
           switch (workInProgress2.tag) {
             case 1:
-              return current4 = workInProgress2.flags, current4 & 65536 ? (workInProgress2.flags = current4 & -65537 | 128, (workInProgress2.mode & 2) !== NoMode && transferActualDuration(workInProgress2), workInProgress2) : null;
+              return current5 = workInProgress2.flags, current5 & 65536 ? (workInProgress2.flags = current5 & -65537 | 128, (workInProgress2.mode & 2) !== NoMode && transferActualDuration(workInProgress2), workInProgress2) : null;
             case 3:
-              return popProvider(CacheContext, workInProgress2), popHostContainer(workInProgress2), current4 = workInProgress2.flags, 0 !== (current4 & 65536) && 0 === (current4 & 128) ? (workInProgress2.flags = current4 & -65537 | 128, workInProgress2) : null;
+              return popProvider(CacheContext, workInProgress2), popHostContainer(workInProgress2), current5 = workInProgress2.flags, 0 !== (current5 & 65536) && 0 === (current5 & 128) ? (workInProgress2.flags = current5 & -65537 | 128, workInProgress2) : null;
             case 26:
             case 27:
             case 5:
@@ -25785,29 +25785,29 @@
                   );
                 resetHydrationState();
               }
-              current4 = workInProgress2.flags;
-              return current4 & 65536 ? (workInProgress2.flags = current4 & -65537 | 128, (workInProgress2.mode & 2) !== NoMode && transferActualDuration(workInProgress2), workInProgress2) : null;
+              current5 = workInProgress2.flags;
+              return current5 & 65536 ? (workInProgress2.flags = current5 & -65537 | 128, (workInProgress2.mode & 2) !== NoMode && transferActualDuration(workInProgress2), workInProgress2) : null;
             case 13:
               popSuspenseHandler(workInProgress2);
-              current4 = workInProgress2.memoizedState;
-              if (null !== current4 && null !== current4.dehydrated) {
+              current5 = workInProgress2.memoizedState;
+              if (null !== current5 && null !== current5.dehydrated) {
                 if (null === workInProgress2.alternate)
                   throw Error(
                     "Threw in newly mounted dehydrated component. This is likely a bug in React. Please file an issue."
                   );
                 resetHydrationState();
               }
-              current4 = workInProgress2.flags;
-              return current4 & 65536 ? (workInProgress2.flags = current4 & -65537 | 128, (workInProgress2.mode & 2) !== NoMode && transferActualDuration(workInProgress2), workInProgress2) : null;
+              current5 = workInProgress2.flags;
+              return current5 & 65536 ? (workInProgress2.flags = current5 & -65537 | 128, (workInProgress2.mode & 2) !== NoMode && transferActualDuration(workInProgress2), workInProgress2) : null;
             case 19:
-              return popSuspenseListContext(workInProgress2), current4 = workInProgress2.flags, current4 & 65536 ? (workInProgress2.flags = current4 & -65537 | 128, current4 = workInProgress2.memoizedState, null !== current4 && (current4.rendering = null, current4.tail = null), workInProgress2.flags |= 4, workInProgress2) : null;
+              return popSuspenseListContext(workInProgress2), current5 = workInProgress2.flags, current5 & 65536 ? (workInProgress2.flags = current5 & -65537 | 128, current5 = workInProgress2.memoizedState, null !== current5 && (current5.rendering = null, current5.tail = null), workInProgress2.flags |= 4, workInProgress2) : null;
             case 4:
               return popHostContainer(workInProgress2), null;
             case 10:
               return popProvider(workInProgress2.type, workInProgress2), null;
             case 22:
             case 23:
-              return popSuspenseHandler(workInProgress2), popHiddenContext(workInProgress2), null !== current4 && pop(resumedCache, workInProgress2), current4 = workInProgress2.flags, current4 & 65536 ? (workInProgress2.flags = current4 & -65537 | 128, (workInProgress2.mode & 2) !== NoMode && transferActualDuration(workInProgress2), workInProgress2) : null;
+              return popSuspenseHandler(workInProgress2), popHiddenContext(workInProgress2), null !== current5 && pop(resumedCache, workInProgress2), current5 = workInProgress2.flags, current5 & 65536 ? (workInProgress2.flags = current5 & -65537 | 128, (workInProgress2.mode & 2) !== NoMode && transferActualDuration(workInProgress2), workInProgress2) : null;
             case 24:
               return popProvider(CacheContext, workInProgress2), null;
             case 25:
@@ -25816,7 +25816,7 @@
               return null;
           }
         }
-        function unwindInterruptedWork(current4, interruptedWork) {
+        function unwindInterruptedWork(current5, interruptedWork) {
           popTreeContext(interruptedWork);
           switch (interruptedWork.tag) {
             case 3:
@@ -25847,14 +25847,14 @@
             case 23:
               popSuspenseHandler(interruptedWork);
               popHiddenContext(interruptedWork);
-              null !== current4 && pop(resumedCache, interruptedWork);
+              null !== current5 && pop(resumedCache, interruptedWork);
               break;
             case 24:
               popProvider(CacheContext, interruptedWork);
           }
         }
-        function shouldProfile(current4) {
-          return (current4.mode & 2) !== NoMode;
+        function shouldProfile(current5) {
+          return (current5.mode & 2) !== NoMode;
         }
         function commitHookLayoutEffects(finishedWork, hookFlags) {
           shouldProfile(finishedWork) ? (startEffectTimer(), commitHookEffectListMount(hookFlags, finishedWork), recordEffectDuration()) : commitHookEffectListMount(hookFlags, finishedWork);
@@ -25970,13 +25970,13 @@
         function callGetSnapshotBeforeUpdates(instance, prevProps, prevState) {
           return instance.getSnapshotBeforeUpdate(prevProps, prevState);
         }
-        function commitClassSnapshot(finishedWork, current4) {
-          var prevProps = current4.memoizedProps, prevState = current4.memoizedState;
-          current4 = finishedWork.stateNode;
-          finishedWork.type.defaultProps || "ref" in finishedWork.memoizedProps || didWarnAboutReassigningProps || (current4.props !== finishedWork.memoizedProps && console.error(
+        function commitClassSnapshot(finishedWork, current5) {
+          var prevProps = current5.memoizedProps, prevState = current5.memoizedState;
+          current5 = finishedWork.stateNode;
+          finishedWork.type.defaultProps || "ref" in finishedWork.memoizedProps || didWarnAboutReassigningProps || (current5.props !== finishedWork.memoizedProps && console.error(
             "Expected %s props to match memoized props before getSnapshotBeforeUpdate. This might either be because of a bug in React, or because a component reassigns its own `this.props`. Please file an issue.",
             getComponentNameFromFiber(finishedWork) || "instance"
-          ), current4.state !== finishedWork.memoizedState && console.error(
+          ), current5.state !== finishedWork.memoizedState && console.error(
             "Expected %s state to match memoized state before getSnapshotBeforeUpdate. This might either be because of a bug in React, or because a component reassigns its own `this.state`. Please file an issue.",
             getComponentNameFromFiber(finishedWork) || "instance"
           ));
@@ -25988,7 +25988,7 @@
             var snapshot = runWithFiberInDEV(
               finishedWork,
               callGetSnapshotBeforeUpdates,
-              current4,
+              current5,
               resolvedPrevProps,
               prevState
             );
@@ -25999,27 +25999,27 @@
                 getComponentNameFromFiber(finishedWork)
               );
             }));
-            current4.__reactInternalSnapshotBeforeUpdate = snapshot;
+            current5.__reactInternalSnapshotBeforeUpdate = snapshot;
           } catch (error) {
             captureCommitPhaseError(finishedWork, finishedWork.return, error);
           }
         }
-        function safelyCallComponentWillUnmount(current4, nearestMountedAncestor, instance) {
+        function safelyCallComponentWillUnmount(current5, nearestMountedAncestor, instance) {
           instance.props = resolveClassComponentProps(
-            current4.type,
-            current4.memoizedProps
+            current5.type,
+            current5.memoizedProps
           );
-          instance.state = current4.memoizedState;
-          shouldProfile(current4) ? (startEffectTimer(), runWithFiberInDEV(
-            current4,
+          instance.state = current5.memoizedState;
+          shouldProfile(current5) ? (startEffectTimer(), runWithFiberInDEV(
+            current5,
             callComponentWillUnmountInDEV,
-            current4,
+            current5,
             nearestMountedAncestor,
             instance
           ), recordEffectDuration()) : runWithFiberInDEV(
-            current4,
+            current5,
             callComponentWillUnmountInDEV,
-            current4,
+            current5,
             nearestMountedAncestor,
             instance
           );
@@ -26065,68 +26065,68 @@
               ), ref.current = instanceToUse;
           }
         }
-        function safelyAttachRef(current4, nearestMountedAncestor) {
+        function safelyAttachRef(current5, nearestMountedAncestor) {
           try {
-            runWithFiberInDEV(current4, commitAttachRef, current4);
+            runWithFiberInDEV(current5, commitAttachRef, current5);
           } catch (error) {
-            captureCommitPhaseError(current4, nearestMountedAncestor, error);
+            captureCommitPhaseError(current5, nearestMountedAncestor, error);
           }
         }
-        function safelyDetachRef(current4, nearestMountedAncestor) {
-          var ref = current4.ref, refCleanup = current4.refCleanup;
+        function safelyDetachRef(current5, nearestMountedAncestor) {
+          var ref = current5.ref, refCleanup = current5.refCleanup;
           if (null !== ref)
             if ("function" === typeof refCleanup)
               try {
-                if (shouldProfile(current4))
+                if (shouldProfile(current5))
                   try {
-                    startEffectTimer(), runWithFiberInDEV(current4, refCleanup);
+                    startEffectTimer(), runWithFiberInDEV(current5, refCleanup);
                   } finally {
-                    recordEffectDuration(current4);
+                    recordEffectDuration(current5);
                   }
-                else runWithFiberInDEV(current4, refCleanup);
+                else runWithFiberInDEV(current5, refCleanup);
               } catch (error) {
-                captureCommitPhaseError(current4, nearestMountedAncestor, error);
+                captureCommitPhaseError(current5, nearestMountedAncestor, error);
               } finally {
-                current4.refCleanup = null, current4 = current4.alternate, null != current4 && (current4.refCleanup = null);
+                current5.refCleanup = null, current5 = current5.alternate, null != current5 && (current5.refCleanup = null);
               }
             else if ("function" === typeof ref)
               try {
-                if (shouldProfile(current4))
+                if (shouldProfile(current5))
                   try {
-                    startEffectTimer(), runWithFiberInDEV(current4, ref, null);
+                    startEffectTimer(), runWithFiberInDEV(current5, ref, null);
                   } finally {
-                    recordEffectDuration(current4);
+                    recordEffectDuration(current5);
                   }
-                else runWithFiberInDEV(current4, ref, null);
+                else runWithFiberInDEV(current5, ref, null);
               } catch (error$3) {
-                captureCommitPhaseError(current4, nearestMountedAncestor, error$3);
+                captureCommitPhaseError(current5, nearestMountedAncestor, error$3);
               }
             else ref.current = null;
         }
-        function commitProfiler(finishedWork, current4, commitStartTime2, effectDuration) {
+        function commitProfiler(finishedWork, current5, commitStartTime2, effectDuration) {
           var _finishedWork$memoize = finishedWork.memoizedProps, id = _finishedWork$memoize.id, onCommit = _finishedWork$memoize.onCommit;
           _finishedWork$memoize = _finishedWork$memoize.onRender;
-          current4 = null === current4 ? "mount" : "update";
-          currentUpdateIsNested && (current4 = "nested-update");
+          current5 = null === current5 ? "mount" : "update";
+          currentUpdateIsNested && (current5 = "nested-update");
           "function" === typeof _finishedWork$memoize && _finishedWork$memoize(
             id,
-            current4,
+            current5,
             finishedWork.actualDuration,
             finishedWork.treeBaseDuration,
             finishedWork.actualStartTime,
             commitStartTime2
           );
-          "function" === typeof onCommit && onCommit(id, current4, effectDuration, commitStartTime2);
+          "function" === typeof onCommit && onCommit(id, current5, effectDuration, commitStartTime2);
         }
-        function commitProfilerPostCommitImpl(finishedWork, current4, commitStartTime2, passiveEffectDuration) {
+        function commitProfilerPostCommitImpl(finishedWork, current5, commitStartTime2, passiveEffectDuration) {
           var _finishedWork$memoize2 = finishedWork.memoizedProps;
           finishedWork = _finishedWork$memoize2.id;
           _finishedWork$memoize2 = _finishedWork$memoize2.onPostCommit;
-          current4 = null === current4 ? "mount" : "update";
-          currentUpdateIsNested && (current4 = "nested-update");
+          current5 = null === current5 ? "mount" : "update";
+          currentUpdateIsNested && (current5 = "nested-update");
           "function" === typeof _finishedWork$memoize2 && _finishedWork$memoize2(
             finishedWork,
-            current4,
+            current5,
             passiveEffectDuration,
             commitStartTime2
           );
@@ -26661,8 +26661,8 @@
             void 0 === existing || existing !== fiber && existing !== fiber.alternate || mountedNamedViewTransitions.delete(name);
           }
         }
-        function isHydratingParent(current4, finishedWork) {
-          return 31 === finishedWork.tag ? (finishedWork = finishedWork.memoizedState, null !== current4.memoizedState && null === finishedWork) : 13 === finishedWork.tag ? (current4 = current4.memoizedState, finishedWork = finishedWork.memoizedState, null !== current4 && null !== current4.dehydrated && (null === finishedWork || null === finishedWork.dehydrated)) : 3 === finishedWork.tag ? current4.memoizedState.isDehydrated && 0 === (finishedWork.flags & 256) : false;
+        function isHydratingParent(current5, finishedWork) {
+          return 31 === finishedWork.tag ? (finishedWork = finishedWork.memoizedState, null !== current5.memoizedState && null === finishedWork) : 13 === finishedWork.tag ? (current5 = current5.memoizedState, finishedWork = finishedWork.memoizedState, null !== current5 && null !== current5.dehydrated && (null === finishedWork || null === finishedWork.dehydrated)) : 3 === finishedWork.tag ? current5.memoizedState.isDehydrated && 0 === (finishedWork.flags & 256) : false;
         }
         function commitBeforeMutationEffects(root2, firstChild, committedLanes) {
           prepareForCommit(root2.containerInfo);
@@ -26698,14 +26698,14 @@
         }
         function commitBeforeMutationEffects_complete(isViewTransitionEligible$jscomp$0) {
           for (; null !== nextEffect; ) {
-            var fiber = nextEffect, finishedWork = fiber, isViewTransitionEligible = isViewTransitionEligible$jscomp$0, current4 = finishedWork.alternate, flags = finishedWork.flags;
+            var fiber = nextEffect, finishedWork = fiber, isViewTransitionEligible = isViewTransitionEligible$jscomp$0, current5 = finishedWork.alternate, flags = finishedWork.flags;
             switch (finishedWork.tag) {
               case 0:
               case 11:
               case 15:
                 break;
               case 1:
-                0 !== (flags & 1024) && null !== current4 && commitClassSnapshot(finishedWork, current4);
+                0 !== (flags & 1024) && null !== current5 && commitClassSnapshot(finishedWork, current5);
                 break;
               case 3:
                 0 !== (flags & 1024) && supportsMutation && clearContainer(finishedWork.stateNode.containerInfo);
@@ -26718,16 +26718,16 @@
               case 17:
                 break;
               case 30:
-                isViewTransitionEligible && null !== current4 && (isViewTransitionEligible = current4, current4 = finishedWork, finishedWork = getViewTransitionName(
+                isViewTransitionEligible && null !== current5 && (isViewTransitionEligible = current5, current5 = finishedWork, finishedWork = getViewTransitionName(
                   isViewTransitionEligible.memoizedProps,
                   isViewTransitionEligible.stateNode
-                ), current4 = current4.memoizedProps, current4 = getViewTransitionClassName(
-                  current4.default,
-                  current4.update
-                ), "none" !== current4 && applyViewTransitionToHostInstances(
+                ), current5 = current5.memoizedProps, current5 = getViewTransitionClassName(
+                  current5.default,
+                  current5.update
+                ), "none" !== current5 && applyViewTransitionToHostInstances(
                   isViewTransitionEligible,
                   finishedWork,
-                  current4,
+                  current5,
                   isViewTransitionEligible.memoizedState = [],
                   true
                 ));
@@ -26747,7 +26747,7 @@
             nextEffect = fiber.return;
           }
         }
-        function commitLayoutEffectOnFiber(finishedRoot, current4, finishedWork) {
+        function commitLayoutEffectOnFiber(finishedRoot, current5, finishedWork) {
           var prevEffectStart = pushComponentEffectStart(), prevEffectDuration = pushComponentEffectDuration(), prevEffectErrors = pushComponentEffectErrors(), prevEffectDidSpawnUpdate = pushComponentEffectDidSpawnUpdate(), flags = finishedWork.flags;
           switch (finishedWork.tag) {
             case 0:
@@ -26759,7 +26759,7 @@
             case 1:
               recursivelyTraverseLayoutEffects(finishedRoot, finishedWork);
               if (flags & 4)
-                if (finishedRoot = finishedWork.stateNode, null === current4)
+                if (finishedRoot = finishedWork.stateNode, null === current5)
                   finishedWork.type.defaultProps || "ref" in finishedWork.memoizedProps || didWarnAboutReassigningProps || (finishedRoot.props !== finishedWork.memoizedProps && console.error(
                     "Expected %s props to match memoized props before componentDidMount. This might either be because of a bug in React, or because a component reassigns its own `this.props`. Please file an issue.",
                     getComponentNameFromFiber(finishedWork) || "instance"
@@ -26780,9 +26780,9 @@
                 else {
                   var prevProps = resolveClassComponentProps(
                     finishedWork.type,
-                    current4.memoizedProps
+                    current5.memoizedProps
                   );
-                  current4 = current4.memoizedState;
+                  current5 = current5.memoizedState;
                   finishedWork.type.defaultProps || "ref" in finishedWork.memoizedProps || didWarnAboutReassigningProps || (finishedRoot.props !== finishedWork.memoizedProps && console.error(
                     "Expected %s props to match memoized props before componentDidUpdate. This might either be because of a bug in React, or because a component reassigns its own `this.props`. Please file an issue.",
                     getComponentNameFromFiber(finishedWork) || "instance"
@@ -26796,7 +26796,7 @@
                     finishedWork,
                     finishedRoot,
                     prevProps,
-                    current4,
+                    current5,
                     finishedRoot.__reactInternalSnapshotBeforeUpdate
                   ), recordEffectDuration()) : runWithFiberInDEV(
                     finishedWork,
@@ -26804,7 +26804,7 @@
                     finishedWork,
                     finishedRoot,
                     prevProps,
-                    current4,
+                    current5,
                     finishedRoot.__reactInternalSnapshotBeforeUpdate
                   );
                 }
@@ -26812,7 +26812,7 @@
               flags & 512 && safelyAttachRef(finishedWork, finishedWork.return);
               break;
             case 3:
-              current4 = pushNestedEffectDurations();
+              current5 = pushNestedEffectDurations();
               recursivelyTraverseLayoutEffects(finishedRoot, finishedWork);
               if (flags & 64 && (flags = finishedWork.updateQueue, null !== flags)) {
                 prevProps = null;
@@ -26836,18 +26836,18 @@
                   captureCommitPhaseError(finishedWork, finishedWork.return, error);
                 }
               }
-              finishedRoot.effectDuration += popNestedEffectDurations(current4);
+              finishedRoot.effectDuration += popNestedEffectDurations(current5);
               break;
             case 27:
-              supportsSingletons && null === current4 && flags & 4 && commitHostSingletonAcquisition(finishedWork);
+              supportsSingletons && null === current5 && flags & 4 && commitHostSingletonAcquisition(finishedWork);
             case 26:
             case 5:
               recursivelyTraverseLayoutEffects(finishedRoot, finishedWork);
-              if (null === current4) {
+              if (null === current5) {
                 if (flags & 4) commitHostMount(finishedWork);
                 else if (flags & 64) {
                   finishedRoot = finishedWork.type;
-                  current4 = finishedWork.memoizedProps;
+                  current5 = finishedWork.memoizedProps;
                   prevProps = finishedWork.stateNode;
                   try {
                     runWithFiberInDEV(
@@ -26855,7 +26855,7 @@
                       commitHydratedInstance,
                       prevProps,
                       finishedRoot,
-                      current4,
+                      current5,
                       finishedWork
                     );
                   } catch (error) {
@@ -26880,7 +26880,7 @@
                     finishedWork,
                     commitProfiler,
                     finishedWork,
-                    current4,
+                    current5,
                     commitStartTime,
                     finishedRoot.effectDuration
                   );
@@ -26904,8 +26904,8 @@
             case 22:
               flags = null !== finishedWork.memoizedState || offscreenSubtreeIsHidden;
               if (!flags) {
-                var newOffscreenSubtreeWasHidden = null !== current4 && null !== current4.memoizedState || offscreenSubtreeWasHidden;
-                current4 = offscreenSubtreeIsHidden;
+                var newOffscreenSubtreeWasHidden = null !== current5 && null !== current5.memoizedState || offscreenSubtreeWasHidden;
+                current5 = offscreenSubtreeIsHidden;
                 prevProps = offscreenSubtreeWasHidden;
                 offscreenSubtreeIsHidden = flags;
                 (offscreenSubtreeWasHidden = newOffscreenSubtreeWasHidden) && !prevProps ? (flags = supportsSingletons ? IncludeHostSingletons : NoLayoutEffectTraversalFlags, 0 !== (finishedWork.subtreeFlags & 8772) && (flags |= IncludeWorkInProgressEffects), recursivelyTraverseReappearLayoutEffects(
@@ -26917,7 +26917,7 @@
                   componentEffectStartTime,
                   componentEffectEndTime
                 )) : recursivelyTraverseLayoutEffects(finishedRoot, finishedWork);
-                offscreenSubtreeIsHidden = current4;
+                offscreenSubtreeIsHidden = current5;
                 offscreenSubtreeWasHidden = prevProps;
               }
               break;
@@ -27366,15 +27366,15 @@
               commitMutationEffectsOnFiber(parentFiber, root$jscomp$0, lanes), parentFiber = parentFiber.sibling;
         }
         function commitMutationEffectsOnFiber(finishedWork, root2, lanes) {
-          var prevEffectStart = pushComponentEffectStart(), prevEffectDuration = pushComponentEffectDuration(), prevEffectErrors = pushComponentEffectErrors(), prevEffectDidSpawnUpdate = pushComponentEffectDidSpawnUpdate(), current4 = finishedWork.alternate, flags = finishedWork.flags;
+          var prevEffectStart = pushComponentEffectStart(), prevEffectDuration = pushComponentEffectDuration(), prevEffectErrors = pushComponentEffectErrors(), prevEffectDidSpawnUpdate = pushComponentEffectDidSpawnUpdate(), current5 = finishedWork.alternate, flags = finishedWork.flags;
           switch (finishedWork.tag) {
             case 0:
             case 11:
             case 14:
             case 15:
-              if (flags & 4 && (current4 = finishedWork.updateQueue, current4 = null !== current4 ? current4.events : null, null !== current4))
-                for (var ii = 0; ii < current4.length; ii++) {
-                  var _eventPayloads$ii2 = current4[ii];
+              if (flags & 4 && (current5 = finishedWork.updateQueue, current5 = null !== current5 ? current5.events : null, null !== current5))
+                for (var ii = 0; ii < current5.length; ii++) {
+                  var _eventPayloads$ii2 = current5[ii];
                   _eventPayloads$ii2.ref.impl = _eventPayloads$ii2.nextImpl;
                 }
               recursivelyTraverseMutationEffects(root2, finishedWork, lanes);
@@ -27392,7 +27392,7 @@
             case 1:
               recursivelyTraverseMutationEffects(root2, finishedWork, lanes);
               commitReconciliationEffects(finishedWork);
-              flags & 512 && (offscreenSubtreeWasHidden || null === current4 || safelyDetachRef(current4, current4.return));
+              flags & 512 && (offscreenSubtreeWasHidden || null === current5 || safelyDetachRef(current5, current5.return));
               flags & 64 && offscreenSubtreeIsHidden && (root2 = finishedWork.updateQueue, null !== root2 && (flags = root2.callbacks, null !== flags && (lanes = root2.shared.hiddenCallbacks, root2.shared.hiddenCallbacks = null === lanes ? flags : lanes.concat(flags))));
               break;
             case 26:
@@ -27400,8 +27400,8 @@
                 ii = currentHoistableRoot;
                 recursivelyTraverseMutationEffects(root2, finishedWork, lanes);
                 commitReconciliationEffects(finishedWork);
-                flags & 512 && (offscreenSubtreeWasHidden || null === current4 || safelyDetachRef(current4, current4.return));
-                flags & 4 && (lanes = null !== current4 ? current4.memoizedState : null, flags = finishedWork.memoizedState, null === current4 ? null === flags ? null === finishedWork.stateNode ? finishedWork.stateNode = offscreenSubtreeIsHidden ? createHoistableInstance(
+                flags & 512 && (offscreenSubtreeWasHidden || null === current5 || safelyDetachRef(current5, current5.return));
+                flags & 4 && (lanes = null !== current5 ? current5.memoizedState : null, flags = finishedWork.memoizedState, null === current5 ? null === flags ? null === finishedWork.stateNode ? finishedWork.stateNode = offscreenSubtreeIsHidden ? createHoistableInstance(
                   finishedWork.type,
                   finishedWork.memoizedProps,
                   root2.containerInfo,
@@ -27419,14 +27419,14 @@
                   ii,
                   flags,
                   finishedWork.memoizedProps
-                ) : lanes !== flags ? (null === lanes ? (root2 = current4.stateNode, null === root2 || offscreenSubtreeWasHidden || unmountHoistable(root2)) : releaseResource(lanes), null === flags ? offscreenSubtreeIsHidden || mountHoistable(
+                ) : lanes !== flags ? (null === lanes ? (root2 = current5.stateNode, null === root2 || offscreenSubtreeWasHidden || unmountHoistable(root2)) : releaseResource(lanes), null === flags ? offscreenSubtreeIsHidden || mountHoistable(
                   ii,
                   finishedWork.type,
                   finishedWork.stateNode
                 ) : acquireResource(ii, flags, finishedWork.memoizedProps)) : null === flags && null !== finishedWork.stateNode && commitHostUpdate(
                   finishedWork,
                   finishedWork.memoizedProps,
-                  current4.memoizedProps
+                  current5.memoizedProps
                 ));
                 break;
               }
@@ -27434,11 +27434,11 @@
               if (supportsSingletons) {
                 recursivelyTraverseMutationEffects(root2, finishedWork, lanes);
                 commitReconciliationEffects(finishedWork);
-                flags & 512 && (offscreenSubtreeWasHidden || null === current4 || safelyDetachRef(current4, current4.return));
-                null !== current4 && flags & 4 && commitHostUpdate(
+                flags & 512 && (offscreenSubtreeWasHidden || null === current5 || safelyDetachRef(current5, current5.return));
+                null !== current5 && flags & 4 && commitHostUpdate(
                   finishedWork,
                   finishedWork.memoizedProps,
-                  current4.memoizedProps
+                  current5.memoizedProps
                 );
                 break;
               }
@@ -27448,7 +27448,7 @@
               recursivelyTraverseMutationEffects(root2, finishedWork, lanes);
               offscreenDirectParentIsHidden = ii;
               commitReconciliationEffects(finishedWork);
-              flags & 512 && (offscreenSubtreeWasHidden || null === current4 || safelyDetachRef(current4, current4.return));
+              flags & 512 && (offscreenSubtreeWasHidden || null === current5 || safelyDetachRef(current5, current5.return));
               if (supportsMutation) {
                 if (finishedWork.flags & 32) {
                   root2 = finishedWork.stateNode;
@@ -27465,7 +27465,7 @@
                 flags & 4 && null != finishedWork.stateNode && (root2 = finishedWork.memoizedProps, commitHostUpdate(
                   finishedWork,
                   root2,
-                  null !== current4 ? current4.memoizedProps : root2
+                  null !== current5 ? current5.memoizedProps : root2
                 ));
                 flags & 1024 && (needsFormReset = true, "form" !== finishedWork.type && console.error(
                   "Unexpected host component type. Expected a form. This is a bug in React."
@@ -27482,7 +27482,7 @@
                     "This should have a text node initialized. This error is likely caused by a bug in React. Please file an issue."
                   );
                 root2 = finishedWork.memoizedProps;
-                flags = null !== current4 ? current4.memoizedProps : root2;
+                flags = null !== current5 ? current5.memoizedProps : root2;
                 lanes = finishedWork.stateNode;
                 try {
                   runWithFiberInDEV(
@@ -27503,7 +27503,7 @@
               supportsResources ? (prepareToCommitHoistables(), _eventPayloads$ii2 = currentHoistableRoot, currentHoistableRoot = getHoistableRoot(root2.containerInfo), recursivelyTraverseMutationEffects(root2, finishedWork, lanes), currentHoistableRoot = _eventPayloads$ii2) : recursivelyTraverseMutationEffects(root2, finishedWork, lanes);
               commitReconciliationEffects(finishedWork);
               if (flags & 4) {
-                if (supportsMutation && supportsHydration && null !== current4 && current4.memoizedState.isDehydrated)
+                if (supportsMutation && supportsHydration && null !== current5 && current5.memoizedState.isDehydrated)
                   try {
                     runWithFiberInDEV(
                       finishedWork,
@@ -27541,7 +27541,7 @@
               viewTransitionMutationContext = false;
               break;
             case 4:
-              current4 = offscreenDirectParentIsHidden;
+              current5 = offscreenDirectParentIsHidden;
               offscreenDirectParentIsHidden = offscreenSubtreeIsHidden;
               ii = pushMutationContext();
               supportsResources ? (_eventPayloads$ii2 = currentHoistableRoot, currentHoistableRoot = getHoistableRoot(
@@ -27549,7 +27549,7 @@
               ), recursivelyTraverseMutationEffects(root2, finishedWork, lanes), commitReconciliationEffects(finishedWork), currentHoistableRoot = _eventPayloads$ii2) : (recursivelyTraverseMutationEffects(root2, finishedWork, lanes), commitReconciliationEffects(finishedWork));
               viewTransitionMutationContext && inUpdateViewTransition && (rootViewTransitionAffected = true);
               viewTransitionMutationContext = ii;
-              offscreenDirectParentIsHidden = current4;
+              offscreenDirectParentIsHidden = current5;
               flags & 4 && supportsPersistence && commitHostPortalContainerChildren(
                 finishedWork.stateNode,
                 finishedWork,
@@ -27570,12 +27570,12 @@
             case 13:
               recursivelyTraverseMutationEffects(root2, finishedWork, lanes);
               commitReconciliationEffects(finishedWork);
-              finishedWork.child.flags & 8192 && null !== finishedWork.memoizedState !== (null !== current4 && null !== current4.memoizedState) && (globalMostRecentFallbackTime = now$1());
+              finishedWork.child.flags & 8192 && null !== finishedWork.memoizedState !== (null !== current5 && null !== current5.memoizedState) && (globalMostRecentFallbackTime = now$1());
               flags & 4 && (root2 = finishedWork.updateQueue, null !== root2 && (finishedWork.updateQueue = null, attachSuspenseRetryListeners(finishedWork, root2)));
               break;
             case 22:
               ii = null !== finishedWork.memoizedState;
-              _eventPayloads$ii2 = null !== current4 && null !== current4.memoizedState;
+              _eventPayloads$ii2 = null !== current5 && null !== current5.memoizedState;
               var prevOffscreenSubtreeIsHidden = offscreenSubtreeIsHidden, prevOffscreenSubtreeWasHidden = offscreenSubtreeWasHidden, _prevOffscreenDirectParentIsHidden2 = offscreenDirectParentIsHidden;
               offscreenSubtreeIsHidden = prevOffscreenSubtreeIsHidden || ii;
               offscreenDirectParentIsHidden = _prevOffscreenDirectParentIsHidden2 || ii;
@@ -27590,12 +27590,12 @@
                 componentEffectEndTime
               );
               commitReconciliationEffects(finishedWork);
-              flags & 8192 && (root2 = finishedWork.stateNode, root2._visibility = ii ? root2._visibility & ~OffscreenVisible : root2._visibility | OffscreenVisible, !ii || null === current4 || _eventPayloads$ii2 || offscreenSubtreeIsHidden || offscreenSubtreeWasHidden || (root2 = supportsSingletons ? IncludeHostSingletons : NoLayoutEffectTraversalFlags, lanes = _eventPayloads$ii2 || offscreenSubtreeWasHidden, current4 = offscreenSubtreeIsHidden, _eventPayloads$ii2 = offscreenSubtreeWasHidden, offscreenSubtreeIsHidden = ii || offscreenSubtreeIsHidden, offscreenSubtreeWasHidden = lanes, recursivelyTraverseDisappearLayoutEffects(finishedWork, root2), (finishedWork.mode & 2) !== NoMode && 0 <= componentEffectStartTime && 0 <= componentEffectEndTime && 0.05 < componentEffectEndTime - componentEffectStartTime && logComponentTrigger(
+              flags & 8192 && (root2 = finishedWork.stateNode, root2._visibility = ii ? root2._visibility & ~OffscreenVisible : root2._visibility | OffscreenVisible, !ii || null === current5 || _eventPayloads$ii2 || offscreenSubtreeIsHidden || offscreenSubtreeWasHidden || (root2 = supportsSingletons ? IncludeHostSingletons : NoLayoutEffectTraversalFlags, lanes = _eventPayloads$ii2 || offscreenSubtreeWasHidden, current5 = offscreenSubtreeIsHidden, _eventPayloads$ii2 = offscreenSubtreeWasHidden, offscreenSubtreeIsHidden = ii || offscreenSubtreeIsHidden, offscreenSubtreeWasHidden = lanes, recursivelyTraverseDisappearLayoutEffects(finishedWork, root2), (finishedWork.mode & 2) !== NoMode && 0 <= componentEffectStartTime && 0 <= componentEffectEndTime && 0.05 < componentEffectEndTime - componentEffectStartTime && logComponentTrigger(
                 finishedWork,
                 componentEffectStartTime,
                 componentEffectEndTime,
                 "Disconnect"
-              ), offscreenSubtreeIsHidden = current4, offscreenSubtreeWasHidden = _eventPayloads$ii2), supportsMutation && (ii || !offscreenDirectParentIsHidden) && hideOrUnhideAllChildren(finishedWork, ii));
+              ), offscreenSubtreeIsHidden = current5, offscreenSubtreeWasHidden = _eventPayloads$ii2), supportsMutation && (ii || !offscreenDirectParentIsHidden) && hideOrUnhideAllChildren(finishedWork, ii));
               flags & 4 && (root2 = finishedWork.updateQueue, null !== root2 && (flags = root2.retryQueue, null !== flags && (root2.retryQueue = null, attachSuspenseRetryListeners(finishedWork, flags))));
               break;
             case 19:
@@ -27604,7 +27604,7 @@
               flags & 4 && (root2 = finishedWork.updateQueue, null !== root2 && (finishedWork.updateQueue = null, attachSuspenseRetryListeners(finishedWork, root2)));
               break;
             case 30:
-              flags & 512 && (offscreenSubtreeWasHidden || null === current4 || safelyDetachRef(current4, current4.return));
+              flags & 512 && (offscreenSubtreeWasHidden || null === current5 || safelyDetachRef(current5, current5.return));
               flags = pushMutationContext();
               ii = inUpdateViewTransition;
               _eventPayloads$ii2 = (lanes & 335544064) === lanes;
@@ -27615,14 +27615,14 @@
               );
               recursivelyTraverseMutationEffects(root2, finishedWork, lanes);
               commitReconciliationEffects(finishedWork);
-              _eventPayloads$ii2 && null !== current4 && viewTransitionMutationContext && (finishedWork.flags |= 4);
+              _eventPayloads$ii2 && null !== current5 && viewTransitionMutationContext && (finishedWork.flags |= 4);
               inUpdateViewTransition = ii;
               viewTransitionMutationContext = flags;
               break;
             case 21:
               break;
             case 7:
-              flags & 512 && (offscreenSubtreeWasHidden || null === current4 || safelyDetachRef(current4, current4.return)), current4 && null !== current4.stateNode && updateFragmentInstanceFiber(finishedWork, current4.stateNode);
+              flags & 512 && (offscreenSubtreeWasHidden || null === current5 || safelyDetachRef(current5, current5.return)), current5 && null !== current5.stateNode && updateFragmentInstanceFiber(finishedWork, current5.stateNode);
             default:
               recursivelyTraverseMutationEffects(root2, finishedWork, lanes), commitReconciliationEffects(finishedWork);
           }
@@ -27674,8 +27674,8 @@
           else measureNestedViewTransitions(parentFiber, false);
         }
         function commitAfterMutationEffectsOnFiber(finishedWork, root2) {
-          var current4 = finishedWork.alternate;
-          if (null === current4) commitEnterViewTransitions(finishedWork, false);
+          var current5 = finishedWork.alternate;
+          if (null === current5) commitEnterViewTransitions(finishedWork, false);
           else
             switch (finishedWork.tag) {
               case 3:
@@ -27707,7 +27707,7 @@
                 viewTransitionContextChanged = i;
                 break;
               case 22:
-                null === finishedWork.memoizedState && (null !== current4.memoizedState ? commitEnterViewTransitions(finishedWork, false) : recursivelyTraverseAfterMutationEffects(root2, finishedWork));
+                null === finishedWork.memoizedState && (null !== current5.memoizedState ? commitEnterViewTransitions(finishedWork, false) : recursivelyTraverseAfterMutationEffects(root2, finishedWork));
                 break;
               case 30:
                 i = viewTransitionContextChanged;
@@ -27717,21 +27717,21 @@
                 viewTransitionContextChanged && (finishedWork.flags |= 4);
                 var props = finishedWork.memoizedProps, state2 = finishedWork.stateNode;
                 root2 = getViewTransitionName(props, state2);
-                state2 = getViewTransitionName(current4.memoizedProps, state2);
+                state2 = getViewTransitionName(current5.memoizedProps, state2);
                 var className = getViewTransitionClassName(
                   props.default,
                   props.update
                 );
-                "none" === className ? current4 = false : (props = current4.memoizedState, current4.memoizedState = null, current4 = finishedWork.child, viewTransitionHostInstanceIdx = 0, current4 = measureViewTransitionHostInstancesRecursive(
+                "none" === className ? current5 = false : (props = current5.memoizedState, current5.memoizedState = null, current5 = finishedWork.child, viewTransitionHostInstanceIdx = 0, current5 = measureViewTransitionHostInstancesRecursive(
                   finishedWork,
-                  current4,
+                  current5,
                   root2,
                   state2,
                   className,
                   props,
                   true
                 ), viewTransitionHostInstanceIdx !== (null === props ? 0 : props.length) && (finishedWork.flags |= 32));
-                0 !== (finishedWork.flags & 4) && current4 ? (scheduleViewTransitionEvent(
+                0 !== (finishedWork.flags & 4) && current5 ? (scheduleViewTransitionEvent(
                   finishedWork,
                   finishedWork.memoizedProps.onUpdate
                 ), viewTransitionCancelableChildren = prevCancelableChildren) : null !== prevCancelableChildren && (prevCancelableChildren.push.apply(
@@ -27844,7 +27844,7 @@
           for (parentFiber = parentFiber.child; null !== parentFiber; )
             disappearLayoutEffects(parentFiber, layoutEffectTraversalFlags), parentFiber = parentFiber.sibling;
         }
-        function reappearLayoutEffects(finishedRoot, current4, finishedWork, layoutEffectTraversalFlags) {
+        function reappearLayoutEffects(finishedRoot, current5, finishedWork, layoutEffectTraversalFlags) {
           var prevEffectStart = pushComponentEffectStart(), prevEffectDuration = pushComponentEffectDuration(), prevEffectErrors = pushComponentEffectErrors(), prevEffectDidSpawnUpdate = pushComponentEffectDidSpawnUpdate(), flags = finishedWork.flags, includeWorkInProgressEffects = (layoutEffectTraversalFlags & IncludeWorkInProgressEffects) !== NoLayoutEffectTraversalFlags;
           switch (finishedWork.tag) {
             case 0:
@@ -27863,21 +27863,21 @@
                 finishedWork,
                 layoutEffectTraversalFlags
               );
-              current4 = finishedWork.stateNode;
-              "function" === typeof current4.componentDidMount && runWithFiberInDEV(
+              current5 = finishedWork.stateNode;
+              "function" === typeof current5.componentDidMount && runWithFiberInDEV(
                 finishedWork,
                 callComponentDidMountInDEV,
                 finishedWork,
-                current4
+                current5
               );
-              current4 = finishedWork.updateQueue;
-              if (null !== current4) {
+              current5 = finishedWork.updateQueue;
+              if (null !== current5) {
                 finishedRoot = finishedWork.stateNode;
                 try {
                   runWithFiberInDEV(
                     finishedWork,
                     commitHiddenCallbacks,
-                    current4,
+                    current5,
                     finishedRoot
                   );
                 } catch (error) {
@@ -27896,7 +27896,7 @@
                 finishedWork,
                 layoutEffectTraversalFlags
               );
-              includeWorkInProgressEffects && null === current4 && flags & 4 && commitHostMount(finishedWork);
+              includeWorkInProgressEffects && null === current5 && flags & 4 && commitHostMount(finishedWork);
               safelyAttachRef(finishedWork, finishedWork.return);
               break;
             case 6:
@@ -27916,7 +27916,7 @@
                 finishedWork,
                 layoutEffectTraversalFlags
               );
-              includeWorkInProgressEffects && null === current4 && flags & 4 && commitHostMount(finishedWork);
+              includeWorkInProgressEffects && null === current5 && flags & 4 && commitHostMount(finishedWork);
               safelyAttachRef(finishedWork, finishedWork.return);
               break;
             case 12:
@@ -27934,7 +27934,7 @@
                     finishedWork,
                     commitProfiler,
                     finishedWork,
-                    current4,
+                    current5,
                     commitStartTime,
                     includeWorkInProgressEffects.effectDuration
                   );
@@ -28012,18 +28012,18 @@
               layoutEffectTraversalFlags
             ), parentFiber = parentFiber.sibling;
         }
-        function commitOffscreenPassiveMountEffects(current4, finishedWork) {
+        function commitOffscreenPassiveMountEffects(current5, finishedWork) {
           var previousCache = null;
-          null !== current4 && null !== current4.memoizedState && null !== current4.memoizedState.cachePool && (previousCache = current4.memoizedState.cachePool.pool);
-          current4 = null;
-          null !== finishedWork.memoizedState && null !== finishedWork.memoizedState.cachePool && (current4 = finishedWork.memoizedState.cachePool.pool);
-          current4 !== previousCache && (null != current4 && retainCache(current4), null != previousCache && releaseCache(previousCache));
+          null !== current5 && null !== current5.memoizedState && null !== current5.memoizedState.cachePool && (previousCache = current5.memoizedState.cachePool.pool);
+          current5 = null;
+          null !== finishedWork.memoizedState && null !== finishedWork.memoizedState.cachePool && (current5 = finishedWork.memoizedState.cachePool.pool);
+          current5 !== previousCache && (null != current5 && retainCache(current5), null != previousCache && releaseCache(previousCache));
         }
-        function commitCachePassiveMountEffect(current4, finishedWork) {
-          current4 = null;
-          null !== finishedWork.alternate && (current4 = finishedWork.alternate.memoizedState.cache);
+        function commitCachePassiveMountEffect(current5, finishedWork) {
+          current5 = null;
+          null !== finishedWork.alternate && (current5 = finishedWork.alternate.memoizedState.cache);
           finishedWork = finishedWork.memoizedState.cache;
-          finishedWork !== current4 && (retainCache(finishedWork), null != current4 && releaseCache(current4));
+          finishedWork !== current5 && (retainCache(finishedWork), null != current5 && releaseCache(current5));
         }
         function recursivelyTraversePassiveMountEffects(root2, parentFiber, committedLanes, committedTransitions, endTime) {
           var isViewTransitionEligible = (committedLanes & 335544064) === committedLanes;
@@ -28641,26 +28641,26 @@
         }
         function commitPassiveUnmountEffectsInsideOfDeletedTree_begin(deletedSubtreeRoot, nearestMountedAncestor$jscomp$0) {
           for (; null !== nextEffect; ) {
-            var fiber = nextEffect, current4 = fiber, nearestMountedAncestor = nearestMountedAncestor$jscomp$0, prevEffectStart = pushComponentEffectStart(), prevEffectDuration = pushComponentEffectDuration(), prevEffectErrors = pushComponentEffectErrors(), prevEffectDidSpawnUpdate = pushComponentEffectDidSpawnUpdate();
-            switch (current4.tag) {
+            var fiber = nextEffect, current5 = fiber, nearestMountedAncestor = nearestMountedAncestor$jscomp$0, prevEffectStart = pushComponentEffectStart(), prevEffectDuration = pushComponentEffectDuration(), prevEffectErrors = pushComponentEffectErrors(), prevEffectDidSpawnUpdate = pushComponentEffectDidSpawnUpdate();
+            switch (current5.tag) {
               case 0:
               case 11:
               case 15:
                 commitHookPassiveUnmountEffects(
-                  current4,
+                  current5,
                   nearestMountedAncestor,
                   Passive
                 );
                 break;
               case 23:
               case 22:
-                null !== current4.memoizedState && null !== current4.memoizedState.cachePool && (nearestMountedAncestor = current4.memoizedState.cachePool.pool, null != nearestMountedAncestor && retainCache(nearestMountedAncestor));
+                null !== current5.memoizedState && null !== current5.memoizedState.cachePool && (nearestMountedAncestor = current5.memoizedState.cachePool.pool, null != nearestMountedAncestor && retainCache(nearestMountedAncestor));
                 break;
               case 24:
-                releaseCache(current4.memoizedState.cache);
+                releaseCache(current5.memoizedState.cache);
             }
-            (current4.mode & 2) !== NoMode && 0 <= componentEffectStartTime && 0 <= componentEffectEndTime && (componentEffectSpawnedUpdate || 0.05 < componentEffectDuration) && logComponentEffect(
-              current4,
+            (current5.mode & 2) !== NoMode && 0 <= componentEffectStartTime && 0 <= componentEffectEndTime && (componentEffectSpawnedUpdate || 0.05 < componentEffectDuration) && logComponentEffect(
+              current5,
               componentEffectStartTime,
               componentEffectEndTime,
               componentEffectDuration,
@@ -28670,15 +28670,15 @@
             popComponentEffectDuration(prevEffectDuration);
             componentEffectSpawnedUpdate = prevEffectDidSpawnUpdate;
             componentEffectErrors = prevEffectErrors;
-            current4 = fiber.child;
-            if (null !== current4) current4.return = fiber, nextEffect = current4;
+            current5 = fiber.child;
+            if (null !== current5) current5.return = fiber, nextEffect = current5;
             else
               a: for (fiber = deletedSubtreeRoot; null !== nextEffect; ) {
-                current4 = nextEffect;
-                prevEffectStart = current4.sibling;
-                prevEffectDuration = current4.return;
-                detachFiberAfterEffects(current4);
-                if (current4 === fiber) {
+                current5 = nextEffect;
+                prevEffectStart = current5.sibling;
+                prevEffectDuration = current5.return;
+                detachFiberAfterEffects(current5);
+                if (current5 === fiber) {
                   nextEffect = null;
                   break a;
                 }
@@ -29503,7 +29503,7 @@
           ReactSharedInternals.H = ContextOnlyDispatcher;
           ReactSharedInternals.getCurrentStack = null;
           isRendering = false;
-          current3 = null;
+          current4 = null;
           thrownValue === SuspenseException || thrownValue === SuspenseActionException ? (thrownValue = getSuspendedThenable(), workInProgressSuspendedReason = SuspendedOnImmediate) : thrownValue === SuspenseyCommitException ? (thrownValue = getSuspendedThenable(), workInProgressSuspendedReason = SuspendedOnInstance) : workInProgressSuspendedReason = thrownValue === SelectiveHydrationException ? SuspendedOnHydration : null !== thrownValue && "object" === typeof thrownValue && "function" === typeof thrownValue.then ? SuspendedOnDeprecatedThrowPromise : SuspendedOnError;
           workInProgressThrownValue = thrownValue;
           var erroredWork = workInProgress;
@@ -29733,22 +29733,22 @@
             performUnitOfWork(workInProgress);
         }
         function performUnitOfWork(unitOfWork) {
-          var current4 = unitOfWork.alternate;
-          (unitOfWork.mode & 2) !== NoMode ? (startProfilerTimer(unitOfWork), current4 = runWithFiberInDEV(
+          var current5 = unitOfWork.alternate;
+          (unitOfWork.mode & 2) !== NoMode ? (startProfilerTimer(unitOfWork), current5 = runWithFiberInDEV(
             unitOfWork,
             beginWork,
-            current4,
+            current5,
             unitOfWork,
             entangledRenderLanes
-          ), stopProfilerTimerIfRunningAndRecordDuration(unitOfWork)) : current4 = runWithFiberInDEV(
+          ), stopProfilerTimerIfRunningAndRecordDuration(unitOfWork)) : current5 = runWithFiberInDEV(
             unitOfWork,
             beginWork,
-            current4,
+            current5,
             unitOfWork,
             entangledRenderLanes
           );
           unitOfWork.memoizedProps = unitOfWork.pendingProps;
-          null === current4 ? completeUnitOfWork(unitOfWork) : workInProgress = current4;
+          null === current5 ? completeUnitOfWork(unitOfWork) : workInProgress = current5;
         }
         function replaySuspendedUnitOfWork(unitOfWork) {
           var next = runWithFiberInDEV(unitOfWork, replayBeginWork, unitOfWork);
@@ -29756,13 +29756,13 @@
           null === next ? completeUnitOfWork(unitOfWork) : workInProgress = next;
         }
         function replayBeginWork(unitOfWork) {
-          var current4 = unitOfWork.alternate, isProfilingMode = (unitOfWork.mode & 2) !== NoMode;
+          var current5 = unitOfWork.alternate, isProfilingMode = (unitOfWork.mode & 2) !== NoMode;
           isProfilingMode && startProfilerTimer(unitOfWork);
           switch (unitOfWork.tag) {
             case 15:
             case 0:
-              current4 = replayFunctionComponent(
-                current4,
+              current5 = replayFunctionComponent(
+                current5,
                 unitOfWork,
                 unitOfWork.pendingProps,
                 unitOfWork.type,
@@ -29771,8 +29771,8 @@
               );
               break;
             case 11:
-              current4 = replayFunctionComponent(
-                current4,
+              current5 = replayFunctionComponent(
+                current5,
                 unitOfWork,
                 unitOfWork.pendingProps,
                 unitOfWork.type.render,
@@ -29785,10 +29785,10 @@
               var fiber = unitOfWork;
               supportsHydration && fiber === hydrationParentFiber && (isHydrating ? (popToNextHostParent(fiber), 5 === fiber.tag && null != fiber.stateNode && (nextHydratableInstance = fiber.stateNode)) : (popToNextHostParent(fiber), isHydrating = true));
             default:
-              unwindInterruptedWork(current4, unitOfWork), unitOfWork = workInProgress = resetWorkInProgress(unitOfWork, entangledRenderLanes), current4 = beginWork(current4, unitOfWork, entangledRenderLanes);
+              unwindInterruptedWork(current5, unitOfWork), unitOfWork = workInProgress = resetWorkInProgress(unitOfWork, entangledRenderLanes), current5 = beginWork(current5, unitOfWork, entangledRenderLanes);
           }
           isProfilingMode && stopProfilerTimerIfRunningAndRecordDuration(unitOfWork);
-          return current4;
+          return current5;
         }
         function throwAndUnwindWorkLoop(root2, unitOfWork, thrownValue, suspendedReason) {
           resetContextDependencies();
@@ -29841,19 +29841,19 @@
               );
               return;
             }
-            var current4 = completedWork.alternate;
+            var current5 = completedWork.alternate;
             unitOfWork = completedWork.return;
             startProfilerTimer(completedWork);
-            current4 = runWithFiberInDEV(
+            current5 = runWithFiberInDEV(
               completedWork,
               completeWork,
-              current4,
+              current5,
               completedWork,
               entangledRenderLanes
             );
             (completedWork.mode & 2) !== NoMode && stopProfilerTimerIfRunningAndRecordIncompleteDuration(completedWork);
-            if (null !== current4) {
-              workInProgress = current4;
+            if (null !== current5) {
+              workInProgress = current5;
               return;
             }
             completedWork = completedWork.sibling;
@@ -30695,53 +30695,53 @@
           Component = Component.prototype;
           return !(!Component || !Component.isReactComponent);
         }
-        function createWorkInProgress(current4, pendingProps) {
-          var workInProgress2 = current4.alternate;
+        function createWorkInProgress(current5, pendingProps) {
+          var workInProgress2 = current5.alternate;
           null === workInProgress2 ? (workInProgress2 = createFiber(
-            current4.tag,
+            current5.tag,
             pendingProps,
-            current4.key,
-            current4.mode
-          ), workInProgress2.elementType = current4.elementType, workInProgress2.type = current4.type, workInProgress2.stateNode = current4.stateNode, workInProgress2._debugOwner = current4._debugOwner, workInProgress2._debugStack = current4._debugStack, workInProgress2._debugTask = current4._debugTask, workInProgress2._debugHookTypes = current4._debugHookTypes, workInProgress2.alternate = current4, current4.alternate = workInProgress2) : (workInProgress2.pendingProps = pendingProps, workInProgress2.type = current4.type, workInProgress2.flags = 0, workInProgress2.subtreeFlags = 0, workInProgress2.deletions = null, workInProgress2.actualDuration = -0, workInProgress2.actualStartTime = -1.1);
-          workInProgress2.flags = current4.flags & 1206910976;
-          workInProgress2.childLanes = current4.childLanes;
-          workInProgress2.lanes = current4.lanes;
-          workInProgress2.child = current4.child;
-          workInProgress2.memoizedProps = current4.memoizedProps;
-          workInProgress2.memoizedState = current4.memoizedState;
-          workInProgress2.updateQueue = current4.updateQueue;
-          pendingProps = current4.dependencies;
+            current5.key,
+            current5.mode
+          ), workInProgress2.elementType = current5.elementType, workInProgress2.type = current5.type, workInProgress2.stateNode = current5.stateNode, workInProgress2._debugOwner = current5._debugOwner, workInProgress2._debugStack = current5._debugStack, workInProgress2._debugTask = current5._debugTask, workInProgress2._debugHookTypes = current5._debugHookTypes, workInProgress2.alternate = current5, current5.alternate = workInProgress2) : (workInProgress2.pendingProps = pendingProps, workInProgress2.type = current5.type, workInProgress2.flags = 0, workInProgress2.subtreeFlags = 0, workInProgress2.deletions = null, workInProgress2.actualDuration = -0, workInProgress2.actualStartTime = -1.1);
+          workInProgress2.flags = current5.flags & 1206910976;
+          workInProgress2.childLanes = current5.childLanes;
+          workInProgress2.lanes = current5.lanes;
+          workInProgress2.child = current5.child;
+          workInProgress2.memoizedProps = current5.memoizedProps;
+          workInProgress2.memoizedState = current5.memoizedState;
+          workInProgress2.updateQueue = current5.updateQueue;
+          pendingProps = current5.dependencies;
           workInProgress2.dependencies = null === pendingProps ? null : {
             lanes: pendingProps.lanes,
             firstContext: pendingProps.firstContext,
             _debugThenableState: pendingProps._debugThenableState
           };
-          workInProgress2.sibling = current4.sibling;
-          workInProgress2.index = current4.index;
-          workInProgress2.ref = current4.ref;
-          workInProgress2.refCleanup = current4.refCleanup;
-          workInProgress2.selfBaseDuration = current4.selfBaseDuration;
-          workInProgress2.treeBaseDuration = current4.treeBaseDuration;
-          workInProgress2._debugInfo = current4._debugInfo;
-          workInProgress2._debugNeedsRemount = current4._debugNeedsRemount;
+          workInProgress2.sibling = current5.sibling;
+          workInProgress2.index = current5.index;
+          workInProgress2.ref = current5.ref;
+          workInProgress2.refCleanup = current5.refCleanup;
+          workInProgress2.selfBaseDuration = current5.selfBaseDuration;
+          workInProgress2.treeBaseDuration = current5.treeBaseDuration;
+          workInProgress2._debugInfo = current5._debugInfo;
+          workInProgress2._debugNeedsRemount = current5._debugNeedsRemount;
           switch (workInProgress2.tag) {
             case 0:
             case 15:
             case 14:
             case 1:
             case 11:
-              workInProgress2.type = resolveTypeForHotReloading(current4.type);
+              workInProgress2.type = resolveTypeForHotReloading(current5.type);
           }
           return workInProgress2;
         }
         function resetWorkInProgress(workInProgress2, renderLanes2) {
           workInProgress2.flags &= 1206910978;
-          var current4 = workInProgress2.alternate;
-          null === current4 ? (workInProgress2.childLanes = 0, workInProgress2.lanes = renderLanes2, workInProgress2.child = null, workInProgress2.subtreeFlags = 0, workInProgress2.memoizedProps = null, workInProgress2.memoizedState = null, workInProgress2.updateQueue = null, workInProgress2.dependencies = null, workInProgress2.stateNode = null, workInProgress2.selfBaseDuration = 0, workInProgress2.treeBaseDuration = 0) : (workInProgress2.childLanes = current4.childLanes, workInProgress2.lanes = current4.lanes, workInProgress2.child = current4.child, workInProgress2.subtreeFlags = 0, workInProgress2.deletions = null, workInProgress2.memoizedProps = current4.memoizedProps, workInProgress2.memoizedState = current4.memoizedState, workInProgress2.updateQueue = current4.updateQueue, workInProgress2.type = current4.type, renderLanes2 = current4.dependencies, workInProgress2.dependencies = null === renderLanes2 ? null : {
+          var current5 = workInProgress2.alternate;
+          null === current5 ? (workInProgress2.childLanes = 0, workInProgress2.lanes = renderLanes2, workInProgress2.child = null, workInProgress2.subtreeFlags = 0, workInProgress2.memoizedProps = null, workInProgress2.memoizedState = null, workInProgress2.updateQueue = null, workInProgress2.dependencies = null, workInProgress2.stateNode = null, workInProgress2.selfBaseDuration = 0, workInProgress2.treeBaseDuration = 0) : (workInProgress2.childLanes = current5.childLanes, workInProgress2.lanes = current5.lanes, workInProgress2.child = current5.child, workInProgress2.subtreeFlags = 0, workInProgress2.deletions = null, workInProgress2.memoizedProps = current5.memoizedProps, workInProgress2.memoizedState = current5.memoizedState, workInProgress2.updateQueue = current5.updateQueue, workInProgress2.type = current5.type, renderLanes2 = current5.dependencies, workInProgress2.dependencies = null === renderLanes2 ? null : {
             lanes: renderLanes2.lanes,
             firstContext: renderLanes2.firstContext,
             _debugThenableState: renderLanes2._debugThenableState
-          }, workInProgress2.selfBaseDuration = current4.selfBaseDuration, workInProgress2.treeBaseDuration = current4.treeBaseDuration);
+          }, workInProgress2.selfBaseDuration = current5.selfBaseDuration, workInProgress2.treeBaseDuration = current5.treeBaseDuration);
           return workInProgress2;
         }
         function createFiberFromTypeAndProps(type, key, pendingProps, owner, mode, lanes) {
@@ -30952,9 +30952,9 @@
             }
           parentComponent = getContextForSubtree(parentComponent);
           null === container.context ? container.context = parentComponent : container.pendingContext = parentComponent;
-          isRendering && null !== current3 && !didWarnAboutNestedUpdates && (didWarnAboutNestedUpdates = true, console.error(
+          isRendering && null !== current4 && !didWarnAboutNestedUpdates && (didWarnAboutNestedUpdates = true, console.error(
             "Render methods should be a pure function of props and state; triggering nested component updates from render is not allowed. If necessary, trigger nested updates in componentDidUpdate.\n\nCheck the render method of %s.",
-            getComponentNameFromFiber(current3) || "Unknown"
+            getComponentNameFromFiber(current4) || "Unknown"
           ));
           container = createUpdate(lane);
           container.payload = { element };
@@ -30978,7 +30978,7 @@
           (fiber = fiber.alternate) && markRetryLaneImpl(fiber, retryLane);
         }
         function getCurrentFiberForDevTools() {
-          return current3;
+          return current4;
         }
         var exports2 = {};
         "use strict";
@@ -31056,22 +31056,22 @@
         disabledLog.__reactDisabledLog = true;
         var prefix, suffix, reentry = false;
         var componentFrameCache = new ("function" === typeof WeakMap ? WeakMap : Map)();
-        var CapturedStacks = /* @__PURE__ */ new WeakMap(), forkStack = [], forkStackIndex = 0, treeForkProvider = null, treeForkCount = 0, idStack = [], idStackIndex = 0, treeContextProvider = null, treeContextId = 1, treeContextOverflow = "", contextStackCursor = createCursor(null), contextFiberStackCursor = createCursor(null), rootInstanceStackCursor = createCursor(null), hostTransitionProviderCursor = createCursor(null), needsEscaping = /["'&<>\n\t]|^\s|\s$/, current3 = null, isRendering = false, hydrationParentFiber = null, nextHydratableInstance = null, isHydrating = false, didSuspendOrErrorDEV = false, hydrationDiffRootDEV = null, hydrationErrors = null, rootOrSingletonContext = false, HydrationMismatchException = Error(
+        var CapturedStacks = /* @__PURE__ */ new WeakMap(), forkStack = [], forkStackIndex = 0, treeForkProvider = null, treeForkCount = 0, idStack = [], idStackIndex = 0, treeContextProvider = null, treeContextId = 1, treeContextOverflow = "", contextStackCursor = createCursor(null), contextFiberStackCursor = createCursor(null), rootInstanceStackCursor = createCursor(null), hostTransitionProviderCursor = createCursor(null), needsEscaping = /["'&<>\n\t]|^\s|\s$/, current4 = null, isRendering = false, hydrationParentFiber = null, nextHydratableInstance = null, isHydrating = false, didSuspendOrErrorDEV = false, hydrationDiffRootDEV = null, hydrationErrors = null, rootOrSingletonContext = false, HydrationMismatchException = Error(
           "Hydration Mismatch Exception: This is not a real error, and should not leak into userspace. If you're seeing this, it's likely a bug in React."
         ), NoMode = 0, valueCursor = createCursor(null);
         var rendererCursorDEV = createCursor(null);
         var renderer2CursorDEV = createCursor(null);
         var rendererSigil = {};
         var currentlyRenderingFiber$1 = null, lastContextDependency = null, isDisallowedContextReadInDEV = false, AbortControllerLocal = "undefined" !== typeof AbortController ? AbortController : function() {
-          var listeners6 = [], signal = this.signal = {
+          var listeners7 = [], signal = this.signal = {
             aborted: false,
             addEventListener: function(type, listener) {
-              listeners6.push(listener);
+              listeners7.push(listener);
             }
           };
           this.abort = function() {
             signal.aborted = true;
-            listeners6.forEach(function(listener) {
+            listeners7.forEach(function(listener) {
               return listener();
             });
           };
@@ -31300,11 +31300,11 @@
         }, callComponentDidCatchInDEV = callComponentDidCatch.react_stack_bottom_frame.bind(
           callComponentDidCatch
         ), callComponentWillUnmount = {
-          react_stack_bottom_frame: function(current4, nearestMountedAncestor, instance) {
+          react_stack_bottom_frame: function(current5, nearestMountedAncestor, instance) {
             try {
               instance.componentWillUnmount();
             } catch (error) {
-              captureCommitPhaseError(current4, nearestMountedAncestor, error);
+              captureCommitPhaseError(current5, nearestMountedAncestor, error);
             }
           }
         }, callComponentWillUnmountInDEV = callComponentWillUnmount.react_stack_bottom_frame.bind(
@@ -31317,11 +31317,11 @@
             return effect.destroy = create;
           }
         }, callCreateInDEV = callCreate.react_stack_bottom_frame.bind(callCreate), callDestroy = {
-          react_stack_bottom_frame: function(current4, nearestMountedAncestor, destroy) {
+          react_stack_bottom_frame: function(current5, nearestMountedAncestor, destroy) {
             try {
               destroy();
             } catch (error) {
-              captureCommitPhaseError(current4, nearestMountedAncestor, error);
+              captureCommitPhaseError(current5, nearestMountedAncestor, error);
             }
           }
         }, callDestroyInDEV = callDestroy.react_stack_bottom_frame.bind(callDestroy), callLazyInit = {
@@ -31500,11 +31500,11 @@
             mountHookTypesDev();
             return mountTransition();
           },
-          useSyncExternalStore: function(subscribe3, getSnapshot, getServerSnapshot) {
+          useSyncExternalStore: function(subscribe4, getSnapshot, getServerSnapshot) {
             currentHookNameInDev = "useSyncExternalStore";
             mountHookTypesDev();
             return mountSyncExternalStore(
-              subscribe3,
+              subscribe4,
               getSnapshot,
               getServerSnapshot
             );
@@ -31630,11 +31630,11 @@
             updateHookTypesDev();
             return mountTransition();
           },
-          useSyncExternalStore: function(subscribe3, getSnapshot, getServerSnapshot) {
+          useSyncExternalStore: function(subscribe4, getSnapshot, getServerSnapshot) {
             currentHookNameInDev = "useSyncExternalStore";
             updateHookTypesDev();
             return mountSyncExternalStore(
-              subscribe3,
+              subscribe4,
               getSnapshot,
               getServerSnapshot
             );
@@ -31760,11 +31760,11 @@
             updateHookTypesDev();
             return updateTransition();
           },
-          useSyncExternalStore: function(subscribe3, getSnapshot, getServerSnapshot) {
+          useSyncExternalStore: function(subscribe4, getSnapshot, getServerSnapshot) {
             currentHookNameInDev = "useSyncExternalStore";
             updateHookTypesDev();
             return updateSyncExternalStore(
-              subscribe3,
+              subscribe4,
               getSnapshot,
               getServerSnapshot
             );
@@ -31890,11 +31890,11 @@
             updateHookTypesDev();
             return rerenderTransition();
           },
-          useSyncExternalStore: function(subscribe3, getSnapshot, getServerSnapshot) {
+          useSyncExternalStore: function(subscribe4, getSnapshot, getServerSnapshot) {
             currentHookNameInDev = "useSyncExternalStore";
             updateHookTypesDev();
             return updateSyncExternalStore(
-              subscribe3,
+              subscribe4,
               getSnapshot,
               getServerSnapshot
             );
@@ -32037,12 +32037,12 @@
             mountHookTypesDev();
             return mountTransition();
           },
-          useSyncExternalStore: function(subscribe3, getSnapshot, getServerSnapshot) {
+          useSyncExternalStore: function(subscribe4, getSnapshot, getServerSnapshot) {
             currentHookNameInDev = "useSyncExternalStore";
             warnInvalidHookAccess();
             mountHookTypesDev();
             return mountSyncExternalStore(
-              subscribe3,
+              subscribe4,
               getSnapshot,
               getServerSnapshot
             );
@@ -32192,12 +32192,12 @@
             updateHookTypesDev();
             return updateTransition();
           },
-          useSyncExternalStore: function(subscribe3, getSnapshot, getServerSnapshot) {
+          useSyncExternalStore: function(subscribe4, getSnapshot, getServerSnapshot) {
             currentHookNameInDev = "useSyncExternalStore";
             warnInvalidHookAccess();
             updateHookTypesDev();
             return updateSyncExternalStore(
-              subscribe3,
+              subscribe4,
               getSnapshot,
               getServerSnapshot
             );
@@ -32347,12 +32347,12 @@
             updateHookTypesDev();
             return rerenderTransition();
           },
-          useSyncExternalStore: function(subscribe3, getSnapshot, getServerSnapshot) {
+          useSyncExternalStore: function(subscribe4, getSnapshot, getServerSnapshot) {
             currentHookNameInDev = "useSyncExternalStore";
             warnInvalidHookAccess();
             updateHookTypesDev();
             return updateSyncExternalStore(
-              subscribe3,
+              subscribe4,
               getSnapshot,
               getServerSnapshot
             );
@@ -32464,7 +32464,7 @@
             return readContext(CacheContext).controller.signal;
           },
           getOwner: function() {
-            return current3;
+            return current4;
           }
         }, COMPONENT_TYPE = 0, HAS_PSEUDO_CLASS_TYPE = 1, ROLE_TYPE = 2, TEST_NAME_TYPE = 3, TEXT_TYPE = 4;
         if ("function" === typeof Symbol && Symbol.for) {
@@ -32929,9 +32929,9 @@
           );
         };
         exports2.updateContainer = function(element, container, parentComponent, callback) {
-          var current4 = container.current, lane = requestUpdateLane(current4);
+          var current5 = container.current, lane = requestUpdateLane(current5);
           updateContainerImpl(
-            current4,
+            current5,
             lane,
             element,
             container,
@@ -35109,6 +35109,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     health: () => health,
     hot: () => hot,
     initials: () => initials,
+    isFullScreen: () => isFullScreen,
     isNativeAvailable: () => isNativeAvailable,
     keepAlive: () => keepAlive,
     keepAwake: () => keepAwake,
@@ -35144,6 +35145,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     runningLiveActivities: () => runningLiveActivities,
     savePhoto: () => savePhoto,
     scanBarcodes: () => scanBarcodes,
+    setFullScreen: () => setFullScreen,
     setSearchableItems: () => setSearchableItems,
     share: () => share,
     speech: () => speech,
@@ -35169,6 +35171,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     useDeviceMotion: () => useDeviceMotion,
     useEnvironment: () => useEnvironment,
     useFrameCallback: () => useFrameCallback,
+    useFullScreen: () => useFullScreen,
     useGamepad: () => useGamepad,
     useGeolocation: () => useGeolocation,
     useGroup: () => useGroup,
@@ -38380,24 +38383,24 @@ ${e.stack}` : String(e);
     attachers.get(ref)?.(nav);
   }
   function createNavigationRef() {
-    let current3 = null;
+    let current4 = null;
     const queued = [];
-    const run3 = (fn) => current3 ? fn(current3) : queued.push(fn);
+    const run3 = (fn) => current4 ? fn(current4) : queued.push(fn);
     const ref = {
       get current() {
-        return current3;
+        return current4;
       },
-      isReady: () => current3 !== null,
+      isReady: () => current4 !== null,
       push: (screen) => run3((nav) => nav.push(screen)),
       pop: () => run3((nav) => nav.pop()),
       popToRoot: () => run3((nav) => nav.popToRoot()),
       replace: (screen) => run3((nav) => nav.replace(screen)),
       get depth() {
-        return current3?.depth ?? 0;
+        return current4?.depth ?? 0;
       }
     };
     attachers.set(ref, (nav) => {
-      current3 = nav;
+      current4 = nav;
       if (nav) queued.splice(0).forEach((fn) => fn(nav));
     });
     return ref;
@@ -39130,18 +39133,18 @@ ${e.stack}` : String(e);
       onExitComplete
     } = t0;
     const animation = t1 === void 0 ? "default" : t1;
-    const current3 = import_react11.Children.toArray(children).filter(import_react11.isValidElement);
+    const current4 = import_react11.Children.toArray(children).filter(import_react11.isValidElement);
     const [leaving, setLeaving] = (0, import_react11.useState)(_temp13);
     const [previous, setPrevious] = (0, import_react11.useState)({
       children,
-      elements: current3
+      elements: current4
     });
     if (previous.children !== children) {
       setPrevious({
         children,
-        elements: current3
+        elements: current4
       });
-      const keys = new Set(current3.map(_temp26));
+      const keys = new Set(current4.map(_temp26));
       let next = leaving;
       previous.elements.forEach((element, index) => {
         if (keys.has(element.key) || next.has(element.key)) {
@@ -39210,7 +39213,7 @@ ${e.stack}` : String(e);
       t3 = $[5];
     }
     (0, import_react11.useLayoutEffect)(t3);
-    const rendered = [...current3];
+    const rendered = [...current4];
     [...leaving.values()].sort(_temp32).forEach((t4) => {
       const {
         element: element_0,
@@ -40190,6 +40193,50 @@ ${e.stack}` : String(e);
     return useEnvironment().colorScheme;
   }
 
+  // js/fullscreen.ts
+  var import_compiler_runtime15 = __toESM(require_compiler_runtime(), 1);
+  var import_react15 = __toESM(require_react(), 1);
+  var current3 = false;
+  var listeners5 = /* @__PURE__ */ new Set();
+  globalThis.__swiftjsx_fullScreen = (on2) => {
+    current3 = !!on2;
+    listeners5.forEach((listener) => listener());
+  };
+  function subscribe3(listener) {
+    listeners5.add(listener);
+    return () => listeners5.delete(listener);
+  }
+  async function setFullScreen(on2) {
+    return await nativeCall("setFullScreen", {
+      on: !!on2
+    }) === true;
+  }
+  function isFullScreen() {
+    return current3;
+  }
+  function useFullScreen() {
+    const $ = (0, import_compiler_runtime15.c)(3);
+    if ($[0] !== "b0c3c7ab4c590cd3e73a5196ebcf64d62976cbafe91496427914a5bdfabc5ef8") {
+      for (let $i = 0; $i < 3; $i += 1) {
+        $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
+      }
+      $[0] = "b0c3c7ab4c590cd3e73a5196ebcf64d62976cbafe91496427914a5bdfabc5ef8";
+    }
+    const t0 = (0, import_react15.useSyncExternalStore)(subscribe3, _temp16);
+    let t1;
+    if ($[1] !== t0) {
+      t1 = [t0, setFullScreen];
+      $[1] = t0;
+      $[2] = t1;
+    } else {
+      t1 = $[2];
+    }
+    return t1;
+  }
+  function _temp16() {
+    return current3;
+  }
+
   // js/hot.ts
   var g3 = globalThis;
   var state = g3.__swiftjsx_hot ?? (g3.__swiftjsx_hot = {
@@ -40232,8 +40279,8 @@ ${error.stack}` : String(error));
   }
 
   // js/data.ts
-  var import_compiler_runtime15 = __toESM(require_compiler_runtime(), 1);
-  var import_react15 = __toESM(require_react(), 1);
+  var import_compiler_runtime16 = __toESM(require_compiler_runtime(), 1);
+  var import_react16 = __toESM(require_react(), 1);
   function host4(name, args) {
     if (typeof __host === "undefined") {
       throw new Error("Gadget data (useCollection) only works in a gadget run by the gadg.at host.");
@@ -40324,10 +40371,10 @@ ${error.stack}` : String(error));
         refresh();
       },
       update(id, change) {
-        const current3 = made.items.find((item) => item.id === id);
-        if (!current3) throw new Error(`No ${name} with id "${id}".`);
-        const value = typeof change === "function" ? change(current3.value) : {
-          ...current3.value,
+        const current4 = made.items.find((item) => item.id === id);
+        if (!current4) throw new Error(`No ${name} with id "${id}".`);
+        const value = typeof change === "function" ? change(current4.value) : {
+          ...current4.value,
           ...change
         };
         host4("data.put", {
@@ -40349,7 +40396,7 @@ ${error.stack}` : String(error));
     return made;
   }
   function useCollection(name) {
-    const $ = (0, import_compiler_runtime15.c)(7);
+    const $ = (0, import_compiler_runtime16.c)(7);
     if ($[0] !== "3d2aa070ee752f2367b14ec7e4b0483c9a33cbfe9d6c9f20a7469e21a25a9e63") {
       for (let $i = 0; $i < 7; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
@@ -40384,7 +40431,7 @@ ${error.stack}` : String(error));
     } else {
       t2 = $[6];
     }
-    (0, import_react15.useSyncExternalStore)(t1, t2);
+    (0, import_react16.useSyncExternalStore)(t1, t2);
     return e.collection;
   }
   function collection(name) {
@@ -40405,16 +40452,16 @@ ${error.stack}` : String(error));
     return status;
   }
   function useSyncStatus() {
-    const $ = (0, import_compiler_runtime15.c)(1);
+    const $ = (0, import_compiler_runtime16.c)(1);
     if ($[0] !== "3d2aa070ee752f2367b14ec7e4b0483c9a33cbfe9d6c9f20a7469e21a25a9e63") {
       for (let $i = 0; $i < 1; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
       $[0] = "3d2aa070ee752f2367b14ec7e4b0483c9a33cbfe9d6c9f20a7469e21a25a9e63";
     }
-    return (0, import_react15.useSyncExternalStore)(_temp16, currentStatus);
+    return (0, import_react16.useSyncExternalStore)(_temp17, currentStatus);
   }
-  function _temp16(listener) {
+  function _temp17(listener) {
     statusListeners.add(listener);
     return () => statusListeners.delete(listener);
   }
@@ -40437,14 +40484,14 @@ ${error.stack}` : String(error));
     return group ?? null;
   }
   function useGroup() {
-    const $ = (0, import_compiler_runtime15.c)(1);
+    const $ = (0, import_compiler_runtime16.c)(1);
     if ($[0] !== "3d2aa070ee752f2367b14ec7e4b0483c9a33cbfe9d6c9f20a7469e21a25a9e63") {
       for (let $i = 0; $i < 1; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
       $[0] = "3d2aa070ee752f2367b14ec7e4b0483c9a33cbfe9d6c9f20a7469e21a25a9e63";
     }
-    return (0, import_react15.useSyncExternalStore)(_temp28, currentGroup);
+    return (0, import_react16.useSyncExternalStore)(_temp28, currentGroup);
   }
   function _temp28(listener) {
     groupListeners.add(listener);
@@ -40462,7 +40509,7 @@ ${error.stack}` : String(error));
     });
   }
   function usePublicRecords(collection2, t0) {
-    const $ = (0, import_compiler_runtime15.c)(16);
+    const $ = (0, import_compiler_runtime16.c)(16);
     if ($[0] !== "3d2aa070ee752f2367b14ec7e4b0483c9a33cbfe9d6c9f20a7469e21a25a9e63") {
       for (let $i = 0; $i < 16; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
@@ -40489,8 +40536,8 @@ ${error.stack}` : String(error));
     } else {
       t2 = $[3];
     }
-    const [state2, setState] = (0, import_react15.useState)(t2);
-    const [generation, setGeneration] = (0, import_react15.useState)(0);
+    const [state2, setState] = (0, import_react16.useState)(t2);
+    const [generation, setGeneration] = (0, import_react16.useState)(0);
     const repo = options.repo ?? "self";
     const limit = options.limit ?? 50;
     let t3;
@@ -40532,7 +40579,7 @@ ${error.stack}` : String(error));
     } else {
       t4 = $[12];
     }
-    (0, import_react15.useEffect)(t3, t4);
+    (0, import_react16.useEffect)(t3, t4);
     let t5;
     if ($[13] === /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel")) {
       t5 = () => setGeneration(_temp42);
@@ -40602,15 +40649,15 @@ ${error.stack}` : String(error));
   }
 
   // js/spotlight.ts
-  var import_compiler_runtime16 = __toESM(require_compiler_runtime(), 1);
-  var import_react16 = __toESM(require_react(), 1);
+  var import_compiler_runtime17 = __toESM(require_compiler_runtime(), 1);
+  var import_react17 = __toESM(require_react(), 1);
   function setSearchableItems(items) {
     host4("spotlight.set", {
       items
     });
   }
   function useSearchableItems(items) {
-    const $ = (0, import_compiler_runtime16.c)(6);
+    const $ = (0, import_compiler_runtime17.c)(6);
     if ($[0] !== "23d0bb395478da5aa2a62e6fab802f37bc712e751002cdf8240324494d6525ac") {
       for (let $i = 0; $i < 6; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
@@ -40646,12 +40693,12 @@ ${error.stack}` : String(error));
       t1 = $[4];
       t2 = $[5];
     }
-    (0, import_react16.useEffect)(t1, t2);
+    (0, import_react17.useEffect)(t1, t2);
   }
   function useOpenedItem(onOpen) {
-    const handler = (0, import_react16.useRef)(onOpen);
+    const handler = (0, import_react17.useRef)(onOpen);
     handler.current = onOpen;
-    (0, import_react16.useEffect)(() => {
+    (0, import_react17.useEffect)(() => {
       const stop = listen("spotlightOpen", (payload) => handler.current(payload.id));
       try {
         const opened = host4("spotlight.opened", {});
@@ -40678,8 +40725,8 @@ ${error.stack}` : String(error));
   }
 
   // js/audio.ts
-  var import_compiler_runtime17 = __toESM(require_compiler_runtime(), 1);
-  var import_react17 = __toESM(require_react(), 1);
+  var import_compiler_runtime18 = __toESM(require_compiler_runtime(), 1);
+  var import_react18 = __toESM(require_react(), 1);
   var nextSound = 1;
   function playing(command, args) {
     const id = nextSound++;
@@ -40735,7 +40782,7 @@ ${error.stack}` : String(error));
     });
   }
   function useSong(song, t0) {
-    const $ = (0, import_compiler_runtime17.c)(5);
+    const $ = (0, import_compiler_runtime18.c)(5);
     if ($[0] !== "246a57b75a91783b00492f03ab733e0aa48ac06bdb43959ddc5783518e3d7e30") {
       for (let $i = 0; $i < 5; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
@@ -40800,7 +40847,7 @@ ${error.stack}` : String(error));
       fade = 1
     } = options;
     const on2 = source != null && playing2;
-    (0, import_react17.useEffect)(() => {
+    (0, import_react18.useEffect)(() => {
       if (!on2) return;
       music.play(source, {
         volume,
@@ -40810,8 +40857,8 @@ ${error.stack}` : String(error));
         fade: Math.min(fade, 0.5)
       });
     }, [on2, source]);
-    const first = (0, import_react17.useRef)(true);
-    (0, import_react17.useEffect)(() => {
+    const first = (0, import_react18.useRef)(true);
+    (0, import_react18.useEffect)(() => {
       if (first.current) {
         first.current = false;
         return;
@@ -40826,7 +40873,7 @@ ${error.stack}` : String(error));
     cents: 0
   };
   function useMicrophone(t0) {
-    const $ = (0, import_compiler_runtime17.c)(10);
+    const $ = (0, import_compiler_runtime18.c)(10);
     if ($[0] !== "246a57b75a91783b00492f03ab733e0aa48ac06bdb43959ddc5783518e3d7e30") {
       for (let $i = 0; $i < 10; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
@@ -40847,7 +40894,7 @@ ${error.stack}` : String(error));
     } = options;
     const active = t2 === void 0 ? true : t2;
     const reading = useSharedValue(silent);
-    const [error, setError] = (0, import_react17.useState)(null);
+    const [error, setError] = (0, import_react18.useState)(null);
     let t3;
     let t4;
     if ($[3] !== active || $[4] !== reading) {
@@ -40875,7 +40922,7 @@ ${error.stack}` : String(error));
       t3 = $[5];
       t4 = $[6];
     }
-    (0, import_react17.useEffect)(t3, t4);
+    (0, import_react18.useEffect)(t3, t4);
     let t5;
     if ($[7] !== error || $[8] !== reading) {
       t5 = Object.assign(reading, {
@@ -40896,17 +40943,17 @@ ${error.stack}` : String(error));
     return nativeCall("recordStop", {});
   }
   function useRecorder() {
-    const $ = (0, import_compiler_runtime17.c)(11);
+    const $ = (0, import_compiler_runtime18.c)(11);
     if ($[0] !== "246a57b75a91783b00492f03ab733e0aa48ac06bdb43959ddc5783518e3d7e30") {
       for (let $i = 0; $i < 11; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
       $[0] = "246a57b75a91783b00492f03ab733e0aa48ac06bdb43959ddc5783518e3d7e30";
     }
-    const [recording, setRecording] = (0, import_react17.useState)(false);
-    const [seconds, setSeconds] = (0, import_react17.useState)(0);
-    const [error, setError] = (0, import_react17.useState)(null);
-    const startedAt = (0, import_react17.useRef)(0);
+    const [recording, setRecording] = (0, import_react18.useState)(false);
+    const [seconds, setSeconds] = (0, import_react18.useState)(0);
+    const [error, setError] = (0, import_react18.useState)(null);
+    const startedAt = (0, import_react18.useRef)(0);
     let t0;
     let t1;
     if ($[1] !== recording) {
@@ -40925,7 +40972,7 @@ ${error.stack}` : String(error));
       t0 = $[2];
       t1 = $[3];
     }
-    (0, import_react17.useEffect)(t0, t1);
+    (0, import_react18.useEffect)(t0, t1);
     let t2;
     if ($[4] === /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel")) {
       t2 = [];
@@ -40933,7 +40980,7 @@ ${error.stack}` : String(error));
     } else {
       t2 = $[4];
     }
-    (0, import_react17.useEffect)(_temp35, t2);
+    (0, import_react18.useEffect)(_temp35, t2);
     let t3;
     if ($[5] === /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel")) {
       t3 = async () => {
@@ -40996,21 +41043,21 @@ ${error.stack}` : String(error));
     return _temp29;
   }
   function _temp29() {
-    return void (recordingNow && nativeCall("recordStop", {}).catch(_temp17));
+    return void (recordingNow && nativeCall("recordStop", {}).catch(_temp18));
   }
-  function _temp17() {
+  function _temp18() {
   }
   var recordingNow = false;
   var nextListen = 1;
   function useSpeechRecognition(options = {}) {
-    const [transcript, setTranscript] = (0, import_react17.useState)("");
-    const [listening, setListening] = (0, import_react17.useState)(false);
-    const [error, setError] = (0, import_react17.useState)(null);
-    const current3 = (0, import_react17.useRef)(0);
-    const onFinal = (0, import_react17.useRef)(options.onFinal);
+    const [transcript, setTranscript] = (0, import_react18.useState)("");
+    const [listening, setListening] = (0, import_react18.useState)(false);
+    const [error, setError] = (0, import_react18.useState)(null);
+    const current4 = (0, import_react18.useRef)(0);
+    const onFinal = (0, import_react18.useRef)(options.onFinal);
     onFinal.current = options.onFinal;
-    (0, import_react17.useEffect)(() => listen("speechResult", (event) => {
-      if (event.id !== current3.current) return;
+    (0, import_react18.useEffect)(() => listen("speechResult", (event) => {
+      if (event.id !== current4.current) return;
       if (event.error) setError(event.error);
       if (event.text != null) setTranscript(event.text);
       if (event.final) {
@@ -41018,10 +41065,10 @@ ${error.stack}` : String(error));
         if (event.text) onFinal.current?.(event.text);
       }
     }), []);
-    (0, import_react17.useEffect)(() => () => void (current3.current && nativeCall("listenStop", {})), []);
-    const start = (0, import_react17.useCallback)(async () => {
+    (0, import_react18.useEffect)(() => () => void (current4.current && nativeCall("listenStop", {})), []);
+    const start = (0, import_react18.useCallback)(async () => {
       const id = nextListen++;
-      current3.current = id;
+      current4.current = id;
       setTranscript("");
       setError(null);
       try {
@@ -41034,7 +41081,7 @@ ${error.stack}` : String(error));
         setError(String(e?.message ?? e));
       }
     }, [options.language]);
-    const stop = (0, import_react17.useCallback)(() => void nativeCall("listenStop", {}), []);
+    const stop = (0, import_react18.useCallback)(() => void nativeCall("listenStop", {}), []);
     return {
       transcript,
       listening,
@@ -41045,8 +41092,8 @@ ${error.stack}` : String(error));
   }
 
   // js/intelligence.ts
-  var import_compiler_runtime18 = __toESM(require_compiler_runtime(), 1);
-  var import_react18 = __toESM(require_react(), 1);
+  var import_compiler_runtime19 = __toESM(require_compiler_runtime(), 1);
+  var import_react19 = __toESM(require_react(), 1);
   var nextRequest = 1;
   var nextSession = 1;
   function ordered(schema) {
@@ -41137,14 +41184,14 @@ ${error.stack}` : String(error));
     }
   };
   function useAIAvailability() {
-    const $ = (0, import_compiler_runtime18.c)(3);
+    const $ = (0, import_compiler_runtime19.c)(3);
     if ($[0] !== "2759f8e88ef4498a51007b82ce8ca8b3c1d51e5ecfcd6fa654593862f10f1ca9") {
       for (let $i = 0; $i < 3; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
       $[0] = "2759f8e88ef4498a51007b82ce8ca8b3c1d51e5ecfcd6fa654593862f10f1ca9";
     }
-    const [availability, setAvailability] = (0, import_react18.useState)(null);
+    const [availability, setAvailability] = (0, import_react19.useState)(null);
     let t0;
     let t1;
     if ($[1] === /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel")) {
@@ -41162,7 +41209,7 @@ ${error.stack}` : String(error));
       t0 = $[1];
       t1 = $[2];
     }
-    (0, import_react18.useEffect)(t0, t1);
+    (0, import_react19.useEffect)(t0, t1);
     return availability;
   }
   function recognizeText(uri, options = {}) {
@@ -41195,7 +41242,7 @@ ${error.stack}` : String(error));
   }
 
   // js/gamepad.ts
-  var import_react19 = __toESM(require_react(), 1);
+  var import_react20 = __toESM(require_react(), 1);
   var idle = {
     x: 0,
     y: 0,
@@ -41209,9 +41256,9 @@ ${error.stack}` : String(error));
   };
   function useGamepad(options = {}) {
     const pad = useSharedValue(idle);
-    const onPress = (0, import_react19.useRef)(options.onPress);
+    const onPress = (0, import_react20.useRef)(options.onPress);
     onPress.current = options.onPress;
-    (0, import_react19.useEffect)(() => {
+    (0, import_react20.useEffect)(() => {
       void nativeCall("gamepadStart", {
         id: pad.__shared
       });
@@ -41262,13 +41309,13 @@ ${error.stack}` : String(error));
   var DrawingCanvas = host7("DrawingCanvas");
 
   // js/flair.tsx
-  var import_compiler_runtime19 = __toESM(require_compiler_runtime(), 1);
-  var import_react20 = __toESM(require_react(), 1);
+  var import_compiler_runtime20 = __toESM(require_compiler_runtime(), 1);
+  var import_react21 = __toESM(require_react(), 1);
   var import_jsx_runtime9 = __toESM(require_jsx_runtime(), 1);
   var host8 = (tag) => tag;
   var ParticleView = host8("ParticleView");
   var shown = null;
-  var listeners5 = /* @__PURE__ */ new Set();
+  var listeners6 = /* @__PURE__ */ new Set();
   var nextCelebration = 1;
   function celebrate(preset = "confetti", options = {}) {
     const id = nextCelebration++;
@@ -41277,27 +41324,27 @@ ${error.stack}` : String(error));
       preset,
       emoji: options.emoji
     };
-    listeners5.forEach((l) => l());
+    listeners6.forEach((l) => l());
     setTimeout(() => {
       if (shown?.id === id) {
         shown = null;
-        listeners5.forEach((l) => l());
+        listeners6.forEach((l) => l());
       }
     }, 5e3);
   }
   function CelebrationHost() {
-    const $ = (0, import_compiler_runtime19.c)(7);
+    const $ = (0, import_compiler_runtime20.c)(7);
     if ($[0] !== "eebd6aff7faf3d0d6bf2a1fcfcfd6c75c73c5a7a17f01899f4697304b79db814") {
       for (let $i = 0; $i < 7; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
       $[0] = "eebd6aff7faf3d0d6bf2a1fcfcfd6c75c73c5a7a17f01899f4697304b79db814";
     }
-    const current3 = (0, import_react20.useSyncExternalStore)(_temp18, _temp210);
-    if (!current3) {
+    const current4 = (0, import_react21.useSyncExternalStore)(_temp19, _temp210);
+    if (!current4) {
       return null;
     }
-    const burst = current3.preset === "confetti" ? 160 : current3.preset === "fireworks" ? 90 : 40;
+    const burst = current4.preset === "confetti" ? 160 : current4.preset === "fireworks" ? 90 : 40;
     let t0;
     if ($[1] === /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel")) {
       t0 = {
@@ -41309,12 +41356,12 @@ ${error.stack}` : String(error));
       t0 = $[1];
     }
     let t1;
-    if ($[2] !== burst || $[3] !== current3.emoji || $[4] !== current3.id || $[5] !== current3.preset) {
-      t1 = /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Portal, { alignment: "center", interactive: false, children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(ParticleView, { preset: current3.preset, emoji: current3.emoji, burst, frame: t0, ignoresSafeArea: true }, current3.id) });
+    if ($[2] !== burst || $[3] !== current4.emoji || $[4] !== current4.id || $[5] !== current4.preset) {
+      t1 = /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Portal, { alignment: "center", interactive: false, children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(ParticleView, { preset: current4.preset, emoji: current4.emoji, burst, frame: t0, ignoresSafeArea: true }, current4.id) });
       $[2] = burst;
-      $[3] = current3.emoji;
-      $[4] = current3.id;
-      $[5] = current3.preset;
+      $[3] = current4.emoji;
+      $[4] = current4.id;
+      $[5] = current4.preset;
       $[6] = t1;
     } else {
       t1 = $[6];
@@ -41324,16 +41371,16 @@ ${error.stack}` : String(error));
   function _temp210() {
     return shown;
   }
-  function _temp18(listener) {
-    listeners5.add(listener);
-    return () => listeners5.delete(listener);
+  function _temp19(listener) {
+    listeners6.add(listener);
+    return () => listeners6.delete(listener);
   }
   addRootElement("swiftjsx-celebrations", /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(CelebrationHost, {}));
   var Lottie = host8("Lottie");
 
   // js/multiplayer.ts
-  var import_compiler_runtime20 = __toESM(require_compiler_runtime(), 1);
-  var import_react21 = __toESM(require_react(), 1);
+  var import_compiler_runtime21 = __toESM(require_compiler_runtime(), 1);
+  var import_react22 = __toESM(require_react(), 1);
   var nextRoom = 1;
   var HELLO_EVERY = 15e3;
   var GONE_AFTER = 45e3;
@@ -41542,8 +41589,8 @@ ${error.stack}` : String(error));
     apply(key, entry2) {
       if (typeof key !== "string" || typeof entry2.c !== "number" || typeof entry2.w !== "string") return;
       this.clock = Math.max(this.clock, entry2.c);
-      const current3 = this.state.get(key);
-      if (current3 && (current3.c > entry2.c || current3.c === entry2.c && current3.w >= entry2.w)) return;
+      const current4 = this.state.get(key);
+      if (current4 && (current4.c > entry2.c || current4.c === entry2.c && current4.w >= entry2.w)) return;
       this.state.set(key, entry2);
       this.stateListeners.get(key)?.forEach((l) => l());
     }
@@ -41579,7 +41626,7 @@ ${error.stack}` : String(error));
   var incomingListeners = /* @__PURE__ */ new Set();
   var asked = false;
   function useIncomingInvite() {
-    const $ = (0, import_compiler_runtime20.c)(2);
+    const $ = (0, import_compiler_runtime21.c)(2);
     if ($[0] !== "81918126b2cd3238f9a083249b48f482476d6c73e8fc71416df9bd2c27433d38") {
       for (let $i = 0; $i < 2; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
@@ -41593,8 +41640,8 @@ ${error.stack}` : String(error));
     } else {
       t0 = $[1];
     }
-    (0, import_react21.useEffect)(_temp72, t0);
-    return (0, import_react21.useSyncExternalStore)(_temp82, _temp92);
+    (0, import_react22.useEffect)(_temp72, t0);
+    return (0, import_react22.useSyncExternalStore)(_temp82, _temp92);
   }
   function _temp92() {
     return incoming;
@@ -41629,9 +41676,9 @@ ${error.stack}` : String(error));
   }
   function _temp211(link) {
     incoming = link;
-    incomingListeners.forEach(_temp19);
+    incomingListeners.forEach(_temp20);
   }
-  function _temp19(l) {
+  function _temp20(l) {
     return l();
   }
   var idle2 = {
@@ -41656,8 +41703,8 @@ ${error.stack}` : String(error));
     const ready = explicit || opened !== void 0;
     const enabled = options.enabled !== false;
     const name = options.name ?? "";
-    const [handle, setHandle] = (0, import_react21.useState)(null);
-    (0, import_react21.useEffect)(() => {
+    const [handle, setHandle] = (0, import_react22.useState)(null);
+    (0, import_react22.useEffect)(() => {
       if (!ready || !enabled) return;
       const made = new RoomHandle(invite ?? null, name);
       setHandle(made);
@@ -41666,26 +41713,26 @@ ${error.stack}` : String(error));
         setHandle(null);
       };
     }, [ready, enabled, invite]);
-    return (0, import_react21.useSyncExternalStore)(handle?.subscribe ?? never, () => handle?.snapshot ?? idle2);
+    return (0, import_react22.useSyncExternalStore)(handle?.subscribe ?? never, () => handle?.snapshot ?? idle2);
   }
   function useSharedState(room, key, initial) {
     const handle = room.__handle;
-    const value = (0, import_react21.useSyncExternalStore)(handle ? (l) => handle.subscribeKey(key, l) : never, () => handle?.state.get(key)?.v);
-    const current3 = value === void 0 ? initial : value;
-    const latest = (0, import_react21.useRef)(current3);
-    latest.current = current3;
+    const value = (0, import_react22.useSyncExternalStore)(handle ? (l) => handle.subscribeKey(key, l) : never, () => handle?.state.get(key)?.v);
+    const current4 = value === void 0 ? initial : value;
+    const latest = (0, import_react22.useRef)(current4);
+    latest.current = current4;
     const set = (next) => {
       const resolved = typeof next === "function" ? next(latest.current) : next;
       latest.current = resolved;
       handle?.set(key, resolved);
     };
-    return [current3, set];
+    return [current4, set];
   }
   function useRoomMessages(room, fn) {
-    const latest = (0, import_react21.useRef)(fn);
+    const latest = (0, import_react22.useRef)(fn);
     latest.current = fn;
     const handle = room.__handle;
-    (0, import_react21.useEffect)(() => handle?.snapshot.onMessage((data, from) => latest.current(data, from)), [handle]);
+    (0, import_react22.useEffect)(() => handle?.snapshot.onMessage((data, from) => latest.current(data, from)), [handle]);
   }
 
   // cli/libraries.mjs

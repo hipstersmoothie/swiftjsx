@@ -20,6 +20,14 @@ open Host.xcodeproj                   # set your team to run on a device
     glyph on its color, until it runs. Over it, a bar: Close, its name, and ⋯ (Edit or Remix,
     Publish…, Share Link, Like, Report). Swiping down also closes it, ending its runtime.
     Long-press in the library for the same, Delete, and a preview of its screen.
+  - **Full screen:** ⋯ → Full Screen takes the bar and the status bar away, leaving a small
+    button beside the Dynamic Island: a tap leaves full screen, holding it shows Close and
+    the rest. The gadget opens that way next time. A gadget can open full screen
+    (`"fullScreen": true` in its manifest) or go in and out itself (`useFullScreen()`); the
+    person's choice wins. **Account → Open Gadgets Full Screen** opens every gadget as a
+    full-screen page (bar kept) instead of a sheet. The gadget is drawn in one hosting
+    controller (`GadgetStage.swift`) that moves between the sheet and full screen, so a
+    game or a video carries on through the switch.
   - The gallery's pictures are in `Assets.xcassets/ExampleShots` (light and dark), taken
     by `scripts/example-shots.sh <simulator udid> [example…]`: each example run fresh,
     with no data. Bluesky, Odd One Out and Pokédex have none and show their icon's art
@@ -32,6 +40,10 @@ open Host.xcodeproj                   # set your team to run on a device
   - Providers: OpenRouter (its public model catalog, with prices), Anthropic (the Claude presets), OpenAI, or any OpenAI-compatible server by base URL.
   - Keys go in the Keychain, one per provider.
 - **Create (+):** a conversation like Messages, with the live app as a shrunk phone above it (the corner button opens it full screen). The gadget's name at the top opens Problems / View Tree / Files.
+  The agent keeps building when you leave the app: on iOS 26 each request is a
+  continued-processing task (`BackgroundBuild.swift`, `at.gadg.app.build.*`), shown in a Live
+  Activity with what it's doing and how far along it is, where it can be stopped. Earlier
+  iOS gets UIKit's half minute. The Simulator has no BGTaskScheduler, so try it on a phone.
   - With a model and key set up, you describe the app and the agent builds it. The chat shows its replies, what it did, the build status after each edit, and choices when it asks you something.
   - Stop cancels the agent; Undo, on the last request's line in the chat (like Undo Send), puts the app back to how it was before it.
   - Under the chat: tokens and cost for this session and for the app.

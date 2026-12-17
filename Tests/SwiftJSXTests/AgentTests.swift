@@ -422,6 +422,59 @@ export default function App() {
         #expect(await agent.undo() == false)
     }
 
+    @Test func aTurnKnowsItsPlaceInTheConversation() async throws {
+        let session = await session()
+        defer { session.close() }
+        let provider = ScriptedProvider([
+            done("Hi."),
+            calls([("write_file", ["path": "App.tsx", "content": .string(counterApp)])]),
+            done("Made it."),
+        ])
+        let agent = Agent(session: session, model: testModel, provider: provider)
+        await agent.send("hello")
+        let firstEnd = try #require(agent.transcript.last?.id)
+        await agent.send("make a counter")
+        let first = try #require(agent.turns.first?.entries), second = try #require(agent.turns.last?.entries)
+        #expect(first.upperBound == firstEnd + 1)
+        #expect(second.lowerBound == first.upperBound)
+        #expect(agent.transcript.filter { second.contains($0.id) }.count == agent.transcript.count - first.count)
+    }
+
+    @Test func aConversationSavedMidRequestCanBeUndoneAndGoesOn() async throws {
+        let session = await session()
+        defer { session.close() }
+        let before = session.app
+        let provider = ScriptedProvider([
+            calls([("write_file", ["path": "App.tsx", "content": .string(counterApp)])]),
+            calls([("ask_user", ["question": "Which color?"])]),
+        ])
+        let agent = Agent(session: session, model: testModel, provider: provider)
+        let work = Task { await agent.send("make a counter") }
+        #expect(await eventually { agent.question != nil })
+        let saved = agent.saved
+        agent.cancel()
+        _ = await work.value
+
+        // The request so far, as if it had been stopped: undoable, nothing left hanging.
+        let turn = try #require(saved.turns.last)
+        #expect(turn.outcome == .cancelled)
+        #expect(saved.transcript.allSatisfy { turn.entries?.contains($0.id) == true })
+        guard case .notice = saved.transcript.last?.kind else { Issue.record("no notice"); return }
+        #expect(saved.history.last?.toolCalls.isEmpty == true)
+        #expect(saved.note?.contains("interrupted") == true)
+
+        let next = ScriptedProvider([{ request in
+            #expect(request.messages.last?.text.contains("interrupted") == true)
+            return try done("OK.")(request)
+        }])
+        let again = Agent(session: session, model: testModel, provider: next)
+        again.restore(saved)
+        #expect(await again.undo())
+        #expect(session.app.sources == before.sources)
+        await again.send("start over")
+        #expect(next.requestCount == 1)
+    }
+
     @Test func retriesWhenTheAPIIsBusyAndReportsFailures() async throws {
         let session = await session()
         defer { session.close() }
@@ -437,6 +490,8 @@ export default function App() {
         let outcome = await agent.send("again")
         guard case .failed(let message) = outcome else { Issue.record("\(outcome)"); return }
         #expect(message.contains("rejected"))
+        // The failure's notice is the turn's (what Try Again goes by).
+        #expect(agent.turns.last?.entries?.contains(try #require(agent.transcript.last?.id)) == true)
     }
 
     @Test func aRefusalStopsTheTurn() async throws {
@@ -767,5 +822,31 @@ export default function App() {
         #expect(calls[1].parsedArguments?["network"]?[0]?.string == "api.example.com")
         #expect(calls[2].parsedArguments?["path"]?.string == "a.ts")
         #expect(shown.contains("Writing two files.") && shown.contains("All done.") && !shown.contains("<tool"))
+    }
+
+    /// A reply streaming in shows only what will stay: at every point, the start of what's
+    /// shown when it's done, so its bubble only grows (no code in it that then goes).
+    @Test func aReplyBeingWrittenShowsWhatItWillEndUpAs() {
+        let text = """
+
+        Writing it now.
+        <tool name="write_file" path="App.tsx">
+        export default function App() { return <Text>hi</Text>; }
+        </tool>
+        <tool name="set_manifest">{"name": "Tips"}</tool>
+        Done: <b>tips</b> and a <toolbar>.
+
+
+        """
+        let final = TextToolProvider.parse(text, tools: []).text
+        #expect(final.hasPrefix("Writing it now.") && final.hasSuffix("a <toolbar>."), "\(final)")
+        var lastShown = ""
+        for end in text.indices + [text.endIndex] {
+            let shown = TextToolProvider.visibleWhileWriting(String(text[..<end]))
+            #expect(final.hasPrefix(shown), "\(String(text[..<end]).debugDescription) showed \(shown.debugDescription)")
+            #expect(shown.count >= lastShown.count)
+            lastShown = shown
+        }
+        #expect(lastShown == final)
     }
 }

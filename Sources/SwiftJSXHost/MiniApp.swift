@@ -67,13 +67,17 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
     /// "write" (private records in its data space) or "publish" (public records
     /// in the user's repo, like posting to Bluesky; the user grants it).
     public var lexicons: [String: LexiconAccess]
+    /// Opens full screen, with no bar of gadg.at's above it and no status bar: games,
+    /// players, cameras. The person can still leave full screen (and come back) from the
+    /// host's control; a gadget that goes full screen only sometimes uses `useFullScreen()`.
+    public var fullScreen: Bool
 
     public init(id: String, name: String, version: String = "1.0.0", description: String? = nil,
                 sdkVersion: Int = MiniAppManifest.currentSDKVersion, icon: Icon = Icon(symbol: "app", color: "blue"),
                 main: String = "App.tsx", permissions: [GuestCapability] = [], network: [String] = [],
                 openURL: String? = nil, forkedFrom: String? = nil, widgets: [WidgetDeclaration] = [],
                 actions: [ActionDeclaration] = [], liveActivities: [LiveActivityDeclaration] = [], shareTarget: ShareDeclaration? = nil, toggles: [ToggleDeclaration] = [], background: BackgroundDeclaration? = nil,
-                data: [String: JSONValue] = [:], lexicons: [String: LexiconAccess] = [:]) {
+                data: [String: JSONValue] = [:], lexicons: [String: LexiconAccess] = [:], fullScreen: Bool = false) {
         self.id = id
         self.name = name
         self.version = version
@@ -93,6 +97,7 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
         self.background = background
         self.data = data
         self.lexicons = lexicons
+        self.fullScreen = fullScreen
     }
 
     public init(from decoder: Decoder) throws {
@@ -121,6 +126,7 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
         let access = try c.decodeIfPresent([String: String].self, forKey: .lexicons) ?? [:]
         lexicons = access.compactMapValues(LexiconAccess.init(rawValue:))
         unknownLexiconAccess = access.filter { LexiconAccess(rawValue: $0.value) == nil }
+        fullScreen = try c.decodeIfPresent(Bool.self, forKey: .fullScreen) ?? false
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -144,10 +150,11 @@ public struct MiniAppManifest: Codable, Sendable, Hashable {
         try c.encodeIfPresent(background, forKey: .background)
         if !data.isEmpty { try c.encode(data, forKey: .data) }
         if !lexicons.isEmpty { try c.encode(lexicons.mapValues(\.rawValue), forKey: .lexicons) }
+        if fullScreen { try c.encode(true, forKey: .fullScreen) }
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, version, description, sdkVersion, icon, main, permissions, network, openURL, forkedFrom, widgets, actions, liveActivities, shareTarget, toggles, background, data, lexicons
+        case id, name, version, description, sdkVersion, icon, main, permissions, network, openURL, forkedFrom, widgets, actions, liveActivities, shareTarget, toggles, background, data, lexicons, fullScreen
     }
 
     private var unknownPermissions: [String] = []

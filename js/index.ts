@@ -40,6 +40,7 @@ export {
   type NotificationContent, type NotificationResponse, type NotificationRequest, type NotificationCategory, type NotificationAction, type SpeakOptions,
 } from "./services";
 export { useEnvironment, useColorScheme, type Environment } from "./environment";
+export { useFullScreen, setFullScreen, isFullScreen } from "./fullscreen";
 export { hot } from "./hot";
 export { defineActions, type ActionFunction } from "./actions";
 export { defineWidgets, type WidgetDefinition, type WidgetProps, type WidgetContext, type WidgetEntry, type WidgetFamily } from "./widgets";

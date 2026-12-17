@@ -15,10 +15,12 @@
 			</array>
 		</dict>
 	</array>
-	<!-- Widgets are drawn again in the background (WidgetPublisher.refreshTask). -->
+	<!-- Widgets are drawn again in the background (WidgetPublisher.refreshTask), and the
+	     agent keeps building when the app is left (BackgroundBuild, one task per build). -->
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
 		<string>at.gadg.app.widgets.refresh</string>
+		<string>at.gadg.app.build.*</string>
 	</array>
 	<key>UIBackgroundModes</key>
 	<array>

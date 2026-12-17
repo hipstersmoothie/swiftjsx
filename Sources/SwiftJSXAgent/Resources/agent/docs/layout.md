@@ -35,3 +35,4 @@ export default function App() {
 - `frame={{ maxWidth: "infinity" }}` fills the width; `Spacer` pushes things apart in a stack.
 - Dark mode works automatically with system colors ("label", "secondaryLabel", "systemBackground", "secondarySystemBackground").
 - Safe areas are handled for you; `ignoresSafeArea` on a background to bleed under the bars.
+- Full screen: gadg.at shows an app under a bar with its name. A game, player or camera that should always fill the screen sets `full_screen` with set_manifest. To go full screen only sometimes (while a video plays, during a round), use `const [fullScreen, setFullScreen] = useFullScreen();` and call `setFullScreen(true)` / `setFullScreen(false)`. The person can leave full screen on their own, so show what `fullScreen` says rather than keeping your own flag. In full screen, keep buttons out of the top edge: that's where the host's control is.
