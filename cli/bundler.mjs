@@ -17,6 +17,7 @@ import nativeGlobalsPlugin from "./native-globals-plugin.mjs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { LIBRARIES } from "./libraries.mjs";
+import { moduleTypeProvider } from "./compiler-types.mjs";
 
 export const common = {
   bundle: true,
@@ -138,7 +139,9 @@ function reactCompilerOptions(file, stats, dev, skipped = []) {
     target: "19",
     // Skip (and report) components the compiler can't prove safe; never fail the build.
     panicThreshold: "none",
-    environment: !dev ? {} : {
+    environment: !dev ? { moduleTypeProvider } : {
+      // Shared values are mutable boxes (compiler-types.mjs).
+      moduleTypeProvider,
       // Drop a component's memo cache when its source changes, so a hot update
       // never renders new code against cached JSX from the old code. React 19's
       // dev build already does this when Refresh swaps a component's function;

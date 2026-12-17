@@ -20,6 +20,7 @@ import jsxDevelopment from "@babel/plugin-transform-react-jsx-development";
 import jsxProduction from "@babel/plugin-transform-react-jsx";
 import commonjs from "@babel/plugin-transform-modules-commonjs";
 import workletsPlugin, { markAutoWorklets } from "../../cli/worklets-plugin.mjs";
+import { moduleTypeProvider } from "../../cli/compiler-types.mjs";
 import { LIBRARIES } from "../../cli/libraries.mjs";
 
 /** What apps can import besides their own files (js/runtime-entry.ts). */
@@ -126,7 +127,8 @@ function reactCompilerOptions(filename, source, dev, diagnostics) {
     // It looks for react-native-reanimated with require.resolve.
     enableReanimatedCheck: false,
     // Drop a component's memo cache when its source changes (see cli/bundler.mjs).
-    environment: dev ? { enableResetCacheOnSourceFileChanges: true } : {},
+    // Shared values are mutable boxes (cli/compiler-types.mjs).
+    environment: { moduleTypeProvider, ...(dev ? { enableResetCacheOnSourceFileChanges: true } : {}) },
     logger: {
       logEvent(_file, event) {
         if (event.kind !== "CompileError" && event.kind !== "PipelineError") return;
