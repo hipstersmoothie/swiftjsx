@@ -186,21 +186,58 @@
     .bento { display: grid; grid-template-columns: repeat(6, 1fr); gap: 24px; margin-top: 46px; }
     .tile-b { padding: 26px; display: flex; flex-direction: column; gap: 22px; overflow: hidden; }
     .tile-b .art { min-height: 178px; border-radius: 18px; border: 2.5px solid var(--line); display: grid; place-items: center; padding: 18px; position: relative; overflow: hidden; }
-    .b-widget { grid-column: span 2; } .b-siri { grid-column: span 2; } .b-live { grid-column: span 2; }
     .b-native { grid-column: span 4; } .b-more { grid-column: span 2; }
-    .widget { width: 150px; height: 150px; border-radius: 30px; background: #fff; color: #000; padding: 15px; display: grid; grid-template-rows: auto 1fr auto; box-shadow: 0 10px 24px rgba(0, 0, 0, .22); font-family: -apple-system, system-ui, sans-serif; position: relative; rotate: -3deg; }
-    .widget .wt { font-size: 13px; font-weight: 700; color: #32ADE6; } .widget .wn { font-size: 54px; font-weight: 700; line-height: 1; align-self: center; font-variant-numeric: tabular-nums; } .widget .ws { font-size: 12px; color: #8E8E93; font-weight: 600; }
-    .widget button { position: absolute; right: 13px; bottom: 13px; width: 38px; height: 38px; border-radius: 50%; border: 0; background: #32ADE6; color: #fff; font-size: 25px; line-height: 1; padding: 0 0 3px; transition: transform .1s; }
-    .widget button:active { transform: scale(.88); }
-    .siri { width: 100%; display: grid; gap: 10px; font-family: -apple-system, system-ui, sans-serif; font-size: 15px; }
-    .siri div { padding: 10px 14px; border-radius: 18px; max-width: 92%; transition: opacity .35s, transform .35s; }
-    .siri .me { justify-self: end; background: #fff; color: #000; border-bottom-right-radius: 6px; }
-    .siri .it { justify-self: start; color: #fff; background: linear-gradient(120deg, #5E5CE6, #BF5AF2 55%, #FF375F); border-bottom-left-radius: 6px; }
-    .siri.swap div { opacity: 0; transform: translateY(8px); }
-    .live { display: flex; align-items: center; gap: 12px; background: #000; color: #fff; border-radius: 999px; padding: 9px 18px 9px 11px; font-family: -apple-system, system-ui, sans-serif; font-weight: 600; box-shadow: 0 10px 24px rgba(0, 0, 0, .3); animation: breathe 3.2s ease-in-out infinite; }
-    .live span:first-child { width: 34px; height: 34px; border-radius: 50%; background: #FF9F0A; display: grid; place-items: center; font-size: 18px; }
-    .live b { color: #FF9F0A; font-variant-numeric: tabular-nums; font-size: 19px; margin-left: 22px; }
-    @keyframes breathe { 50% { transform: scale(1.05); } }
+    /* One gadget, everywhere: the water tracker, its widgets, Siri, Control Center, the Lock Screen and its record */
+    .world { --lv: .375; margin-top: 46px; padding: 30px 30px 34px; border-radius: 34px; position: relative; overflow: hidden; color: #17141F;
+      background: radial-gradient(circle at 12% 0, #8FD3FF 0, transparent 46%), radial-gradient(circle at 92% 100%, #A78BFA 0, transparent 52%), #4C8DFF; }
+    .w-wish { width: fit-content; max-width: 100%; margin: 0 auto 28px; background: #fff; border: 2.5px solid #17141F; border-radius: 22px; box-shadow: 4px 4px 0 #17141F; padding: 11px 18px; font: 500 17px/1.35 var(--display); text-align: center; }
+    .w-grid { display: grid; grid-template-columns: 262px minmax(0, 1fr) minmax(0, 318px); gap: 30px; align-items: center; }
+    .w-deep { position: relative; overflow: hidden; color: #fff; font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; background: radial-gradient(circle at 85% 12%, #4338CA, transparent 60%), linear-gradient(#082F49, #075985); }
+    .w-deep > *:not(.sea) { position: relative; z-index: 1; } .w-deep small { text-shadow: 0 1px 3px rgba(8, 47, 73, .75); }
+    .w-phone .sea { will-change: transform; }
+    .sea { position: absolute; left: 0; right: 0; bottom: 0; height: calc(13% + var(--lv) * 61%); background: linear-gradient(#2FA4DD, #0B6FA8); transition: height .9s cubic-bezier(.3, 1.35, .5, 1); }
+    .sea::before, .sea::after { content: ""; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: 13px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 14' preserveAspectRatio='none'%3E%3Cpath d='M0 8Q30-1 60 8T120 8V14H0Z' fill='%232FA4DD'/%3E%3C/svg%3E") repeat-x 0 0 / 120px 100%; animation: drift 4s linear infinite; }
+    .sea::before { height: 20px; opacity: .45; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 14' preserveAspectRatio='none'%3E%3Cpath d='M0 8Q30-1 60 8T120 8V14H0Z' fill='%237DD3FC'/%3E%3C/svg%3E"); animation-duration: 7s; animation-direction: reverse; }
+    @keyframes drift { to { background-position-x: 120px; } }
+    .w-add { display: grid; place-items: center; border: 0; border-radius: 50%; background: #fff; color: #0C4A6E; line-height: 1; transition: transform .1s; padding: 0; }
+    .w-add:active { transform: scale(.88); }
+    .w-add svg { width: 46%; height: 46%; }
+    .w-n { display: inline-block; font-weight: 800; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; background: linear-gradient(#fff, #BAE6FD); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+    .w-phone { padding: 9px; background: #17141F; border: 2.5px solid #17141F; border-radius: 46px; box-shadow: 8px 8px 0 #17141F; rotate: -2deg; }
+    .w-app { height: 506px; border-radius: 36px; display: flex; flex-direction: column; align-items: center; padding: 13px 18px 20px; }
+    .w-live { display: flex; align-items: center; justify-content: space-between; width: 100%; background: #000; border-radius: 999px; padding: 7px 14px 7px 8px; font-size: 13px; font-weight: 600; }
+    .w-live span { display: flex; align-items: center; gap: 7px; } .w-live b { color: #7DD3FC; font-variant-numeric: tabular-nums; }
+    .w-app h3 { align-self: flex-start; font-size: 26px; font-weight: 700; letter-spacing: -.02em; margin-top: 16px; }
+    .w-app .w-n { font-size: 112px; margin-top: 26px; }
+    .w-app small { font-size: 15px; font-weight: 600; opacity: .85; }
+    .w-drops { display: flex; gap: 5px; margin-top: 16px; } .w-drops i { width: 17px; height: 17px; border-radius: 3px 50% 50% 50%; rotate: 45deg; border: 2px solid rgba(255, 255, 255, .75); transition: background .3s, transform .4s cubic-bezier(.3, 1.8, .5, 1); transform: scale(.82); } .w-drops i.on { background: #fff; transform: none; }
+    .w-app .w-add { width: 66px; height: 66px; margin-top: auto; box-shadow: 0 8px 20px rgba(0, 0, 0, .28); }
+
+    .w-mid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 18px; }
+    .w-mid figure { margin: 0; min-width: 0; } .w-mid .wide { grid-column: span 2; }
+    .w-mid figcaption { margin-top: 9px; font: 500 14.5px/1.25 var(--display); text-align: center; }
+    .w-card { border-radius: 28px; box-shadow: 0 10px 24px rgba(8, 47, 73, .38); height: 152px; padding: 15px 16px; }
+    .w-small .w-n { font-size: 50px; display: block; width: fit-content; } .w-small small { font-size: 12.5px; font-weight: 700; opacity: .85; } .w-small .w-add { position: absolute; right: 13px; bottom: 13px; width: 40px; height: 40px; }
+    .w-week { display: grid; grid-template-columns: auto 1fr; gap: 20px; }
+    .w-week > div:nth-child(2) { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; } .w-week b { display: block; font-size: 16px; } .w-week small { font-size: 12.5px; opacity: .85; font-weight: 600; } .w-week .w-n { font-size: 44px; }
+    .w-bars { display: flex; align-items: flex-end; gap: 7px; height: 100%; } .w-bars span { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 700; opacity: .75; } .w-bars span:last-child { opacity: 1; }
+    .w-bars i { width: 100%; max-width: 17px; min-height: 4px; border-radius: 6px; background: rgba(255, 255, 255, .72); transition: height .6s cubic-bezier(.3, 1.4, .5, 1); } .w-bars span:last-child i { background: #FFD23F; }
+    .w-cc { background: rgba(23, 20, 31, .5); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); display: grid; grid-template-columns: 1fr 1fr; gap: 11px; padding: 14px; place-items: center; }
+    .w-cc > * { width: 55px; height: 55px; border-radius: 50%; border: 0; padding: 0; display: grid; place-items: center; font-size: 22px; background: rgba(255, 255, 255, .17); }
+    .w-cc button { background: #fff; transition: transform .1s; } .w-cc button:active { transform: scale(.88); } .w-cc .now { animation: ping-w 2.4s infinite; }
+    @keyframes ping-w { from { box-shadow: 0 0 0 0 rgba(255, 255, 255, .7); } 60%, to { box-shadow: 0 0 0 13px transparent; } }
+    .w-siri { width: 100%; display: flex; align-items: center; justify-content: center; gap: 11px; border: 0; border-radius: 999px; padding: 12px 18px; color: #fff; font: 600 15px/1.25 -apple-system, system-ui, sans-serif; background: linear-gradient(110deg, #5E5CE6, #BF5AF2 55%, #FF375F); box-shadow: 0 10px 24px rgba(8, 47, 73, .38); transition: transform .12s; }
+    .w-siri:active { transform: scale(.97); } .w-siri i { flex: none; width: 23px; height: 23px; border-radius: 50%; background: conic-gradient(#7DD3FC, #fff, #F9A8D4, #C4B5FD, #7DD3FC); animation: spin 3s linear infinite; }
+
+    .w-rec { background: #17141F; color: #F6EEDD; border: 2.5px solid #17141F; border-radius: 24px; box-shadow: 0 0 0 2.5px #F6EEDD, 8px 8px 0 2.5px #17141F; rotate: 1.2deg; overflow: hidden; font: 12.5px/1.62 ui-monospace, SFMono-Regular, Menlo, monospace; min-width: 0; }
+    .w-who { display: flex; align-items: center; gap: 10px; padding: 13px 15px; background: #2C2740; font: 600 17px/1.15 var(--display); } .w-who small { display: block; font: 12.5px/1.3 var(--body); color: #B5AEC4; } .w-who > span:first-child { font-size: 24px; }
+    .w-sync { margin-left: auto; flex: none; font: 600 12px/1 var(--display); padding: 6px 10px; border-radius: 999px; background: #2EC4B6; color: #17141F; transition: background .2s; } .w-sync.busy { background: #FFD23F; }
+    .w-path { padding: 11px 15px 0; color: #B5AEC4; font-size: 11.5px; overflow-wrap: anywhere; }
+    .w-rec pre { margin: 0; padding: 9px 15px 13px; font: inherit; white-space: pre-wrap; } .w-rec .k { color: #A78BFA; } .w-rec .s { color: #B8E24A; } .w-rec .v { color: #17141F; background: #FFD23F; border-radius: 5px; padding: 1px 6px; font-weight: 700; display: inline-block; }
+    .w-old { list-style: none; margin: 0; padding: 0; border-top: 2px dashed rgba(246, 238, 221, .22); } .w-old li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 15px; color: #B5AEC4; } .w-old li + li { border-top: 1px solid rgba(246, 238, 221, .1); } .w-old b { color: #F6EEDD; font-weight: 600; white-space: nowrap; }
+    .w-note { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px 34px; margin-top: 34px; font-size: 16px; line-height: 1.45; } .w-note b { font: 600 18px/1.2 var(--display); display: block; margin-bottom: 3px; }
+    .w-fly { position: absolute; z-index: 30; left: 0; top: 0; pointer-events: none; font-size: 19px; line-height: 1; }
     .caps { display: flex; flex-wrap: wrap; gap: 9px; }
     .cap { display: inline-flex; gap: 7px; align-items: center; padding: 8px 13px; border: 2.5px solid var(--line); border-radius: 999px; font: 500 15px/1 var(--display); background: var(--c); color: var(--on); transition: transform .25s cubic-bezier(.3, 1.8, .5, 1); }
     .cap:hover { transform: rotate(-4deg) scale(1.08); }
@@ -328,14 +365,17 @@
     @media (max-width: 940px) {
       .hero { grid-template-columns: 1fr; gap: 44px; padding-bottom: 50px; }
       .steps, .facts { grid-template-columns: 1fr; } .step:nth-child(2) { margin-top: 0; }
-      .bento { grid-template-columns: 1fr 1fr; } .b-widget, .b-siri { grid-column: span 1; } .b-live, .b-native, .b-more, .b-offline { grid-column: span 2; } .b-offline { flex-direction: column; align-items: stretch; gap: 22px; }
+      .bento { grid-template-columns: 1fr 1fr; } .b-native, .b-more, .b-offline { grid-column: span 2; }
+      .w-grid { grid-template-columns: 262px minmax(0, 1fr); } .w-rec { grid-column: span 2; }
+      .b-offline { flex-direction: column; align-items: stretch; gap: 22px; }
       .share { grid-template-columns: 1fr; gap: 40px; } .share .knock { order: 2; } section { padding: 56px 0; }
       .groups { grid-template-columns: 1fr; gap: 40px; }
       .rphones { gap: 14px; } .rscreen { border-width: 6px; border-radius: 28px; padding: 13px 10px 15px; }
     }
     @media (max-width: 600px) {
       body { font-size: 16px; } .wrap { width: calc(100% - 32px); }
-      .bento { grid-template-columns: 1fr; } .b-widget, .b-siri, .b-live, .b-native, .b-more, .b-offline { grid-column: span 1; }
+      .bento { grid-template-columns: 1fr; } .b-native, .b-more, .b-offline { grid-column: span 1; }
+      .world { padding: 20px 16px 26px; border-radius: 28px; } .w-grid { grid-template-columns: minmax(0, 1fr); gap: 34px; } .w-phone { width: 262px; justify-self: center; } .w-rec { grid-column: auto; rotate: .6deg; } .w-note { grid-template-columns: 1fr; } .w-wish { font-size: 15.5px; } .w-mid { gap: 20px 14px; }
       .stage { padding-inline: 14px; } .tile { width: 50px; height: 50px; font-size: 24px; border-radius: 15px; }
       .tile.t1 { left: -6px; top: -14px; } .tile.t2 { right: -6px; } .tile.t3 { left: -10px; } .tile.t4 { right: -8px; } .tile.t5 { display: none; }
       .phone { width: 314px; margin-inline: auto; transform: rotate(1deg); box-shadow: 8px 8px 0 var(--pink), 8px 8px 0 2.5px var(--line); }
@@ -412,26 +452,51 @@
       <section>
         <p class="kicker reveal">More than a screen</p>
         <h2 class="display reveal">Gadgets go where apps go.</h2>
-        <p class="sub reveal">A gadget isn't stuck inside gadg.at. Ask for a widget, a Siri command or a timer on your Lock Screen, and it gets one.</p>
+        <p class="sub reveal">A gadget isn't stuck inside gadg.at. Here's one wish and everywhere it ended up. They're all the same gadget, so tap any of them and watch the rest keep up.</p>
+        <div class="world sticker reveal" id="world">
+          <p class="w-wish">“Track my water, with a goal of 8. Give me widgets, and let me add a glass without opening it.”</p>
+          <div class="w-grid">
+            <div class="w-phone">
+              <div class="w-app w-deep" data-drop>
+                <span class="sea"></span>
+                <div class="w-live" title="A Live Activity in the Dynamic Island"><span>💧 Next glass</span><b id="live-time">42:10</b></div>
+                <h3>Water</h3>
+                <b class="w-n" data-n>3</b><small>of 8 glasses</small>
+                <div class="w-drops" id="w-drops" aria-hidden="true"></div>
+                <button type="button" class="w-add" data-add aria-label="Add a glass in the app"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" aria-hidden="true"><path d="M10 2.5v15M2.5 10h15"/></svg></button>
+              </div>
+            </div>
+            <div class="w-mid">
+              <figure class="wide">
+                <div class="w-card w-deep w-week" data-drop><span class="sea"></span><div><span><b>This week</b><small id="w-streak">4 days in a row</small></span><span><b class="w-n" data-n>3</b></span></div><div class="w-bars" id="w-bars" aria-hidden="true"></div></div>
+                <figcaption>Home Screen widgets, big…</figcaption>
+              </figure>
+              <figure>
+                <div class="w-card w-deep w-small" data-drop><span class="sea"></span><b class="w-n" data-n>3</b><small>of 8 today</small><button type="button" class="w-add" data-add aria-label="Add a glass from the widget"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" aria-hidden="true"><path d="M10 2.5v15M2.5 10h15"/></svg></button></div>
+                <figcaption>…and small, with buttons</figcaption>
+              </figure>
+              <figure>
+                <div class="w-card w-cc"><span aria-hidden="true">✈️</span><span aria-hidden="true">🔦</span><button type="button" class="now" data-add aria-label="Add a glass from Control Center">💧</button><span aria-hidden="true">⏱️</span></div>
+                <figcaption>Control Center</figcaption>
+              </figure>
+              <figure class="wide">
+                <button type="button" class="w-siri" id="w-siri" data-add><i></i><span aria-live="polite">“Add a glass with gadg.at”</span></button>
+                <figcaption>Siri and Shortcuts</figcaption>
+              </figure>
+            </div>
+            <div class="w-rec" data-drop>
+              <div class="w-who"><span aria-hidden="true">🦋</span><span>Your account<small>@you.bsky.social</small></span><span class="w-sync" id="w-sync">Saved</span></div>
+              <p class="w-path">at.gadg.data / water / <span id="w-key"></span></p>
+              <pre id="w-json"></pre>
+              <ul class="w-old" id="w-old" aria-label="The days before"></ul>
+            </div>
+          </div>
+          <div class="w-note">
+            <p><b>One gadget, wherever you are</b>The app, its widgets, Control Center and Siri share one count, and you can add a glass from most of them without opening anything.</p>
+            <p><b>Your data, in plain sight</b>Sign in and each day is a small record in your own AT Protocol account, not on a server of ours. It isn't a public post. Skip signing in and it stays on your phone.</p>
+          </div>
+        </div>
         <div class="bento">
-          <div class="tile-b sticker b-widget reveal">
-            <div class="art" style="background: var(--blue)">
-              <div class="widget"><span class="wt">💧 Water</span><span class="wn" id="w-num">3</span><span class="ws">of 8 today</span><button type="button" id="w-add" aria-label="Add a glass of water">+</button></div>
-            </div>
-            <div><h3>Home Screen widgets</h3><p>With buttons that work without opening anything. This one shares its count with the water tracker in the phone up top. Go ahead, tap it.</p></div>
-          </div>
-          <div class="tile-b sticker b-siri reveal" style="--delay: .08s">
-            <div class="art" style="background: var(--purple)">
-              <div class="siri" id="siri"><div class="me">“Add oat milk to Shopping List”</div><div class="it">Added oat milk.</div></div>
-            </div>
-            <div><h3>Siri and Shortcuts</h3><p>Give a gadget things to do by voice, or wire it into a shortcut. Your hands can stay in the dishwater.</p></div>
-          </div>
-          <div class="tile-b sticker b-live reveal" style="--delay: .16s">
-            <div class="art" style="background: var(--orange)">
-              <div class="live"><span>🍝</span>Pasta<b id="live-time">7:42</b></div>
-            </div>
-            <div><h3>Live Activities</h3><p>Timers and scores that stay on your Lock Screen and in the Dynamic Island while you do something else.</p></div>
-          </div>
           <div class="tile-b sticker b-native reveal">
             <div><h3>Real apps. Just tiny.</h3><p>Gadgets are made from the same native parts as the apps that came with your phone. No web page in a costume. Which means they can do things like these:</p></div>
             <div class="caps">
@@ -440,7 +505,7 @@
           </div>
           <div class="tile-b sticker b-more reveal" style="--delay: .08s">
             <ul class="more">
-              <li><span>🎛️</span><span><b>Control Center</b>A button for anything a gadget can do.</span></li>
+              <li><span>⏳</span><span><b>Live Activities</b>Timers and scores that stay on your Lock Screen.</span></li>
               <li><span>📤</span><span><b>Share sheet</b>Send links and text straight into a gadget.</span></li>
               <li><span>🔎</span><span><b>Spotlight</b>Find a gadget by name from search.</span></li>
             </ul>
@@ -739,7 +804,7 @@
         <div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="rt" cx="60" cy="60" r="50"/><circle class="rf" cx="60" cy="60" r="50" transform="rotate(-90 60 60)"/></svg><div class="ring-in" aria-live="polite"><b></b><small>of 8 glasses</small></div></div>
         <p class="g-note"></p>
         <div class="g-actions"><button type="button" class="g-btn g-btn--ghost" data-a="undo">Undo</button><button type="button" class="g-btn" data-a="add">+ Add a glass</button></div>
-        <div class="g-card g-hint">💡 There's a widget further down this page that shares this count.</div>`;
+        <div class="g-card g-hint">💡 It has widgets, a Siri command and more further down this page. They share this count.</div>`;
       const num = $('.ring-in b', root), ring = $('.rf', root), note = $('.g-note', root);
       const draw = (n, was) => {
         num.textContent = n; ring.style.strokeDashoffset = 314.16 * (1 - n / water.goal);
@@ -795,27 +860,67 @@
     const tickClock = () => { const d = new Date(); clock.textContent = (d.getHours() % 12 || 12) + ':' + String(d.getMinutes()).padStart(2, '0'); };
     tickClock(); setInterval(tickClock, 15000);
 
-    // ---- The widget: the same water count as the gadget ----
-    const wNum = $('#w-num'), wAdd = $('#w-add');
-    water.subs.add((n, was) => { wNum.textContent = n; if (n !== was) pop(wNum); });
-    wAdd.addEventListener('click', () => {
-      const full = water.n >= water.goal;
-      water.set(full ? 0 : water.n + 1);
-      const art = wAdd.closest('.art'), r = wAdd.getBoundingClientRect(), a = art.getBoundingClientRect();
-      burst(art, r.left - a.left + r.width / 2, r.top - a.top + r.height / 2, water.n >= water.goal ? ['🎉', '💧', '✦'] : ['💧'], water.n >= water.goal ? 16 : 5);
-    });
+    // ---- One gadget, everywhere: each place shows the same water count as the gadget up top ----
+    const world = $('#world'), wSync = $('#w-sync'), wSiri = $('#w-siri'), wJson = $('#w-json'), wBars = $('#w-bars'), wDrops = $('#w-drops');
+    const dayId = back => { const d = new Date(); d.setDate(d.getDate() - back); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'); };
+    const WEEK = [6, 5, 8, 8, 8, 8];  // the six days before today
+    let touched = false, saving, talking;
+    wDrops.innerHTML = '<i></i>'.repeat(water.goal);
+    wBars.innerHTML = [...WEEK, 0].map((n, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return `<span><i style="height: ${n / water.goal * 80}%"></i>${'SMTWTFS'[d.getDay()]}</span>`; }).join('');
+    $('#w-old').innerHTML = [1, 2, 3].map(back => `<li>day:${dayId(back)}<b>glasses: ${WEEK[6 - back]}</b></li>`).join('');
+    const writeRecord = n => {
+      $('#w-key').textContent = 'day:' + dayId(0);
+      wJson.innerHTML = `{\n  <span class="k">"$type"</span>: <span class="s">"at.gadg.record"</span>,\n  <span class="k">"type"</span>: <span class="s">"day"</span>,\n  <span class="k">"value"</span>: {\n    <span class="k">"glasses"</span>: <span class="v">${n}</span>\n  },\n  <span class="k">"updatedAt"</span>:\n    <span class="s">"${new Date().toISOString()}"</span>\n}`;
+    };
+    const drawWorld = (n, was) => {
+      world.style.setProperty('--lv', n / water.goal);
+      world.querySelectorAll('[data-n]').forEach(x => { x.textContent = n; if (was !== undefined && n !== was) pop(x); });
+      [...wDrops.children].forEach((d, i) => d.classList.toggle('on', i < n));
+      wBars.lastElementChild.firstElementChild.style.height = n / water.goal * 80 + '%';
+      $('#w-streak').textContent = n >= water.goal ? '5 days in a row 🎉' : '4 days in a row';
+      if (was === undefined) return writeRecord(n);
+      if (n === was) return;
+      // The record follows a moment later, like the app's sync.
+      wSync.textContent = 'Saving…'; wSync.classList.add('busy'); clearTimeout(saving);
+      saving = setTimeout(() => { writeRecord(n); pop($('.v', wJson)); wSync.textContent = 'Saved'; wSync.classList.remove('busy'); }, reduced ? 0 : 750);
+    };
+    water.subs.add(drawWorld); drawWorld(water.n);
 
-    // ---- Siri and the Live Activity ----
-    const siri = $('#siri'), asks = [['oat milk', 'Shopping List'], ['birthday candles', 'Shopping List'], ['a glass', 'Water'], ['call the dentist', 'To-Do']];
-    let ask = 0;
-    if (!reduced) setInterval(async () => {
-      siri.classList.add('swap'); await sleep(380);
-      const [what, where] = asks[ask = (ask + 1) % asks.length];
-      siri.children[0].textContent = `“Add ${what} to ${where}”`; siri.children[1].textContent = `Added ${what}.`;
-      siri.classList.remove('swap');
-    }, 3600);
-    const live = $('#live-time'); let left = 7 * 60 + 42;
-    if (!reduced) setInterval(() => { left = left > 0 ? left - 1 : 7 * 60 + 42; live.textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'); }, 1000);
+    /** A drop flies from what was tapped to every other place that shows the count. */
+    function splash(from) {
+      if (reduced) return;
+      const w = world.getBoundingClientRect(), mid = el => { const r = el.getBoundingClientRect(); return [r.left - w.left + r.width / 2 - 10, r.top - w.top + r.height / 2 - 10]; };
+      const [x, y] = mid(from);
+      world.querySelectorAll('[data-drop]').forEach((to, i) => {
+        if (to.contains(from)) return;
+        const [tx, ty] = mid(to), drop = document.createElement('span');
+        drop.className = 'w-fly'; drop.textContent = '💧'; drop.setAttribute('aria-hidden', 'true'); world.append(drop);
+        drop.animate([
+          { transform: `translate(${x}px, ${y}px) scale(.4)`, opacity: 0 },
+          { transform: `translate(${(x + tx) / 2}px, ${Math.min(y, ty) - 46}px) scale(1.35)`, opacity: 1, offset: .45 },
+          { transform: `translate(${tx}px, ${ty}px) scale(.7)`, opacity: 0 }
+        ], { duration: 780, delay: i * 50, easing: 'cubic-bezier(.45, .05, .5, 1)', fill: 'both' }).onfinish = () => drop.remove();
+      });
+    }
+    function addGlass(from) {
+      const was = water.n;
+      water.set(was >= water.goal ? 0 : was + 1);
+      splash(from);
+      if (water.n >= water.goal) { const r = from.getBoundingClientRect(), w = world.getBoundingClientRect(); burst(world, r.left - w.left + r.width / 2, r.top - w.top + r.height / 2, ['🎉', '💧', '✦', '💙'], 20); }
+      if (from !== wSiri) return;
+      const said = wSiri.lastElementChild; clearTimeout(talking);
+      said.textContent = water.n ? `Done. That's ${water.n} of ${water.goal}.` : 'Starting over at 0.';
+      talking = setTimeout(() => { said.textContent = '“Add a glass with gadg.at”'; }, 2200);
+    }
+    world.addEventListener('click', e => { const b = e.target.closest('[data-add]'); if (b) { touched = true; addGlass(b); } });
+    // The first time it's on screen, Siri adds one, to show they're connected.
+    if (!reduced && 'IntersectionObserver' in window) new IntersectionObserver((es, io) => es.forEach(e => {
+      if (!e.isIntersecting) return;
+      io.disconnect(); setTimeout(() => { if (!touched && water.n < water.goal - 1) addGlass(wSiri); }, 1100);
+    }), { threshold: 1 }).observe(wSiri);
+
+    const live = $('#live-time'); let left = 42 * 60 + 10;
+    if (!reduced) setInterval(() => { left = left > 0 ? left - 1 : 60 * 60; live.textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'); }, 1000);
 
     // ---- Offline: a shared list that keeps working in airplane mode, then catches up ----
     const air = $('#air'), sync = $('#sync'), listMe = $('#list-me'), listSam = $('#list-sam');
