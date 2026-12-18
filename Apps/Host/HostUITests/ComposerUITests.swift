@@ -96,3 +96,47 @@ import XCTest
         XCTAssertTrue(value.isEmpty || value == field.placeholderValue, "\(when), the field still has \(value.debugDescription)")
     }
 }
+
+/// "Make it shine" in the create chat: offered once there's an app, opens the looks, and the
+/// one picked is sent as the person's message.
+@MainActor final class ShineUITests: XCTestCase {
+    func testPickingALookSendsIt() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--demo-agent"]
+        app.launch()
+        let new = app.buttons["New Gadget"].firstMatch
+        XCTAssertTrue(new.waitForExistence(timeout: 15), app.debugDescription)
+        new.tap()
+        let field = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 20), app.debugDescription)
+        // Nothing to restyle yet.
+        XCTAssertFalse(app.buttons["Make it shine"].exists)
+        field.tap()
+        field.typeText("Make me a tip calculator")
+        app.buttons["Send"].firstMatch.tap()
+
+        let shine = app.buttons["Make it shine"].firstMatch
+        XCTAssertTrue(shine.waitForExistence(timeout: 40), app.debugDescription)
+        keep("shine-chip")
+        shine.tap()
+        let ocean = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ocean'")).firstMatch
+        XCTAssertTrue(ocean.waitForExistence(timeout: 5), app.debugDescription)
+        sleep(1)
+        keep("shine-looks")
+        ocean.tap()
+        XCTAssertTrue(app.staticTexts["Make it shine with the Ocean look."].waitForExistence(timeout: 10), app.debugDescription)
+    }
+
+    private func keep(_ name: String) {
+        let shot = XCUIScreen.main.screenshot()
+        if let folder = ProcessInfo.processInfo.environment["SHOTS"] {
+            try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+            try? shot.pngRepresentation.write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(name).png"))
+        }
+        let attachment = XCTAttachment(screenshot: shot)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

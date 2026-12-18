@@ -296,6 +296,8 @@ public final class JSXRuntime {
     @ObservationIgnored var scenes2D = NSHashTable<Scene2DBox>.weakObjects()
     /// Stills of scenes for offscreen drawing (`prepareStillScenes`), by node id.
     @ObservationIgnored var stillScenes: [Int: String] = [:]
+    /// While recording (`recordCanvases`): what each `<Canvas>` drew, by node id.
+    @ObservationIgnored var recordedCanvases: [Int: (size: CGSize, commands: [Any])]?
     /// AsyncStorage: the guest's own folder, or the app's.
     @ObservationIgnored private let asyncStorage: KeyValueFiles
     #if os(iOS)

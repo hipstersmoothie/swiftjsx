@@ -1,4 +1,5 @@
 import BackgroundTasks
+import OSLog
 import SwiftJSXAgent
 import UIKit
 
@@ -12,6 +13,8 @@ final class BackgroundBuild {
     /// The identifiers the app may submit (Info.plist's BGTaskSchedulerPermittedIdentifiers
     /// has the prefix with `.*`); each build adds its own suffix.
     static let identifierPrefix = "at.gadg.app.build"
+    /// Why a build went on or didn't, in Console (a phone has no other way to tell).
+    private static let log = Logger(subsystem: "at.gadg.app", category: "background-build")
 
     private let agent: Agent
     private var title: String
@@ -69,7 +72,10 @@ final class BackgroundBuild {
                 self.run(task)
             }
         }
-        guard registered else { return }
+        guard registered else {
+            Self.log.error("couldn't register \(identifier, privacy: .public)")
+            return
+        }
         let request = BGContinuedProcessingTaskRequest(identifier: identifier, title: title, subtitle: "Starting")
         // Now or not at all: the build is already going; started later it would be no use.
         request.strategy = .fail
@@ -77,32 +83,35 @@ final class BackgroundBuild {
             try BGTaskScheduler.shared.submit(request)
         } catch {
             // Too many at once, or the system is busy: UIKit's half minute is what's left.
-            print("BackgroundBuild: couldn't submit \(identifier): \(error)")
+            Self.log.error("couldn't submit \(identifier, privacy: .public): \(error, privacy: .public)")
         }
     }
 
     @available(iOS 26.0, *)
     private func run(_ task: BGContinuedProcessingTask) {
         self.task = task
+        Self.log.notice("started \(task.identifier, privacy: .public)")
         // Stopped from the Live Activity, or the system needs it back: the build stops,
         // as Stop in the app would (the conversation keeps what it did so far).
         task.expirationHandler = { [weak self] in
             Task { @MainActor in
                 guard let self, !self.finished else { return }
+                Self.log.notice("ended by the system or the person at step \(self.agent.step), \(task.progress.completedUnitCount) of \(task.progress.totalUnitCount)")
                 // Waiting on the person's answer, nothing is running: the question stays.
                 if self.agent.question != nil { self.finish(nil) } else { self.agent.cancel() }
             }
         }
-        let steps = Int64(agent.limits.maxSteps)
-        task.progress.totalUnitCount = steps * Self.unitsPerStep
+        task.progress.totalUnitCount = Int64(agent.limits.maxSteps) * Agent.unitsPerStep
         watching = Task { [weak self] in
             var shown = ""
             while !Task.isCancelled {
                 guard let self, !self.finished else { return }
-                let (units, subtitle) = self.progress()
-                // The system takes a task that stops moving for stuck, so it moves with the
-                // work: each model call, and each thing done in one.
-                task.progress.completedUnitCount = min(units, task.progress.totalUnitCount - 1)
+                // The system takes a task that stops moving for stuck, so it moves every second
+                // the agent works (and not while it waits for an answer).
+                if self.agent.question == nil {
+                    task.progress.completedUnitCount = min(self.agent.progress, task.progress.totalUnitCount - 1)
+                }
+                let subtitle = self.doing()
                 if subtitle != shown {
                     shown = subtitle
                     task.updateTitle(self.title, subtitle: subtitle)
@@ -112,36 +121,17 @@ final class BackgroundBuild {
         }
     }
 
-    /// Ten units a model call (the agent's steps); within one, a unit for each thing that
-    /// changes in the conversation (a tool used, the reply growing), up to nine.
-    private static let unitsPerStep: Int64 = 10
-    private var stepsSeen = 0
-    private var changesThisStep = 0
-    private var lastSeen = (entries: 0, replyLength: 0)
-
-    /// How far along the turn is, and what it's doing now (the Live Activity's subtitle).
-    private func progress() -> (units: Int64, doing: String) {
-        let entries = agent.transcript.dropFirst(start)
-        var steps = 0
-        var replyLength = 0
+    /// What it's doing now (the Live Activity's subtitle).
+    private func doing() -> String {
+        if agent.question != nil { return "Waiting for your answer" }
         var doing: String?
-        for entry in entries {
+        for entry in agent.transcript.dropFirst(start) {
             switch entry.kind {
-            case .reply(let text):
-                steps += 1
-                replyLength = text.count
             case .activity(let text, _): doing = text
             case .status(let text, let isError): doing = isError ? "Fixing a problem" : text
             default: break
             }
         }
-        if steps != stepsSeen { stepsSeen = steps; changesThisStep = 0 }
-        if (entries.count, replyLength) != lastSeen {
-            lastSeen = (entries.count, replyLength)
-            changesThisStep += 1
-        }
-        let within = Int64(min(changesThisStep, Int(Self.unitsPerStep) - 1))
-        if agent.question != nil { doing = "Waiting for your answer" }
-        return (Int64(max(steps - 1, 0)) * Self.unitsPerStep + within, doing ?? (steps <= 1 ? "Getting started" : "Thinking"))
+        return doing ?? (agent.step <= 1 ? "Getting started" : "Thinking")
     }
 }

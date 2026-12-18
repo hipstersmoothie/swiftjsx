@@ -10,6 +10,7 @@ import SwiftJSXCompiler
 //       today: {
 //         render: ({ family, date }) => <VStack>…</VStack>,
 //         // Optional: several entries for later times (otherwise one, now).
+//         background: ({ date }) => <MeshGradient … />, // optional, edge to edge
 //         timeline: async ({ family, now }) => [{ date: now, props: { … } }, …],
 //       },
 //     };
@@ -76,7 +77,8 @@ extension MiniApp {
     public static let widgetEntryFile = "__widget.tsx"
 
     /// `sources` plus an entry that renders `widget`'s timeline for `family`:
-    /// one child of the root per entry, its date in `widgetDate`.
+    /// one child of the root per entry, its date in `widgetDate` (and one with
+    /// its `widgetBackground`), each in a frame the size the widget gives it.
     public func widgetBuildFiles(widget: String, family: String, width: Double, height: Double) -> [String: String] {
         var files = sources
         let main = "./" + manifest.main.replacingOccurrences(of: #"\.tsx?$"#, with: "", options: .regularExpression)
@@ -95,11 +97,23 @@ extension MiniApp {
           const entries = list.slice(0, \(WidgetRenderer.maxEntries)).map((entry: any) => ({
             date: new Date(entry?.date ?? context.now), props: entry?.props ?? {},
           }));
-          render(<>{entries.map((entry, i) => (
-            <ZStack key={i} {...({ widgetDate: entry.date.getTime() } as any)}>
-              <Widget {...context} {...entry.props} date={entry.date} />
-            </ZStack>
-          ))}</>);
+          const Background = typeof spec === "function" ? undefined : spec.background;
+          const margins = typeof spec === "function" || spec.margins !== false;
+          const inset = margins ? \(WidgetTimeline.margin * 2) : 0;
+          const full = { maxWidth: "infinity", maxHeight: "infinity" } as const;
+          render(<>
+            {Background == null ? null : entries.map((entry, i) => (
+              <ZStack key={`background${i}`} frame={{ width: context.width, height: context.height }} {...({ widgetBackground: i } as any)}>
+                {typeof Background === "function" ? <Background {...context} {...entry.props} date={entry.date} /> : <ZStack frame={full} background={Background} />}
+              </ZStack>
+            ))}
+            {entries.map((entry, i) => (
+              <ZStack key={i} frame={{ width: context.width - inset, height: context.height - inset }}
+                {...({ widgetDate: entry.date.getTime(), widgetIndex: i, widgetMargins: margins } as any)}>
+                <Widget {...context} {...entry.props} date={entry.date} />
+              </ZStack>
+            ))}
+          </>);
         })().catch((error) => setTimeout(() => { throw error; }));
         """
         return files
@@ -152,9 +166,13 @@ public enum WidgetRenderer {
     public nonisolated static let maxEntries = 24
 
     /// Builds and runs `widget`'s timeline for `family` in `app`'s sandbox and
-    /// returns each entry as a tree.
+    /// returns each entry as a tree that draws with nothing running.
+    /// - `previous`: the timeline it replaces, whose pictures of effects are used again.
+    /// - `drawsEffects`: false when the app is in the background, where it can't
+    ///   use the GPU: views with a shader effect it has no picture of go without.
     public static func render(_ app: MiniApp, widget: String, family: String, screenWidth: Double = 402,
                               compiler: GuestCompiler, storage: HostStorage,
+                              previous: WidgetTimeline? = nil, drawsEffects: Bool = true,
                               timeout: Duration = .seconds(5)) async throws -> WidgetTimeline {
         guard app.manifest.widgets.contains(where: { $0.id == widget }) else { throw WidgetRenderError.notDeclared(widget) }
         let size = WidgetDeclaration.size(family: family, screenWidth: screenWidth)
@@ -170,13 +188,28 @@ public enum WidgetRenderer {
             throw WidgetRenderError.render(String(describing: error))
         }
         let now = Date()
+        var backgrounds: [Int: ViewTreeNode] = [:]
+        for child in root.children {
+            var tree = child
+            guard case .number(let index) = tree.props.removeValue(forKey: "widgetBackground") else { continue }
+            tree.props["frame"] = nil
+            backgrounds[Int(index)] = tree
+        }
         // The entries are the root's children that carry a date (the runtime adds others, like its portal).
         let entries = root.children.compactMap { child -> WidgetTimeline.Entry? in
             var tree = child
             guard case .number(let ms) = tree.props.removeValue(forKey: "widgetDate") else { return nil }
-            return WidgetTimeline.Entry(date: Date(timeIntervalSince1970: ms / 1000), tree: tree)
+            // The frame was for drawing ahead of time: the widget has its own size.
+            tree.props["frame"] = nil
+            let index = tree.props.removeValue(forKey: "widgetIndex"), margins = tree.props.removeValue(forKey: "widgetMargins")
+            var background: ViewTreeNode?
+            if case .number(let i) = index { background = backgrounds[Int(i)] }
+            return WidgetTimeline.Entry(date: Date(timeIntervalSince1970: ms / 1000), tree: tree, background: background,
+                                        margins: margins == .bool(false) ? false : nil)
         }.sorted { $0.date < $1.date }
-        return WidgetTimeline(appID: app.id, widget: widget, family: family, renderedAt: now, entries: entries)
+        var timeline = WidgetTimeline(appID: app.id, widget: widget, family: family, renderedAt: now, entries: entries)
+        timeline.bakeEffects(width: size.width, height: size.height, reusing: previous, draws: drawsEffects)
+        return timeline
     }
 
     /// Runs a widget button's action (`<WidgetButton intent={{ action, args }}>`)

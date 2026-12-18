@@ -230,7 +230,7 @@
                       });
                       return callback;
                     },
-                    useContext: function useContext2(context) {
+                    useContext: function useContext3(context) {
                       var value = readContext(context);
                       hookLog.push({
                         displayName: context.displayName || null,
@@ -242,7 +242,7 @@
                       });
                       return value;
                     },
-                    useEffect: function useEffect14(create) {
+                    useEffect: function useEffect15(create) {
                       nextHook();
                       hookLog.push({
                         displayName: null,
@@ -315,7 +315,7 @@
                       return [initialArg, function() {
                       }];
                     },
-                    useRef: function useRef12(initialValue) {
+                    useRef: function useRef13(initialValue) {
                       var hook = nextHook();
                       initialValue = null !== hook ? hook.memoizedState : {
                         current: initialValue
@@ -16610,8 +16610,8 @@
         function lazyInitializer(payload) {
           if (-1 === payload._status) {
             var resolveDebugValue = null, rejectDebugValue = null, ioInfo = payload._ioInfo;
-            null != ioInfo && (ioInfo.start = ioInfo.end = performance.now(), ioInfo.value = new Promise(function(resolve, reject) {
-              resolveDebugValue = resolve;
+            null != ioInfo && (ioInfo.start = ioInfo.end = performance.now(), ioInfo.value = new Promise(function(resolve2, reject) {
+              resolveDebugValue = resolve2;
               rejectDebugValue = reject;
             }));
             ioInfo = payload._result;
@@ -16727,21 +16727,21 @@
           );
           actScopeDepth = prevActScopeDepth;
         }
-        function recursivelyFlushAsyncActWork(returnValue, resolve, reject) {
+        function recursivelyFlushAsyncActWork(returnValue, resolve2, reject) {
           var queue2 = ReactSharedInternals.actQueue;
           if (null !== queue2)
             if (0 !== queue2.length)
               try {
                 flushActQueue(queue2);
                 enqueueTask(function() {
-                  return recursivelyFlushAsyncActWork(returnValue, resolve, reject);
+                  return recursivelyFlushAsyncActWork(returnValue, resolve2, reject);
                 });
                 return;
               } catch (error) {
                 ReactSharedInternals.thrownErrors.push(error);
               }
             else ReactSharedInternals.actQueue = null;
-          0 < ReactSharedInternals.thrownErrors.length ? (queue2 = aggregateErrors(ReactSharedInternals.thrownErrors), ReactSharedInternals.thrownErrors.length = 0, reject(queue2)) : resolve(returnValue);
+          0 < ReactSharedInternals.thrownErrors.length ? (queue2 = aggregateErrors(ReactSharedInternals.thrownErrors), ReactSharedInternals.thrownErrors.length = 0, reject(queue2)) : resolve2(returnValue);
         }
         function flushActQueue(queue2) {
           if (!isFlushing) {
@@ -16929,7 +16929,7 @@
               ));
             });
             return {
-              then: function(resolve, reject) {
+              then: function(resolve2, reject) {
                 didAwaitActCall = true;
                 thenable.then(
                   function(returnValue) {
@@ -16939,7 +16939,7 @@
                         flushActQueue(queue2), enqueueTask(function() {
                           return recursivelyFlushAsyncActWork(
                             returnValue,
-                            resolve,
+                            resolve2,
                             reject
                           );
                         });
@@ -16953,7 +16953,7 @@
                         ReactSharedInternals.thrownErrors.length = 0;
                         reject(_thrownError);
                       }
-                    } else resolve(returnValue);
+                    } else resolve2(returnValue);
                   },
                   function(error) {
                     popActScope(prevActQueue, prevActScopeDepth);
@@ -16975,15 +16975,15 @@
           if (0 < ReactSharedInternals.thrownErrors.length)
             throw callback = aggregateErrors(ReactSharedInternals.thrownErrors), ReactSharedInternals.thrownErrors.length = 0, callback;
           return {
-            then: function(resolve, reject) {
+            then: function(resolve2, reject) {
               didAwaitActCall = true;
               0 === prevActScopeDepth ? (ReactSharedInternals.actQueue = queue2, enqueueTask(function() {
                 return recursivelyFlushAsyncActWork(
                   returnValue$jscomp$0,
-                  resolve,
+                  resolve2,
                   reject
                 );
-              })) : resolve(returnValue$jscomp$0);
+              })) : resolve2(returnValue$jscomp$0);
             }
           };
         };
@@ -20706,8 +20706,8 @@
             currentEntangledActionThenable = {
               status: "pending",
               value: void 0,
-              then: function(resolve) {
-                entangledListeners.push(resolve);
+              then: function(resolve2) {
+                entangledListeners.push(resolve2);
               }
             };
           }
@@ -20730,8 +20730,8 @@
             status: "pending",
             value: null,
             reason: null,
-            then: function(resolve) {
-              listeners7.push(resolve);
+            then: function(resolve2) {
+              listeners7.push(resolve2);
             }
           };
           thenable.then(
@@ -30607,7 +30607,7 @@
         }
         function isCompatibleFamilyForHotReloading(fiber, element) {
           if (null === resolveFamily) return false;
-          var resolve = resolveFamily, prevType = fiber.elementType;
+          var resolve2 = resolveFamily, prevType = fiber.elementType;
           element = element.type;
           var needsCompareFamilies = false, $$typeofNextType = "object" === typeof element && null !== element ? element.$$typeof : null;
           switch (fiber.tag) {
@@ -30627,7 +30627,7 @@
             default:
               return false;
           }
-          return needsCompareFamilies && (fiber = resolve(prevType), void 0 !== fiber && fiber === resolve(element)) ? true : false;
+          return needsCompareFamilies && (fiber = resolve2(prevType), void 0 !== fiber && fiber === resolve2(element)) ? true : false;
         }
         function markFailedErrorBoundaryForHotReloading(fiber) {
           null !== resolveFamily && "function" === typeof WeakSet && (null === failedBoundaries && (failedBoundaries = /* @__PURE__ */ new WeakSet()), failedBoundaries.add(fiber));
@@ -30653,10 +30653,10 @@
             }
             if (null === resolveFamily)
               throw Error("Expected resolveFamily to be set during hot reload.");
-            var resolve = resolveFamily;
+            var resolve2 = resolveFamily;
             type = elementType = false;
-            null !== candidateType && (candidateType = resolve(candidateType), void 0 !== candidateType && (staleFamilies.has(candidateType) ? type = true : updatedFamilies.has(candidateType) && (1 === tag ? type = true : elementType = true)));
-            type || null === _fiber || (tag = resolve(_fiber), void 0 !== tag && staleFamilies.has(tag) ? type = true : "object" === typeof _fiber && _fiber.$$typeof === REACT_LAZY_TYPE && (tag = _fiber._payload, 1 === tag._status && (tag = resolve(tag._result.default), void 0 !== tag && staleFamilies.has(tag) && (type = true))));
+            null !== candidateType && (candidateType = resolve2(candidateType), void 0 !== candidateType && (staleFamilies.has(candidateType) ? type = true : updatedFamilies.has(candidateType) && (1 === tag ? type = true : elementType = true)));
+            type || null === _fiber || (tag = resolve2(_fiber), void 0 !== tag && staleFamilies.has(tag) ? type = true : "object" === typeof _fiber && _fiber.$$typeof === REACT_LAZY_TYPE && (tag = _fiber._payload, 1 === tag._status && (tag = resolve2(tag._result.default), void 0 !== tag && staleFamilies.has(tag) && (type = true))));
             null !== failedBoundaries && (failedBoundaries.has(fiber) || null !== alternate && failedBoundaries.has(alternate)) && (type = true);
             type && (fiber._debugNeedsRemount = true);
             if (type || elementType)
@@ -33536,8 +33536,8 @@ ${error.stack}` : String(error));
       if (stream.locked) throw new TypeError("ReadableStream is locked to a reader");
       this._stream = stream;
       stream._reader = this;
-      this.closed = new Promise((resolve, reject) => this._settleClosed = {
-        resolve,
+      this.closed = new Promise((resolve2, reject) => this._settleClosed = {
+        resolve: resolve2,
         reject
       });
       this.closed.catch(() => {
@@ -33700,8 +33700,8 @@ ${error.stack}` : String(error));
         value: void 0
       });
       if (this._state === "errored") return Promise.reject(this._storedError);
-      const read = new Promise((resolve, reject) => this._reads.push({
-        resolve,
+      const read = new Promise((resolve2, reject) => this._reads.push({
+        resolve: resolve2,
         reject
       }));
       this._pullIfNeeded();
@@ -33819,8 +33819,8 @@ ${error.stack}` : String(error));
       if (stream.locked) throw new TypeError("WritableStream is locked to a writer");
       this._stream = stream;
       stream._writer = this;
-      this.closed = new Promise((resolve, reject) => this._settleClosed = {
-        resolve,
+      this.closed = new Promise((resolve2, reject) => this._settleClosed = {
+        resolve: resolve2,
         reject
       });
       this.closed.catch(() => {
@@ -34336,7 +34336,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
   var nextFetch = 1;
   var pending = /* @__PURE__ */ new Map();
   function fetch(input, init) {
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve2, reject) => {
       const request = new Request(input, init);
       const {
         signal
@@ -34345,7 +34345,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
       const id = nextFetch++;
       const onUploadProgress = typeof init?.onUploadProgress === "function" ? init.onUploadProgress : void 0;
       pending.set(id, {
-        resolve,
+        resolve: resolve2,
         reject,
         signal,
         onUploadProgress
@@ -34962,9 +34962,11 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     AreaMark: () => AreaMark,
     AsyncStorage: () => AsyncStorage,
     Avatar: () => Avatar,
+    Backdrop: () => Backdrop,
     Background: () => Background,
     Badge: () => Badge,
     BarMark: () => BarMark,
+    BigNumber: () => BigNumber,
     Box: () => Box,
     Button: () => Button,
     CameraView: () => CameraView,
@@ -35032,6 +35034,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     Path: () => Path,
     Picker: () => Picker,
     PickerHost: () => PickerHost,
+    Pill: () => Pill,
     PixelText: () => PixelText,
     Plane: () => Plane,
     PointMark: () => PointMark,
@@ -35041,6 +35044,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     ProgressView: () => ProgressView,
     Rectangle: () => Rectangle,
     RectangleMark: () => RectangleMark,
+    RoundButton: () => RoundButton,
     RoundedRectangle: () => RoundedRectangle,
     RuleMark: () => RuleMark,
     SafeAreaInset: () => SafeAreaInset,
@@ -35060,11 +35064,13 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     Sphere: () => Sphere,
     SplitColumn: () => SplitColumn,
     Sprite: () => Sprite,
+    Stage: () => Stage,
     Stepper: () => Stepper,
     SwipeActions: () => SwipeActions,
     Tab: () => Tab,
     TabAccessory: () => TabAccessory,
     TabView: () => TabView,
+    Tally: () => Tally,
     Text: () => Text,
     Text3D: () => Text3D,
     TextEditor: () => TextEditor,
@@ -35155,6 +35161,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     stopRecording: () => stopRecording,
     syncNow: () => syncNow,
     takePhoto: () => takePhoto,
+    themes: () => themes,
     toJS: () => toJS,
     toast: () => toast,
     unpublishRecord: () => unpublishRecord,
@@ -35194,6 +35201,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     useSong: () => useSong,
     useSpeechRecognition: () => useSpeechRecognition,
     useSyncStatus: () => useSyncStatus,
+    useTheme: () => useTheme,
     useToday: () => useToday,
     withAnimation: () => withAnimation,
     withDecay: () => withDecay,
@@ -35259,11 +35267,11 @@ Content-Type: ${value.type || "application/octet-stream"}\r
   }
   function useSharedValue(initial) {
     const $ = (0, import_compiler_runtime.c)(6);
-    if ($[0] !== "21500eab365812a6dfa00d795220cadf681e83596b8a3b4fc4bfcde9653ce5a3") {
+    if ($[0] !== "48a899b83ac75db7df603f63e4cea7293784535c3acc55e6f1007aaba0c1c245") {
       for (let $i = 0; $i < 6; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "21500eab365812a6dfa00d795220cadf681e83596b8a3b4fc4bfcde9653ce5a3";
+      $[0] = "48a899b83ac75db7df603f63e4cea7293784535c3acc55e6f1007aaba0c1c245";
     }
     let t0;
     if ($[1] !== initial) {
@@ -35402,11 +35410,11 @@ Content-Type: ${value.type || "application/octet-stream"}\r
   var newReactionId = () => nextReaction++;
   function useDerivedValue(fn) {
     const $ = (0, import_compiler_runtime.c)(7);
-    if ($[0] !== "21500eab365812a6dfa00d795220cadf681e83596b8a3b4fc4bfcde9653ce5a3") {
+    if ($[0] !== "48a899b83ac75db7df603f63e4cea7293784535c3acc55e6f1007aaba0c1c245") {
       for (let $i = 0; $i < 7; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "21500eab365812a6dfa00d795220cadf681e83596b8a3b4fc4bfcde9653ce5a3";
+      $[0] = "48a899b83ac75db7df603f63e4cea7293784535c3acc55e6f1007aaba0c1c245";
     }
     const shared = useSharedValue(void 0);
     const worklet = fn;
@@ -35442,11 +35450,11 @@ Content-Type: ${value.type || "application/octet-stream"}\r
   }
   function useAnimatedReaction(prepare, react) {
     const $ = (0, import_compiler_runtime.c)(6);
-    if ($[0] !== "21500eab365812a6dfa00d795220cadf681e83596b8a3b4fc4bfcde9653ce5a3") {
+    if ($[0] !== "48a899b83ac75db7df603f63e4cea7293784535c3acc55e6f1007aaba0c1c245") {
       for (let $i = 0; $i < 6; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "21500eab365812a6dfa00d795220cadf681e83596b8a3b4fc4bfcde9653ce5a3";
+      $[0] = "48a899b83ac75db7df603f63e4cea7293784535c3acc55e6f1007aaba0c1c245";
     }
     const [id] = (0, import_react.useState)(newReactionId);
     if (!prepare.__worklet || !react.__worklet) {
@@ -35669,12 +35677,12 @@ Content-Type: ${value.type || "application/octet-stream"}\r
      * `data:` URL no bigger than `maxSize` (1600) points on its longer side.
      */
     capturePhoto(options = {}) {
-      return new Promise((resolve, reject) => {
+      return new Promise((resolve2, reject) => {
         const cb = nextCallback++;
         callbacks.set(cb, (value) => {
           const denied = value?.__swiftjsxDenied;
           if (typeof denied === "string") reject(new Error(denied));
-          else resolve(value);
+          else resolve2(value);
         });
         __native.command(this.id, "capturePhoto", options, cb);
       });
@@ -35691,9 +35699,9 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     }
     /** 3D entities only: where it is now (physics moves bodies without re-rendering). */
     getTransform() {
-      return new Promise((resolve) => {
+      return new Promise((resolve2) => {
         const cb = nextCallback++;
-        callbacks.set(cb, resolve);
+        callbacks.set(cb, resolve2);
         __native.command(this.id, "getTransform", null, cb);
       });
     }
@@ -35714,9 +35722,9 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     }
     /** 2D sprites only: where it is now, its rotation (degrees) and velocity. */
     getState() {
-      return new Promise((resolve) => {
+      return new Promise((resolve2) => {
         const cb = nextCallback++;
-        callbacks.set(cb, resolve);
+        callbacks.set(cb, resolve2);
         __native.command(this.id, "getState2D", null, cb);
       });
     }
@@ -35742,21 +35750,21 @@ Content-Type: ${value.type || "application/octet-stream"}\r
     }
     /** @internal */
     _ask(command, args) {
-      return new Promise((resolve, reject) => {
+      return new Promise((resolve2, reject) => {
         const cb = nextCallback++;
         callbacks.set(cb, (value) => {
           const denied = value?.__swiftjsxDenied;
           if (typeof denied === "string") reject(new Error(denied));
-          else resolve(value);
+          else resolve2(value);
         });
         __native.command(this.id, command, args, cb);
       });
     }
     /** @internal */
     _measureInWindow() {
-      return new Promise((resolve) => {
+      return new Promise((resolve2) => {
         const cb = nextCallback++;
-        callbacks.set(cb, resolve);
+        callbacks.set(cb, resolve2);
         __native.command(this.id, "measure", null, cb);
       });
     }
@@ -35764,12 +35772,12 @@ Content-Type: ${value.type || "application/octet-stream"}\r
   var nextId = 1;
   var nextCallback = 1;
   function nativeCall(name, args) {
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve2, reject) => {
       const cb = nextCallback++;
       callbacks.set(cb, (value) => {
         const denied = value?.__swiftjsxDenied;
         if (typeof denied === "string") reject(new Error(denied));
-        else resolve(value);
+        else resolve2(value);
       });
       __native.command(0, name, args, cb);
     });
@@ -38029,7 +38037,7 @@ ${e.stack}` : String(e);
     if (typeof hop !== "function") {
       return Promise.reject(new Error("onMain() needs the native backend (JSXRuntime(\u2026, native: \u2026))"));
     }
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve2, reject) => {
       hop(() => {
         try {
           return {
@@ -38042,14 +38050,14 @@ ${e.stack}` : String(e);
             error
           };
         }
-      }, (result) => result.ok ? resolve(result.value) : reject(result.error));
+      }, (result) => result.ok ? resolve2(result.value) : reject(result.error));
     });
   }
   function onJS(fn) {
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve2, reject) => {
       setTimeout(() => {
         try {
-          resolve(fn());
+          resolve2(fn());
         } catch (error) {
           reject(error);
         }
@@ -38235,9 +38243,9 @@ ${e.stack}` : String(e);
     });
   }
   function nativePromise(start) {
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve2, reject) => {
       try {
-        start(toJS(resolve), toJS(reject));
+        start(toJS(resolve2), toJS(reject));
       } catch (error) {
         reject(error);
       }
@@ -39001,21 +39009,21 @@ ${e.stack}` : String(e);
     } else {
       t0 = $[2];
     }
-    const resolve = t0;
+    const resolve2 = t0;
     let t1;
-    if ($[3] !== props.title || $[4] !== resolve) {
-      t1 = resolve(props.title) ?? "";
+    if ($[3] !== props.title || $[4] !== resolve2) {
+      t1 = resolve2(props.title) ?? "";
       $[3] = props.title;
-      $[4] = resolve;
+      $[4] = resolve2;
       $[5] = t1;
     } else {
       t1 = $[5];
     }
     let t2;
-    if ($[6] !== props.message || $[7] !== resolve) {
-      t2 = resolve(props.message);
+    if ($[6] !== props.message || $[7] !== resolve2) {
+      t2 = resolve2(props.message);
       $[6] = props.message;
-      $[7] = resolve;
+      $[7] = resolve2;
       $[8] = t2;
     } else {
       t2 = $[8];
@@ -39740,11 +39748,11 @@ ${e.stack}` : String(e);
   };
   function useDeviceMotion(t0) {
     const $ = (0, import_compiler_runtime12.c)(9);
-    if ($[0] !== "bb3223851d02c987e7b5e7998130859dd0774a2134d43f44a46f0c8c42f1989e") {
+    if ($[0] !== "7606a2e640d17f55f36fa9cd3e4c398188a2cee17c16d6f1cbbaf32f18b016e0") {
       for (let $i = 0; $i < 9; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "bb3223851d02c987e7b5e7998130859dd0774a2134d43f44a46f0c8c42f1989e";
+      $[0] = "7606a2e640d17f55f36fa9cd3e4c398188a2cee17c16d6f1cbbaf32f18b016e0";
     }
     let t1;
     if ($[1] !== t0) {
@@ -40303,10 +40311,10 @@ ${error.stack}` : String(error));
         else call.resolve(payload.ok);
       });
     }
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve2, reject) => {
       const callback = nextCallback2++;
       pendingCalls.set(callback, {
-        resolve,
+        resolve: resolve2,
         reject
       });
       try {
@@ -40783,11 +40791,11 @@ ${error.stack}` : String(error));
   }
   function useSong(song, t0) {
     const $ = (0, import_compiler_runtime18.c)(5);
-    if ($[0] !== "246a57b75a91783b00492f03ab733e0aa48ac06bdb43959ddc5783518e3d7e30") {
+    if ($[0] !== "b6725099732c3b2cd38d6ac9af3f18ca1a27200c59ac3158b0996c7a54fd9957") {
       for (let $i = 0; $i < 5; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "246a57b75a91783b00492f03ab733e0aa48ac06bdb43959ddc5783518e3d7e30";
+      $[0] = "b6725099732c3b2cd38d6ac9af3f18ca1a27200c59ac3158b0996c7a54fd9957";
     }
     let t1;
     if ($[1] !== t0) {
@@ -40874,11 +40882,11 @@ ${error.stack}` : String(error));
   };
   function useMicrophone(t0) {
     const $ = (0, import_compiler_runtime18.c)(10);
-    if ($[0] !== "246a57b75a91783b00492f03ab733e0aa48ac06bdb43959ddc5783518e3d7e30") {
+    if ($[0] !== "b6725099732c3b2cd38d6ac9af3f18ca1a27200c59ac3158b0996c7a54fd9957") {
       for (let $i = 0; $i < 10; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "246a57b75a91783b00492f03ab733e0aa48ac06bdb43959ddc5783518e3d7e30";
+      $[0] = "b6725099732c3b2cd38d6ac9af3f18ca1a27200c59ac3158b0996c7a54fd9957";
     }
     let t1;
     if ($[1] !== t0) {
@@ -40944,11 +40952,11 @@ ${error.stack}` : String(error));
   }
   function useRecorder() {
     const $ = (0, import_compiler_runtime18.c)(11);
-    if ($[0] !== "246a57b75a91783b00492f03ab733e0aa48ac06bdb43959ddc5783518e3d7e30") {
+    if ($[0] !== "b6725099732c3b2cd38d6ac9af3f18ca1a27200c59ac3158b0996c7a54fd9957") {
       for (let $i = 0; $i < 11; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "246a57b75a91783b00492f03ab733e0aa48ac06bdb43959ddc5783518e3d7e30";
+      $[0] = "b6725099732c3b2cd38d6ac9af3f18ca1a27200c59ac3158b0996c7a54fd9957";
     }
     const [recording, setRecording] = (0, import_react18.useState)(false);
     const [seconds, setSeconds] = (0, import_react18.useState)(0);
@@ -41378,9 +41386,1006 @@ ${error.stack}` : String(error));
   addRootElement("swiftjsx-celebrations", /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(CelebrationHost, {}));
   var Lottie = host8("Lottie");
 
-  // js/multiplayer.ts
+  // js/shine.tsx
   var import_compiler_runtime21 = __toESM(require_compiler_runtime(), 1);
   var import_react22 = __toESM(require_react(), 1);
+  var import_jsx_runtime10 = __toESM(require_jsx_runtime(), 1);
+  var dark = {
+    scheme: "dark",
+    text: "#ffffff",
+    secondary: "#ffffff/85",
+    glass: "#ffffff/18",
+    row: "#000000/40"
+  };
+  var light = {
+    scheme: "light",
+    glass: "#ffffff/55",
+    row: "#ffffff/65"
+  };
+  var themes = {
+    ocean: {
+      ...dark,
+      background: ["#4338ca", "#1e3a8a", "#075985"],
+      shape: ["#1c86c4", "#075985"],
+      soft: "#7dd3fc",
+      number: ["#ffffff", "#bae6fd"],
+      accent: "#ffffff",
+      ink: "#0c4a6e",
+      highlight: "#ffd23f"
+    },
+    sunset: {
+      ...dark,
+      background: ["#4c1d95", "#9d174d", "#c2410c"],
+      shape: ["#9f1239", "#4c0519"],
+      soft: "#fdba74",
+      number: ["#ffffff", "#fed7aa"],
+      accent: "#fff7ed",
+      ink: "#9d174d",
+      highlight: "#fde047"
+    },
+    forest: {
+      ...dark,
+      background: ["#115e59", "#14532d", "#052e16"],
+      shape: ["#15803d", "#14532d"],
+      soft: "#86efac",
+      number: ["#ffffff", "#bbf7d0"],
+      accent: "#f7fee7",
+      ink: "#14532d",
+      highlight: "#fde047"
+    },
+    midnight: {
+      ...dark,
+      background: ["#0f172a", "#1e1b4b", "#3730a3"],
+      shape: ["#312e81", "#1e1b4b"],
+      soft: "#a5b4fc",
+      number: ["#ffffff", "#c7d2fe"],
+      accent: "#fde68a",
+      ink: "#1e1b4b",
+      highlight: "#fde68a"
+    },
+    ember: {
+      ...dark,
+      background: ["#1c1917", "#7f1d1d", "#9a3412"],
+      shape: ["#b91c1c", "#450a0a"],
+      soft: "#fdba74",
+      number: ["#ffffff", "#fed7aa"],
+      accent: "#ffedd5",
+      ink: "#7f1d1d",
+      highlight: "#fbbf24"
+    },
+    candy: {
+      ...dark,
+      background: ["#be185d", "#a21caf", "#6d28d9"],
+      shape: ["#9333ea", "#581c87"],
+      soft: "#f9a8d4",
+      number: ["#ffffff", "#fbcfe8"],
+      accent: "#ffffff",
+      ink: "#a21caf",
+      highlight: "#fde047"
+    },
+    lavender: {
+      ...light,
+      background: ["#f5f3ff", "#ddd6fe", "#c4b5fd"],
+      shape: ["#c4b5fd", "#a78bfa"],
+      soft: "#ffffff",
+      text: "#2e1065",
+      secondary: "#2e1065/90",
+      number: ["#4c1d95", "#6d28d9"],
+      accent: "#5b21b6",
+      ink: "#ffffff",
+      highlight: "#db2777"
+    },
+    lemon: {
+      ...light,
+      background: ["#fefce8", "#fef08a", "#fcd34d"],
+      shape: ["#fbbf24", "#f59e0b"],
+      soft: "#ffffff",
+      text: "#451a03",
+      secondary: "#451a03/90",
+      number: ["#451a03", "#7c2d12"],
+      accent: "#451a03",
+      ink: "#fef3c7",
+      highlight: "#dc2626"
+    },
+    mint: {
+      ...light,
+      background: ["#f0fdfa", "#a7f3d0", "#6ee7b7"],
+      shape: ["#5eead4", "#2dd4bf"],
+      soft: "#ffffff",
+      text: "#022c22",
+      secondary: "#022c22/90",
+      number: ["#064e3b", "#115e59"],
+      accent: "#064e3b",
+      ink: "#ecfdf5",
+      highlight: "#e11d48"
+    },
+    mono: {
+      ...dark,
+      background: ["#27272a", "#18181b", "#09090b"],
+      shape: ["#3f3f46", "#18181b"],
+      soft: "#d4d4d8",
+      number: ["#ffffff", "#d4d4d8"],
+      accent: "#fafafa",
+      ink: "#18181b",
+      highlight: "#facc15"
+    }
+  };
+  var ThemeContext = (0, import_react22.createContext)(null);
+  var resolve = (theme) => typeof theme === "string" ? themes[theme] ?? themes.ocean : theme;
+  function useTheme() {
+    const $ = (0, import_compiler_runtime21.c)(1);
+    if ($[0] !== "70d2af14db37e3d7861304a6f62f748e743d9fb4fe21a277984e900ea603ae2a") {
+      for (let $i = 0; $i < 1; $i += 1) {
+        $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
+      }
+      $[0] = "70d2af14db37e3d7861304a6f62f748e743d9fb4fe21a277984e900ea603ae2a";
+    }
+    return (0, import_react22.useContext)(ThemeContext) ?? themes.ocean;
+  }
+  function fillBelow(ctx, width, height, top, colors, alpha, wave) {
+    "worklet";
+    const gradient = ctx.createLinearGradient(0, top, 0, height);
+    gradient.addColorStop(0, colors[0]);
+    gradient.addColorStop(1, colors[colors.length - 1]);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.moveTo(0, height);
+    for (let x = 0; x < width + 8; x += 8) ctx.lineTo(x, top + wave(x));
+    ctx.lineTo(width + 8, height);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  globalThis.__swiftjsx_worklet(fillBelow, "(function fillBelow(ctx,width,height,top,colors,alpha,wave){const gradient=ctx.createLinearGradient(0,top,0,height);gradient.addColorStop(0,colors[0]);gradient.addColorStop(1,colors[colors.length-1]);ctx.globalAlpha=alpha;ctx.fillStyle=gradient;ctx.beginPath();ctx.moveTo(0,height);for(let x=0;x<width+8;x+=8)ctx.lineTo(x,top+wave(x));ctx.lineTo(width+8,height);ctx.fill();ctx.globalAlpha=1})", () => ({}));
+  function drawScene(ctx, width, height, scene, theme, level, swell, time) {
+    "worklet";
+    const pick = (i, n) => {
+      const v = Math.sin(i * 127.1 + n * 311.7) * 43758.5453;
+      return v - Math.floor(v);
+    };
+    const small = Math.min(1, height / 600);
+    const many = (most) => Math.round(most * (0.35 + 0.65 * level) * (0.4 + 0.6 * small));
+    if (scene === "waves") {
+      const top = height * (0.88 - 0.6 * level);
+      const h = swell * (0.45 + 0.55 * small);
+      fillBelow(ctx, width, height, top - h, [theme.soft], 0.35, (x) => Math.sin(x * 0.018 + time * 0.9) * h + Math.sin(x * 0.031 - time * 1.7) * h * 0.3);
+      fillBelow(ctx, width, height, top, theme.shape, 1, (x) => Math.sin(x * 0.014 - time * 1.3) * h + Math.sin(x * 0.029 + time * 1.1) * h * 0.3);
+    } else if (scene === "hills") {
+      const r = Math.min(width, height) * 0.13;
+      const x = width * 0.82, y = height * (0.6 - 0.48 * level) + Math.sin(time * 0.5) * 3;
+      ctx.fillStyle = theme.scheme === "dark" ? theme.highlight : "#ffffff";
+      for (let i = 3; i >= 0; i--) {
+        ctx.globalAlpha = i === 0 ? 1 : 0.1;
+        ctx.beginPath();
+        ctx.circle(x, y, r * (1 + i * (0.35 + Math.sin(time * 0.8) * 0.02)));
+        ctx.fill();
+      }
+      const s = Math.max(0.35, small);
+      fillBelow(ctx, width, height, height * 0.64, [theme.soft, theme.shape[0]], 0.3, (px) => Math.sin(px * 9e-3 / s + 1) * 34 * s);
+      fillBelow(ctx, width, height, height * 0.72, theme.shape, 0.75, (px) => Math.sin(px * 0.012 / s + 3.4) * 26 * s);
+      fillBelow(ctx, width, height, height * 0.81, [theme.shape[1], theme.shape[1]], 1, (px) => Math.sin(px * 0.01 / s + 5) * 20 * s);
+    } else if (scene === "stars") {
+      ctx.fillStyle = theme.scheme === "dark" ? "#ffffff" : theme.accent;
+      for (let i = 0, n = many(90); i < n; i++) {
+        ctx.globalAlpha = 0.25 + 0.6 * Math.abs(Math.sin(time * (0.4 + pick(i, 3)) + i));
+        ctx.beginPath();
+        ctx.circle(pick(i, 1) * width, pick(i, 2) * height, 0.7 + pick(i, 4) * 1.5);
+        ctx.fill();
+      }
+    } else if (scene === "bubbles") {
+      for (let i = 0, n = many(26); i < n; i++) {
+        const r = (6 + pick(i, 4) * 26) * (0.4 + 0.6 * small);
+        const y = height + r - (pick(i, 2) * (height + 2 * r) + time * (14 + pick(i, 3) * 26)) % (height + 2 * r);
+        const x = pick(i, 1) * width + Math.sin(time * 0.7 + i) * 9;
+        ctx.globalAlpha = 0.22;
+        ctx.fillStyle = theme.soft;
+        ctx.beginPath();
+        ctx.circle(x, y, r);
+        ctx.fill();
+        ctx.globalAlpha = 0.5;
+        ctx.beginPath();
+        ctx.circle(x - r * 0.35, y - r * 0.35, r * 0.16);
+        ctx.fill();
+      }
+    } else if (scene === "rain") {
+      ctx.strokeStyle = theme.soft;
+      ctx.lineCap = "round";
+      ctx.lineWidth = 1.6;
+      for (let i = 0, n = many(70); i < n; i++) {
+        const length = 12 + pick(i, 4) * 16;
+        const y = (pick(i, 2) * (height + 40) + time * (420 + pick(i, 3) * 260)) % (height + 40) - 30;
+        const x = pick(i, 1) * width;
+        ctx.globalAlpha = 0.18 + pick(i, 5) * 0.3;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - length * 0.12, y + length);
+        ctx.stroke();
+      }
+    } else if (scene === "snow") {
+      ctx.fillStyle = theme.scheme === "dark" ? "#ffffff" : theme.soft;
+      for (let i = 0, n = many(60); i < n; i++) {
+        const r = 1.4 + pick(i, 4) * 3.2;
+        const y = (pick(i, 2) * (height + 20) + time * (18 + pick(i, 3) * 34)) % (height + 20) - 10;
+        ctx.globalAlpha = 0.35 + pick(i, 5) * 0.5;
+        ctx.beginPath();
+        ctx.circle(pick(i, 1) * width + Math.sin(time * 0.6 + i) * 14, y, r);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+  globalThis.__swiftjsx_worklet(drawScene, '(function drawScene(ctx,width,height,scene,theme,level,swell,time){const pick=(i,n)=>{const v=Math.sin(i*127.1+n*311.7)*43758.5453;return v-Math.floor(v)};const small=Math.min(1,height/600);const many=most=>Math.round(most*(.35+.65*level)*(.4+.6*small));if(scene==="waves"){const top=height*(.88-.6*level);const h=swell*(.45+.55*small);fillBelow(ctx,width,height,top-h,[theme.soft],.35,x=>Math.sin(x*.018+time*.9)*h+Math.sin(x*.031-time*1.7)*h*.3);fillBelow(ctx,width,height,top,theme.shape,1,x=>Math.sin(x*.014-time*1.3)*h+Math.sin(x*.029+time*1.1)*h*.3)}else if(scene==="hills"){const r=Math.min(width,height)*.13;const x=width*.82,y=height*(.6-.48*level)+Math.sin(time*.5)*3;ctx.fillStyle=theme.scheme==="dark"?theme.highlight:"#ffffff";for(let i=3;i>=0;i--){ctx.globalAlpha=i===0?1:.1;ctx.beginPath();ctx.circle(x,y,r*(1+i*(.35+Math.sin(time*.8)*.02)));ctx.fill()}const s=Math.max(.35,small);fillBelow(ctx,width,height,height*.64,[theme.soft,theme.shape[0]],.3,px=>Math.sin(px*.009/s+1)*34*s);fillBelow(ctx,width,height,height*.72,theme.shape,.75,px=>Math.sin(px*.012/s+3.4)*26*s);fillBelow(ctx,width,height,height*.81,[theme.shape[1],theme.shape[1]],1,px=>Math.sin(px*.01/s+5)*20*s)}else if(scene==="stars"){ctx.fillStyle=theme.scheme==="dark"?"#ffffff":theme.accent;for(let i=0,n=many(90);i<n;i++){ctx.globalAlpha=.25+.6*Math.abs(Math.sin(time*(.4+pick(i,3))+i));ctx.beginPath();ctx.circle(pick(i,1)*width,pick(i,2)*height,.7+pick(i,4)*1.5);ctx.fill()}}else if(scene==="bubbles"){for(let i=0,n=many(26);i<n;i++){const r=(6+pick(i,4)*26)*(.4+.6*small);const y=height+r-(pick(i,2)*(height+2*r)+time*(14+pick(i,3)*26))%(height+2*r);const x=pick(i,1)*width+Math.sin(time*.7+i)*9;ctx.globalAlpha=.22;ctx.fillStyle=theme.soft;ctx.beginPath();ctx.circle(x,y,r);ctx.fill();ctx.globalAlpha=.5;ctx.beginPath();ctx.circle(x-r*.35,y-r*.35,r*.16);ctx.fill()}}else if(scene==="rain"){ctx.strokeStyle=theme.soft;ctx.lineCap="round";ctx.lineWidth=1.6;for(let i=0,n=many(70);i<n;i++){const length=12+pick(i,4)*16;const y=(pick(i,2)*(height+40)+time*(420+pick(i,3)*260))%(height+40)-30;const x=pick(i,1)*width;ctx.globalAlpha=.18+pick(i,5)*.3;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-length*.12,y+length);ctx.stroke()}}else if(scene==="snow"){ctx.fillStyle=theme.scheme==="dark"?"#ffffff":theme.soft;for(let i=0,n=many(60);i<n;i++){const r=1.4+pick(i,4)*3.2;const y=(pick(i,2)*(height+20)+time*(18+pick(i,3)*34))%(height+20)-10;ctx.globalAlpha=.35+pick(i,5)*.5;ctx.beginPath();ctx.circle(pick(i,1)*width+Math.sin(time*.6+i)*14,y,r);ctx.fill()}}ctx.globalAlpha=1})', () => ({
+    fillBelow
+  }));
+  function Backdrop(t0) {
+    const $ = (0, import_compiler_runtime21.c)(32);
+    if ($[0] !== "70d2af14db37e3d7861304a6f62f748e743d9fb4fe21a277984e900ea603ae2a") {
+      for (let $i = 0; $i < 32; $i += 1) {
+        $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
+      }
+      $[0] = "70d2af14db37e3d7861304a6f62f748e743d9fb4fe21a277984e900ea603ae2a";
+    }
+    let props;
+    let t1;
+    let t2;
+    let t3;
+    let theme;
+    if ($[1] !== t0) {
+      ({
+        theme,
+        scene: t1,
+        level: t2,
+        still: t3,
+        ...props
+      } = t0);
+      $[1] = t0;
+      $[2] = props;
+      $[3] = t1;
+      $[4] = t2;
+      $[5] = t3;
+      $[6] = theme;
+    } else {
+      props = $[2];
+      t1 = $[3];
+      t2 = $[4];
+      t3 = $[5];
+      theme = $[6];
+    }
+    const scene = t1 === void 0 ? "glow" : t1;
+    const level = t2 === void 0 ? 0.4 : t2;
+    const still = t3 === void 0 ? false : t3;
+    const around = useTheme();
+    let t4;
+    if ($[7] !== around || $[8] !== theme) {
+      t4 = theme ? resolve(theme) : around;
+      $[7] = around;
+      $[8] = theme;
+      $[9] = t4;
+    } else {
+      t4 = $[9];
+    }
+    const colors = t4;
+    const to = Math.min(1, Math.max(0, level));
+    const shown2 = useSharedValue(to);
+    const swell = useSharedValue(9);
+    const last = (0, import_react22.useRef)(to);
+    let t5;
+    let t6;
+    if ($[10] !== shown2 || $[11] !== swell || $[12] !== to) {
+      t5 = () => {
+        if (last.current === to) {
+          return;
+        }
+        last.current = to;
+        shown2.set(withSpring(to, {
+          duration: 0.9,
+          bounce: 0.35
+        }));
+        swell.set(withSequence(withTiming(22, {
+          duration: 0.18
+        }), withSpring(9, {
+          duration: 1.6,
+          bounce: 0.5
+        })));
+      };
+      t6 = [to, shown2, swell];
+      $[10] = shown2;
+      $[11] = swell;
+      $[12] = to;
+      $[13] = t5;
+      $[14] = t6;
+    } else {
+      t5 = $[13];
+      t6 = $[14];
+    }
+    (0, import_react22.useEffect)(t5, t6);
+    const [top, middle, bottom] = colors.background;
+    let t7;
+    if ($[15] !== bottom || $[16] !== middle || $[17] !== top) {
+      t7 = [top, top, middle, middle, top, bottom, bottom, middle, bottom];
+      $[15] = bottom;
+      $[16] = middle;
+      $[17] = top;
+      $[18] = t7;
+    } else {
+      t7 = $[18];
+    }
+    const t8 = scene === "glow" && !still;
+    let t9;
+    if ($[19] !== t7 || $[20] !== t8) {
+      t9 = /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(MeshGradient, { colors: t7, animated: t8, ignoresSafeArea: true });
+      $[19] = t7;
+      $[20] = t8;
+      $[21] = t9;
+    } else {
+      t9 = $[21];
+    }
+    let t10;
+    if ($[22] !== colors || $[23] !== scene || $[24] !== shown2 || $[25] !== still || $[26] !== swell) {
+      t10 = scene === "glow" || scene === "plain" ? null : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Canvas, { continuous: !still, ignoresSafeArea: true, draw: globalThis.__swiftjsx_worklet((ctx, size, time) => {
+        "worklet";
+        drawScene(ctx, size.width, size.height, scene, colors, shown2.get(), swell.get(), time);
+      }, "((ctx,size,time)=>{drawScene(ctx,size.width,size.height,scene,colors,shown.get(),swell.get(),time)})", () => ({
+        colors,
+        drawScene,
+        scene,
+        shown: shown2,
+        swell
+      })) });
+      $[22] = colors;
+      $[23] = scene;
+      $[24] = shown2;
+      $[25] = still;
+      $[26] = swell;
+      $[27] = t10;
+    } else {
+      t10 = $[27];
+    }
+    let t11;
+    if ($[28] !== props || $[29] !== t10 || $[30] !== t9) {
+      t11 = /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(ZStack, { ignoresSafeArea: true, accessibilityHidden: true, ...props, children: [
+        t9,
+        t10
+      ] });
+      $[28] = props;
+      $[29] = t10;
+      $[30] = t9;
+      $[31] = t11;
+    } else {
+      t11 = $[31];
+    }
+    return t11;
+  }
+  function Stage(t0) {
+    const $ = (0, import_compiler_runtime21.c)(34);
+    if ($[0] !== "70d2af14db37e3d7861304a6f62f748e743d9fb4fe21a277984e900ea603ae2a") {
+      for (let $i = 0; $i < 34; $i += 1) {
+        $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
+      }
+      $[0] = "70d2af14db37e3d7861304a6f62f748e743d9fb4fe21a277984e900ea603ae2a";
+    }
+    let alignment;
+    let children;
+    let level;
+    let props;
+    let scene;
+    let still;
+    let t1;
+    let t2;
+    let t3;
+    if ($[1] !== t0) {
+      ({
+        theme: t1,
+        scene,
+        level,
+        still,
+        spacing: t2,
+        alignment,
+        padding: t3,
+        children,
+        ...props
+      } = t0);
+      $[1] = t0;
+      $[2] = alignment;
+      $[3] = children;
+      $[4] = level;
+      $[5] = props;
+      $[6] = scene;
+      $[7] = still;
+      $[8] = t1;
+      $[9] = t2;
+      $[10] = t3;
+    } else {
+      alignment = $[2];
+      children = $[3];
+      level = $[4];
+      props = $[5];
+      scene = $[6];
+      still = $[7];
+      t1 = $[8];
+      t2 = $[9];
+      t3 = $[10];
+    }
+    const theme = t1 === void 0 ? "ocean" : t1;
+    const spacing = t2 === void 0 ? 12 : t2;
+    let t4;
+    if ($[11] !== t3) {
+      t4 = t3 === void 0 ? {
+        horizontal: 24,
+        vertical: 16
+      } : t3;
+      $[11] = t3;
+      $[12] = t4;
+    } else {
+      t4 = $[12];
+    }
+    const padding = t4;
+    let t5;
+    if ($[13] !== theme) {
+      t5 = resolve(theme);
+      $[13] = theme;
+      $[14] = t5;
+    } else {
+      t5 = $[14];
+    }
+    const colors = t5;
+    let t6;
+    if ($[15] !== level || $[16] !== scene || $[17] !== still) {
+      t6 = /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Backdrop, { scene, level, still });
+      $[15] = level;
+      $[16] = scene;
+      $[17] = still;
+      $[18] = t6;
+    } else {
+      t6 = $[18];
+    }
+    let t7;
+    if ($[19] === /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel")) {
+      t7 = {
+        maxWidth: "infinity",
+        maxHeight: "infinity"
+      };
+      $[19] = t7;
+    } else {
+      t7 = $[19];
+    }
+    let t8;
+    if ($[20] !== alignment || $[21] !== children || $[22] !== padding || $[23] !== spacing) {
+      t8 = /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(VStack, { spacing, alignment, padding, frame: t7, children });
+      $[20] = alignment;
+      $[21] = children;
+      $[22] = padding;
+      $[23] = spacing;
+      $[24] = t8;
+    } else {
+      t8 = $[24];
+    }
+    let t9;
+    if ($[25] !== colors.scheme || $[26] !== colors.text || $[27] !== props || $[28] !== t6 || $[29] !== t8) {
+      t9 = /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(ZStack, { colorScheme: colors.scheme, foregroundStyle: colors.text, ...props, children: [
+        t6,
+        t8
+      ] });
+      $[25] = colors.scheme;
+      $[26] = colors.text;
+      $[27] = props;
+      $[28] = t6;
+      $[29] = t8;
+      $[30] = t9;
+    } else {
+      t9 = $[30];
+    }
+    let t10;
+    if ($[31] !== colors || $[32] !== t9) {
+      t10 = /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(ThemeContext.Provider, { value: colors, children: t9 });
+      $[31] = colors;
+      $[32] = t9;
+      $[33] = t10;
+    } else {
+      t10 = $[33];
+    }
+    return t10;
+  }
+  var lift = (theme) => ({
+    radius: 5,
+    y: 1,
+    color: theme.scheme === "dark" ? "#000000/35" : "#ffffff/60"
+  });
+  function BigNumber(t0) {
+    const $ = (0, import_compiler_runtime21.c)(31);
+    if ($[0] !== "70d2af14db37e3d7861304a6f62f748e743d9fb4fe21a277984e900ea603ae2a") {
+      for (let $i = 0; $i < 31; $i += 1) {
+        $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
+      }
+      $[0] = "70d2af14db37e3d7861304a6f62f748e743d9fb4fe21a277984e900ea603ae2a";
+    }
+    let label;
+    let props;
+    let t1;
+    let theme;
+    let value;
+    if ($[1] !== t0) {
+      ({
+        value,
+        label,
+        size: t1,
+        theme,
+        ...props
+      } = t0);
+      $[1] = t0;
+      $[2] = label;
+      $[3] = props;
+      $[4] = t1;
+      $[5] = theme;
+      $[6] = value;
+    } else {
+      label = $[2];
+      props = $[3];
+      t1 = $[4];
+      theme = $[5];
+      value = $[6];
+    }
+    const size = t1 === void 0 ? 140 : t1;
+    const around = useTheme();
+    let t2;
+    if ($[7] !== around || $[8] !== theme) {
+      t2 = theme ? resolve(theme) : around;
+      $[7] = around;
+      $[8] = theme;
+      $[9] = t2;
+    } else {
+      t2 = $[9];
+    }
+    const colors = t2;
+    let t3;
+    if ($[10] !== size) {
+      t3 = {
+        size,
+        weight: "black",
+        design: "rounded"
+      };
+      $[10] = size;
+      $[11] = t3;
+    } else {
+      t3 = $[11];
+    }
+    let t4;
+    if ($[12] !== colors.number) {
+      t4 = {
+        gradient: colors.number
+      };
+      $[12] = colors.number;
+      $[13] = t4;
+    } else {
+      t4 = $[13];
+    }
+    const t5 = size / 8;
+    const t6 = size / 18;
+    const t7 = colors.scheme === "dark" ? "#000000/25" : "#000000/10";
+    let t8;
+    if ($[14] !== t5 || $[15] !== t6 || $[16] !== t7) {
+      t8 = {
+        radius: t5,
+        y: t6,
+        color: t7
+      };
+      $[14] = t5;
+      $[15] = t6;
+      $[16] = t7;
+      $[17] = t8;
+    } else {
+      t8 = $[17];
+    }
+    const t9 = String(value);
+    let t10;
+    if ($[18] !== t3 || $[19] !== t4 || $[20] !== t8 || $[21] !== t9) {
+      t10 = /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { font: t3, monospacedDigit: true, lineLimit: 1, minimumScaleFactor: 0.4, contentTransition: "numericText", animation: "spring", foregroundStyle: t4, shadow: t8, children: t9 });
+      $[18] = t3;
+      $[19] = t4;
+      $[20] = t8;
+      $[21] = t9;
+      $[22] = t10;
+    } else {
+      t10 = $[22];
+    }
+    let t11;
+    if ($[23] !== colors || $[24] !== label || $[25] !== size) {
+      t11 = label ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { font: {
+        size: Math.max(12, Math.round(size / 6.5)),
+        weight: "bold",
+        design: "rounded"
+      }, foregroundStyle: colors.text, shadow: lift(colors), children: label }) : null;
+      $[23] = colors;
+      $[24] = label;
+      $[25] = size;
+      $[26] = t11;
+    } else {
+      t11 = $[26];
+    }
+    let t12;
+    if ($[27] !== props || $[28] !== t10 || $[29] !== t11) {
+      t12 = /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(VStack, { spacing: 0, accessibilityElement: "combine", ...props, children: [
+        t10,
+        t11
+      ] });
+      $[27] = props;
+      $[28] = t10;
+      $[29] = t11;
+      $[30] = t12;
+    } else {
+      t12 = $[30];
+    }
+    return t12;
+  }
+  function RoundButton(t0) {
+    const $ = (0, import_compiler_runtime21.c)(44);
+    if ($[0] !== "70d2af14db37e3d7861304a6f62f748e743d9fb4fe21a277984e900ea603ae2a") {
+      for (let $i = 0; $i < 44; $i += 1) {
+        $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
+      }
+      $[0] = "70d2af14db37e3d7861304a6f62f748e743d9fb4fe21a277984e900ea603ae2a";
+    }
+    let disabled;
+    let intent;
+    let label;
+    let onPress;
+    let props;
+    let systemImage;
+    let t1;
+    let t2;
+    let theme;
+    if ($[1] !== t0) {
+      ({
+        systemImage,
+        label,
+        onPress,
+        intent,
+        quiet: t1,
+        size: t2,
+        disabled,
+        theme,
+        ...props
+      } = t0);
+      $[1] = t0;
+      $[2] = disabled;
+      $[3] = intent;
+      $[4] = label;
+      $[5] = onPress;
+      $[6] = props;
+      $[7] = systemImage;
+      $[8] = t1;
+      $[9] = t2;
+      $[10] = theme;
+    } else {
+      disabled = $[2];
+      intent = $[3];
+      label = $[4];
+      onPress = $[5];
+      props = $[6];
+      systemImage = $[7];
+      t1 = $[8];
+      t2 = $[9];
+      theme = $[10];
+    }
+    const quiet = t1 === void 0 ? false : t1;
+    const size = t2 === void 0 ? quiet ? 54 : 88 : t2;
+    const around = useTheme();
+    let t3;
+    if ($[11] !== around || $[12] !== theme) {
+      t3 = theme ? resolve(theme) : around;
+      $[11] = around;
+      $[12] = theme;
+      $[13] = t3;
+    } else {
+      t3 = $[13];
+    }
+    const colors = t3;
+    let t4;
+    if ($[14] !== size) {
+      t4 = {
+        width: size,
+        height: size
+      };
+      $[14] = size;
+      $[15] = t4;
+    } else {
+      t4 = $[15];
+    }
+    const t5 = disabled ? 0.5 : 1;
+    const t6 = quiet ? colors.glass : colors.accent;
+    let t7;
+    if ($[16] !== quiet || $[17] !== size) {
+      t7 = quiet ? void 0 : {
+        radius: size / 6,
+        y: size / 12,
+        color: "#000000/25"
+      };
+      $[16] = quiet;
+      $[17] = size;
+      $[18] = t7;
+    } else {
+      t7 = $[18];
+    }
+    let t8;
+    if ($[19] !== t6 || $[20] !== t7) {
+      t8 = /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Circle, { fill: t6, shadow: t7 });
+      $[19] = t6;
+      $[20] = t7;
+      $[21] = t8;
+    } else {
+      t8 = $[21];
+    }
+    const t9 = size * 0.42;
+    let t10;
+    if ($[22] !== t9) {
+      t10 = {
+        size: t9,
+        weight: "heavy"
+      };
+      $[22] = t9;
+      $[23] = t10;
+    } else {
+      t10 = $[23];
+    }
+    const t11 = quiet ? colors.text : colors.ink;
+    let t12;
+    if ($[24] !== systemImage || $[25] !== t10 || $[26] !== t11) {
+      t12 = /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Image, { systemName: systemImage, font: t10, foregroundStyle: t11 });
+      $[24] = systemImage;
+      $[25] = t10;
+      $[26] = t11;
+      $[27] = t12;
+    } else {
+      t12 = $[27];
+    }
+    let t13;
+    if ($[28] !== t12 || $[29] !== t4 || $[30] !== t5 || $[31] !== t8) {
+      t13 = /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(ZStack, { frame: t4, opacity: t5, children: [
+        t8,
+        t12
+      ] });
+      $[28] = t12;
+      $[29] = t4;
+      $[30] = t5;
+      $[31] = t8;
+      $[32] = t13;
+    } else {
+      t13 = $[32];
+    }
+    const face = t13;
+    if (intent) {
+      let t142;
+      if ($[33] !== face || $[34] !== intent || $[35] !== label || $[36] !== props) {
+        t142 = /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(WidgetButton, { intent, buttonStyle: "plain", accessibilityLabel: label, ...props, children: face });
+        $[33] = face;
+        $[34] = intent;
+        $[35] = label;
+        $[36] = props;
+        $[37] = t142;
+      } else {
+        t142 = $[37];
+      }
+      return t142;
+    }
+    const t14 = onPress ?? _temp20;
+    let t15;
+    if ($[38] !== disabled || $[39] !== face || $[40] !== label || $[41] !== props || $[42] !== t14) {
+      t15 = /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Button, { buttonStyle: "plain", onPress: t14, disabled, accessibilityLabel: label, ...props, children: face });
+      $[38] = disabled;
+      $[39] = face;
+      $[40] = label;
+      $[41] = props;
+      $[42] = t14;
+      $[43] = t15;
+    } else {
+      t15 = $[43];
+    }
+    return t15;
+  }
+  function _temp20() {
+  }
+  function Pill(t0) {
+    const $ = (0, import_compiler_runtime21.c)(26);
+    if ($[0] !== "70d2af14db37e3d7861304a6f62f748e743d9fb4fe21a277984e900ea603ae2a") {
+      for (let $i = 0; $i < 26; $i += 1) {
+        $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
+      }
+      $[0] = "70d2af14db37e3d7861304a6f62f748e743d9fb4fe21a277984e900ea603ae2a";
+    }
+    let children;
+    let label;
+    let onPress;
+    let props;
+    let systemImage;
+    let theme;
+    if ($[1] !== t0) {
+      ({
+        label,
+        systemImage,
+        onPress,
+        theme,
+        children,
+        ...props
+      } = t0);
+      $[1] = t0;
+      $[2] = children;
+      $[3] = label;
+      $[4] = onPress;
+      $[5] = props;
+      $[6] = systemImage;
+      $[7] = theme;
+    } else {
+      children = $[2];
+      label = $[3];
+      onPress = $[4];
+      props = $[5];
+      systemImage = $[6];
+      theme = $[7];
+    }
+    const around = useTheme();
+    let t1;
+    if ($[8] !== around || $[9] !== theme) {
+      t1 = theme ? resolve(theme) : around;
+      $[8] = around;
+      $[9] = theme;
+      $[10] = t1;
+    } else {
+      t1 = $[10];
+    }
+    const colors = t1;
+    let t2;
+    if ($[11] === /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel")) {
+      t2 = {
+        horizontal: 15,
+        vertical: 9
+      };
+      $[11] = t2;
+    } else {
+      t2 = $[11];
+    }
+    let t3;
+    if ($[12] !== systemImage) {
+      t3 = systemImage ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Image, { systemName: systemImage }) : null;
+      $[12] = systemImage;
+      $[13] = t3;
+    } else {
+      t3 = $[13];
+    }
+    let t4;
+    if ($[14] !== label) {
+      t4 = label ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Text, { children: label }) : null;
+      $[14] = label;
+      $[15] = t4;
+    } else {
+      t4 = $[15];
+    }
+    let t5;
+    if ($[16] !== children || $[17] !== colors.glass || $[18] !== colors.text || $[19] !== t3 || $[20] !== t4) {
+      t5 = /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(HStack, { spacing: 7, padding: t2, background: colors.glass, cornerRadius: "capsule", foregroundStyle: colors.text, font: "subheadline", fontWeight: "semibold", children: [
+        t3,
+        t4,
+        children
+      ] });
+      $[16] = children;
+      $[17] = colors.glass;
+      $[18] = colors.text;
+      $[19] = t3;
+      $[20] = t4;
+      $[21] = t5;
+    } else {
+      t5 = $[21];
+    }
+    const face = t5;
+    let t6;
+    if ($[22] !== face || $[23] !== onPress || $[24] !== props) {
+      t6 = onPress ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Button, { buttonStyle: "plain", onPress, ...props, children: face }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(HStack, { ...props, children: face });
+      $[22] = face;
+      $[23] = onPress;
+      $[24] = props;
+      $[25] = t6;
+    } else {
+      t6 = $[25];
+    }
+    return t6;
+  }
+  function Tally(t0) {
+    const $ = (0, import_compiler_runtime21.c)(27);
+    if ($[0] !== "70d2af14db37e3d7861304a6f62f748e743d9fb4fe21a277984e900ea603ae2a") {
+      for (let $i = 0; $i < 27; $i += 1) {
+        $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
+      }
+      $[0] = "70d2af14db37e3d7861304a6f62f748e743d9fb4fe21a277984e900ea603ae2a";
+    }
+    let props;
+    let t1;
+    let t2;
+    let theme;
+    let total;
+    let value;
+    if ($[1] !== t0) {
+      ({
+        value,
+        total,
+        symbol: t1,
+        size: t2,
+        theme,
+        ...props
+      } = t0);
+      $[1] = t0;
+      $[2] = props;
+      $[3] = t1;
+      $[4] = t2;
+      $[5] = theme;
+      $[6] = total;
+      $[7] = value;
+    } else {
+      props = $[2];
+      t1 = $[3];
+      t2 = $[4];
+      theme = $[5];
+      total = $[6];
+      value = $[7];
+    }
+    const symbol = t1 === void 0 ? "circle" : t1;
+    const size = t2 === void 0 ? 20 : t2;
+    const around = useTheme();
+    let t3;
+    if ($[8] !== around || $[9] !== theme) {
+      t3 = theme ? resolve(theme) : around;
+      $[8] = around;
+      $[9] = theme;
+      $[10] = t3;
+    } else {
+      t3 = $[10];
+    }
+    const colors = t3;
+    const t4 = size * 0.4;
+    const t5 = `${value} of ${total}`;
+    let t6;
+    if ($[11] !== colors || $[12] !== size || $[13] !== symbol || $[14] !== total || $[15] !== value) {
+      let t72;
+      if ($[17] !== colors || $[18] !== size || $[19] !== symbol || $[20] !== value) {
+        t72 = (_, i) => /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Image, { systemName: i < value ? `${symbol}.fill` : symbol, font: {
+          size,
+          weight: "semibold"
+        }, foregroundStyle: colors.text, opacity: i < value ? 1 : 0.5, scale: i < value ? 1 : 0.85, animation: "bouncy" }, i);
+        $[17] = colors;
+        $[18] = size;
+        $[19] = symbol;
+        $[20] = value;
+        $[21] = t72;
+      } else {
+        t72 = $[21];
+      }
+      t6 = Array.from({
+        length: total
+      }, t72);
+      $[11] = colors;
+      $[12] = size;
+      $[13] = symbol;
+      $[14] = total;
+      $[15] = value;
+      $[16] = t6;
+    } else {
+      t6 = $[16];
+    }
+    let t7;
+    if ($[22] !== props || $[23] !== t4 || $[24] !== t5 || $[25] !== t6) {
+      t7 = /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(HStack, { spacing: t4, accessibilityLabel: t5, accessibilityElement: "ignore", ...props, children: t6 });
+      $[22] = props;
+      $[23] = t4;
+      $[24] = t5;
+      $[25] = t6;
+      $[26] = t7;
+    } else {
+      t7 = $[26];
+    }
+    return t7;
+  }
+
+  // js/multiplayer.ts
+  var import_compiler_runtime22 = __toESM(require_compiler_runtime(), 1);
+  var import_react23 = __toESM(require_react(), 1);
   var nextRoom = 1;
   var HELLO_EVERY = 15e3;
   var GONE_AFTER = 45e3;
@@ -41626,7 +42631,7 @@ ${error.stack}` : String(error));
   var incomingListeners = /* @__PURE__ */ new Set();
   var asked = false;
   function useIncomingInvite() {
-    const $ = (0, import_compiler_runtime21.c)(2);
+    const $ = (0, import_compiler_runtime22.c)(2);
     if ($[0] !== "81918126b2cd3238f9a083249b48f482476d6c73e8fc71416df9bd2c27433d38") {
       for (let $i = 0; $i < 2; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
@@ -41640,8 +42645,8 @@ ${error.stack}` : String(error));
     } else {
       t0 = $[1];
     }
-    (0, import_react22.useEffect)(_temp72, t0);
-    return (0, import_react22.useSyncExternalStore)(_temp82, _temp92);
+    (0, import_react23.useEffect)(_temp72, t0);
+    return (0, import_react23.useSyncExternalStore)(_temp82, _temp92);
   }
   function _temp92() {
     return incoming;
@@ -41676,9 +42681,9 @@ ${error.stack}` : String(error));
   }
   function _temp211(link) {
     incoming = link;
-    incomingListeners.forEach(_temp20);
+    incomingListeners.forEach(_temp21);
   }
-  function _temp20(l) {
+  function _temp21(l) {
     return l();
   }
   var idle2 = {
@@ -41703,8 +42708,8 @@ ${error.stack}` : String(error));
     const ready = explicit || opened !== void 0;
     const enabled = options.enabled !== false;
     const name = options.name ?? "";
-    const [handle, setHandle] = (0, import_react22.useState)(null);
-    (0, import_react22.useEffect)(() => {
+    const [handle, setHandle] = (0, import_react23.useState)(null);
+    (0, import_react23.useEffect)(() => {
       if (!ready || !enabled) return;
       const made = new RoomHandle(invite ?? null, name);
       setHandle(made);
@@ -41713,13 +42718,13 @@ ${error.stack}` : String(error));
         setHandle(null);
       };
     }, [ready, enabled, invite]);
-    return (0, import_react22.useSyncExternalStore)(handle?.subscribe ?? never, () => handle?.snapshot ?? idle2);
+    return (0, import_react23.useSyncExternalStore)(handle?.subscribe ?? never, () => handle?.snapshot ?? idle2);
   }
   function useSharedState(room, key, initial) {
     const handle = room.__handle;
-    const value = (0, import_react22.useSyncExternalStore)(handle ? (l) => handle.subscribeKey(key, l) : never, () => handle?.state.get(key)?.v);
+    const value = (0, import_react23.useSyncExternalStore)(handle ? (l) => handle.subscribeKey(key, l) : never, () => handle?.state.get(key)?.v);
     const current4 = value === void 0 ? initial : value;
-    const latest = (0, import_react22.useRef)(current4);
+    const latest = (0, import_react23.useRef)(current4);
     latest.current = current4;
     const set = (next) => {
       const resolved = typeof next === "function" ? next(latest.current) : next;
@@ -41729,10 +42734,10 @@ ${error.stack}` : String(error));
     return [current4, set];
   }
   function useRoomMessages(room, fn) {
-    const latest = (0, import_react22.useRef)(fn);
+    const latest = (0, import_react23.useRef)(fn);
     latest.current = fn;
     const handle = room.__handle;
-    (0, import_react22.useEffect)(() => handle?.snapshot.onMessage((data, from) => latest.current(data, from)), [handle]);
+    (0, import_react23.useEffect)(() => handle?.snapshot.onMessage((data, from) => latest.current(data, from)), [handle]);
   }
 
   // cli/libraries.mjs

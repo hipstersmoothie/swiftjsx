@@ -318,11 +318,25 @@ struct ChipRow: View {
     var symbol: String?
     /// Read before each chip by VoiceOver ("Send: …").
     var label: String?
+    /// "Make it shine", before the others (it opens the looks).
+    var shine: (() -> Void)?
     let action: (String) -> Void
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
+                if let shine {
+                    Button(action: shine) {
+                        Label("Make it shine", systemImage: "wand.and.stars")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 13)
+                            .padding(.vertical, 7)
+                            .foregroundStyle(.white)
+                            .background(Look.all[0].gradient, in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
                 ForEach(chips, id: \.self) { chip in
                     Button { action(chip) } label: {
                         HStack(spacing: 5) {

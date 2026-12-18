@@ -252,6 +252,7 @@ struct CreateView: View {
     @State private var dragStart: CGFloat?
     @State private var sent = 0
     @State private var confirmingClose = false
+    @State private var shining = false
     @FocusState private var composing: Bool
 
     /// The developer panels, behind the gadget's name at the top (like a contact's details).
@@ -275,6 +276,12 @@ struct CreateView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { composer }
         .sheet(isPresented: $showDetails) { DetailSheet(session: session, title: editor.title, detail: $detail) }
+        .sheet(isPresented: $shining) {
+            ShineSheet { request in
+                sent += 1
+                editor.send(request)
+            }
+        }
         .fullScreenCover(isPresented: $fullScreen) { FullScreenPreview(session: session) }
         .task { await editor.start() }
         .onDisappear { editor.session.close() }
@@ -386,7 +393,10 @@ struct CreateView: View {
             .padding(.vertical, 7)
             .contentShape(Rectangle())
             .gesture(
-                DragGesture()
+                // Measured on the screen: the handle moves as it's dragged, so a distance
+                // measured in its own space would shrink by what it just moved, and the
+                // preview would jump back and forth.
+                DragGesture(minimumDistance: 0, coordinateSpace: .global)
                     .onChanged { value in
                         let start = dragStart ?? previewShare
                         dragStart = start
@@ -512,8 +522,8 @@ struct CreateView: View {
                         sent += 1
                         editor.send(retry)
                     }
-                } else if !agent.isRunning, draft.isEmpty, !editor.ideas.isEmpty {
-                    ChipRow(chips: editor.ideas, symbol: "sparkles", label: "Idea") { idea in draft = idea }
+                } else if !agent.isRunning, draft.isEmpty, canShine || !editor.ideas.isEmpty {
+                    ChipRow(chips: editor.ideas, symbol: "sparkles", label: "Idea", shine: canShine ? { shining = true } : nil) { idea in draft = idea }
                 }
                 messageField(agent)
             } else {
@@ -524,6 +534,9 @@ struct CreateView: View {
         .padding(.bottom, 8)
         .background(.bar)
     }
+
+    /// There's an app to restyle (not the blank one it starts from) and it works.
+    private var canShine: Bool { session.app.sources != MiniApp.blank().sources && session.runtime != nil && session.problems.isEmpty }
 
     private func messageField(_ agent: Agent) -> some View {
         let empty = draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

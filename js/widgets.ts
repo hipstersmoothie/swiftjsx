@@ -7,10 +7,12 @@
 //
 // The host renders each widget ahead of time in the gadget's sandbox (its own
 // storage), and the widget extension draws the result: no JavaScript runs in
-// the widget, so only what's on screen at render time counts. No state that
+// the widget, so only what's on screen at render time counts: canvases, shader
+// effects and 3D scenes are drawn then, as they look at that moment. No state that
 // changes later, no animations, no scrolling or text fields; buttons are
 // <WidgetButton intent={{ action, args }}>, which run an action below.
 import type { ReactNode } from "react";
+import type { Fill } from "./components";
 
 export type WidgetFamily = "small" | "medium" | "large";
 
@@ -33,6 +35,14 @@ export type WidgetEntry<P = {}> = { date: Date; props?: P };
 export type WidgetDefinition<P = {}> = {
   /** Draws one entry. */
   render: (props: WidgetProps<P>) => ReactNode;
+  /**
+   * What's behind it, edge to edge: a color or gradient, or a function (with
+   * render's props) that draws anything: a MeshGradient, a Canvas, a photo, a
+   * shape with an `effect`. Without it, the system's white or black.
+   */
+  background?: Fill | ((props: WidgetProps<P>) => ReactNode);
+  /** false: `render` draws to the widget's edges too, not inside the phone's margins (about 16 points). */
+  margins?: boolean;
   /**
    * The entries to show over time (at most 24), like one per hour, or one at
    * midnight when "today" changes. Without it, one entry for now. The host

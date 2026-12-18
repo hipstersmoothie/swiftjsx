@@ -76,9 +76,7 @@ final class WidgetPublisher {
                 for widget in app.manifest.widgets {
                     for family in widget.families {
                         do {
-                            let timeline = try await WidgetRenderer.render(app, widget: widget.id, family: family, screenWidth: width,
-                                                                           compiler: compiler, storage: storage)
-                            try shelf.save(timeline)
+                            try shelf.save(try await self.render(app, widget.id, family, width: width, compiler: compiler))
                             count += 1
                         } catch {
                             errors.append("\(app.id) \(widget.id) \(family): \(error)")
@@ -98,6 +96,24 @@ final class WidgetPublisher {
             let seconds = Double((ContinuousClock.now - start).components.attoseconds) / 1e18 + Double((ContinuousClock.now - start).components.seconds)
             self.lastRun = (toRender.count, count, seconds, errors)
             WidgetCenter.shared.reloadAllTimelines()
+        }
+    }
+
+    /// One widget's timeline, with the pictures of its last one where they still hold.
+    private func render(_ app: MiniApp, _ widget: String, _ family: String, width: Double, compiler: GuestCompiler) async throws -> WidgetTimeline {
+        try await WidgetRenderer.render(app, widget: widget, family: family, screenWidth: width, compiler: compiler, storage: storage,
+                                        previous: shelf?.timeline(appID: app.id, widget: widget, family: family),
+                                        drawsEffects: UIApplication.shared.applicationState != .background)
+    }
+
+    /// The app is in front, so it can use the GPU: renders again the widgets that went
+    /// without pictures of their effects (drawn in the background, or as the app launched).
+    func drawMissingPictures(apps: [MiniApp]) {
+        guard let shelf else { return }
+        Task {
+            await finish()
+            let missing = await Task.detached { shelf.needingPictures() }.value
+            if !missing.isEmpty { refresh(apps: apps, only: missing) }
         }
     }
 
@@ -134,8 +150,7 @@ final class WidgetPublisher {
             Automation.log("toggle: \(app.id) \(toggle) → \(on) (now \(states)) in \(ContinuousClock.now - start)")
             for declared in app.manifest.widgets {
                 for family in declared.families {
-                    if let timeline = try? await WidgetRenderer.render(app, widget: declared.id, family: family, screenWidth: width,
-                                                                        compiler: compiler, storage: storage) {
+                    if let timeline = try? await self.render(app, declared.id, family, width: width, compiler: compiler) {
                         try? self.shelf?.save(timeline)
                     }
                 }
@@ -163,8 +178,7 @@ final class WidgetPublisher {
             let ran = ContinuousClock.now - start
             for declared in app.manifest.widgets {
                 for family in declared.families {
-                    if let timeline = try? await WidgetRenderer.render(app, widget: declared.id, family: family, screenWidth: width,
-                                                                        compiler: compiler, storage: storage) {
+                    if let timeline = try? await self.render(app, declared.id, family, width: width, compiler: compiler) {
                         try? shelf?.save(timeline)
                     }
                 }

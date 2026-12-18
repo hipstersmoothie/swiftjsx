@@ -19,7 +19,7 @@ struct RemoteImage: View {
     @Environment(\.jsxRuntime) private var runtime
     @State private var loaded: (url: URL, image: PlatformImage)?
     @State private var failed: URL?
-    private var loader: ImageLoader { runtime?.images ?? .shared }
+    private var loader: ImageLoader { runtime?.images ?? .still }
 
     var body: some View {
         let url = node.string("src").flatMap(URL.init(string:))
@@ -30,10 +30,10 @@ struct RemoteImage: View {
             if let image {
                 if node.string("contentMode") == "fill" {
                     Color.clear
-                        .overlay { platformImage(image).resizable().scaledToFill() }
+                        .overlay { picture(image).scaledToFill() }
                         .clipped()
                 } else {
-                    platformImage(image).resizable().scaledToFit()
+                    picture(image).scaledToFit()
                 }
             } else if node.children.contains(where: { !$0.isAttachment }) {
                 // Your own placeholder / error content: the Image's children.
@@ -69,6 +69,11 @@ struct RemoteImage: View {
         }
     }
 
+    @ViewBuilder
+    private func picture(_ image: PlatformImage) -> some View {
+        if runtime == nil { fullColor(platformImage(image).resizable()) } else { platformImage(image).resizable() }
+    }
+
     private func report(_ url: URL, _ event: String, _ payload: [String: Any]) {
         guard node.reportedImageURL != url else { return }
         node.reportedImageURL = url
@@ -89,14 +94,20 @@ func platformImage(_ image: PlatformImage) -> Image {
 /// cookies, nothing seen by other guests), emptied when it closes.
 final class ImageLoader: @unchecked Sendable {
     static let shared = ImageLoader()
+    /// For trees drawn with no runtime (widgets): every `data:` URL is decoded on the spot,
+    /// since nothing loads later.
+    static let still = ImageLoader(costLimit: 8 * 1024 * 1024, inlineLimit: .max)
 
     private let cache = NSCache<NSURL, PlatformImage>()
     private let session: URLSession
     private let lock = NSLock()
     private var inFlight: [URL: Task<PlatformImage, Error>] = [:]
 
-    init(session: URLSession = .shared, costLimit: Int = 100 * 1024 * 1024) {
+    private let inlineLimit: Int
+
+    init(session: URLSession = .shared, costLimit: Int = 100 * 1024 * 1024, inlineLimit: Int = ImageLoader.inlineDataLimit) {
         self.session = session
+        self.inlineLimit = inlineLimit
         cache.totalCostLimit = costLimit
     }
 
@@ -120,7 +131,7 @@ final class ImageLoader: @unchecked Sendable {
     /// here, so it draws on the first frame, and in widgets, which never run the load.
     func cached(_ url: URL) -> PlatformImage? {
         if let image = cache.object(forKey: url as NSURL) { return image }
-        guard url.scheme?.lowercased() == "data", url.absoluteString.utf8.count <= Self.inlineDataLimit,
+        guard url.scheme?.lowercased() == "data", url.absoluteString.utf8.count <= inlineLimit,
               let data = Self.decodeDataURL(url.absoluteString), let image = PlatformImage(data: data) else { return nil }
         #if canImport(UIKit)
         let pixels = image.size.width * image.size.height * image.scale * image.scale

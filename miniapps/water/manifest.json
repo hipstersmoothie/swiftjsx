@@ -1,0 +1,57 @@
+{
+  "id": "dev.swiftjsx.water",
+  "name": "Water",
+  "version": "1.0.0",
+  "description": "Eight glasses a day: a screen that fills up, two widgets, Siri and a Live Activity",
+  "sdkVersion": 1,
+  "icon": {
+    "symbol": "drop.fill",
+    "color": "#0284c7"
+  },
+  "main": "App.tsx",
+  "permissions": [],
+  "network": [],
+  "widgets": [
+    {
+      "id": "today",
+      "title": "Today",
+      "families": [
+        "small"
+      ]
+    },
+    {
+      "id": "week",
+      "title": "This Week",
+      "families": [
+        "medium"
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "add",
+      "title": "Add a Glass"
+    }
+  ],
+  "liveActivities": [
+    {
+      "id": "next",
+      "title": "Next Glass"
+    }
+  ],
+  "data": {
+    "day": {
+      "type": "object",
+      "description": "How many glasses were drunk on one day; the item's id is the day (\"2026-12-14\").",
+      "required": [
+        "glasses"
+      ],
+      "properties": {
+        "glasses": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

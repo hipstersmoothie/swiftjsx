@@ -21,12 +21,18 @@ extension JSONValue {
 
 extension Node {
     /// A node (and its subtree) rebuilt from data, detached from any runtime.
-    static func rebuilt(from tree: ViewTreeNode) -> Node {
+    /// `images`: a timeline's shared pictures, put back where the tree names one.
+    static func rebuilt(from tree: ViewTreeNode, images: [String: String] = [:]) -> Node {
+        func value(_ prop: JSONValue) -> Any {
+            images.isEmpty ? prop.propValue : prop.mapStrings { text in
+                text.hasPrefix(WidgetTimeline.reference) ? images[String(text.dropFirst(WidgetTimeline.reference.count))] ?? text : text
+            }.propValue
+        }
         let node = tree.type == "#text"
             ? Node(id: tree.id, type: "#text", text: tree.text ?? "")
-            : Node(id: tree.id, type: tree.type, props: tree.props.mapValues(\.propValue))
+            : Node(id: tree.id, type: tree.type, props: tree.props.mapValues(value))
         for subtree in tree.children {
-            let child = rebuilt(from: subtree)
+            let child = rebuilt(from: subtree, images: images)
             child.parent = node
             node.children.append(child)
         }
@@ -46,19 +52,29 @@ extension EnvironmentValues {
 /// Draws a `ViewTreeNode` (its children, like `ReactView` draws its root's)
 /// without a runtime: for widgets, whose extension never starts JavaScriptCore.
 /// Views that need a runtime or the network (web views, video, remote images
-/// not yet cached) draw empty. Buttons do nothing, except `<WidgetButton>`s
+/// not yet cached) draw empty, and nothing uses a shader (see WidgetStills.swift). Buttons do nothing, except `<WidgetButton>`s
 /// when there's an `intentButton` builder.
 public struct StaticTreeView: View {
     private let root: Node
     private let intentButton: IntentButtonBuilder?
+    private let drawing: StaticDrawing
 
-    public init(_ tree: ViewTreeNode, intentButton: IntentButtonBuilder? = nil) {
-        root = Node.rebuilt(from: tree)
+    /// `images`: the pictures of the timeline the tree is from (`WidgetTimeline.images`).
+    public init(_ tree: ViewTreeNode, images: [String: String]? = nil, intentButton: IntentButtonBuilder? = nil) {
+        root = Node.rebuilt(from: tree, images: images ?? [:])
         self.intentButton = intentButton
+        drawing = .archived
+    }
+
+    init(_ tree: ViewTreeNode, drawing: StaticDrawing) {
+        root = Node.rebuilt(from: tree)
+        intentButton = nil
+        self.drawing = drawing
     }
 
     public var body: some View {
         ZStack { Children(node: root) }
             .environment(\.intentButton, intentButton)
+            .environment(\.staticDrawing, drawing)
     }
 }

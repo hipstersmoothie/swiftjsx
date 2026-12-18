@@ -10,10 +10,16 @@ public struct WidgetTimeline: Codable, Sendable {
     public struct Entry: Codable, Sendable {
         public var date: Date
         public var tree: ViewTreeNode
+        /// Drawn edge to edge behind it. Nil: the system's background.
+        public var background: ViewTreeNode?
+        /// false: the contents go to the widget's edges too. Nil: inside iOS's margins.
+        public var margins: Bool?
 
-        public init(date: Date, tree: ViewTreeNode) {
+        public init(date: Date, tree: ViewTreeNode, background: ViewTreeNode? = nil, margins: Bool? = nil) {
             self.date = date
             self.tree = tree
+            self.background = background
+            self.margins = margins
         }
     }
 
@@ -22,6 +28,11 @@ public struct WidgetTimeline: Codable, Sendable {
     public var family: String
     public var renderedAt: Date
     public var entries: [Entry]
+    /// Pictures the trees name ("still:<key>"), as `data:` URLs: each stored once, however many entries show it.
+    public var images: [String: String]?
+    /// true: rendered where the GPU couldn't be used, so some views are without
+    /// their effect until it's rendered again with the app open.
+    public var needsPictures: Bool?
 
     public init(appID: String, widget: String, family: String, renderedAt: Date = Date(), entries: [Entry]) {
         self.appID = appID
@@ -81,6 +92,20 @@ public struct WidgetShelf: Sendable {
     public func setItems(_ items: [Item]) throws {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         try JSONEncoder().encode(items).write(to: root.appendingPathComponent("index.json"), options: .atomic)
+    }
+
+    /// What a widget on the Home Screen shows, by the `Item.id` chosen for it. Only ever the
+    /// one chosen: with none, or one that's gone, it says so. Standing in with another (the
+    /// first in the list, say) would give a widget away to whichever gadget was made last.
+    public enum Choice: Sendable, Hashable {
+        case item(Item)
+        case notChosen
+        case gone
+    }
+
+    public func choice(_ id: String?) -> Choice {
+        guard let id else { return .notChosen }
+        return items().first { $0.id == id }.map(Choice.item) ?? .gone
     }
 
     /// A Shortcuts action a gadget offers, for Control Center's settings
@@ -156,6 +181,13 @@ public struct WidgetShelf: Sendable {
         }
         let soonest = ends.filter { $0 > now }.min() ?? now.addingTimeInterval(maximum)
         return min(max(soonest, now.addingTimeInterval(minimum)), now.addingTimeInterval(maximum))
+    }
+
+    /// The gadgets with a timeline to render again now that the app is open (`needsPictures`).
+    public func needingPictures() -> Set<String> {
+        Set(items().filter { item in
+            item.families.contains { timeline(appID: item.appID, widget: item.widget, family: $0)?.needsPictures == true }
+        }.map(\.appID))
     }
 
     public func timeline(appID: String, widget: String, family: String) -> WidgetTimeline? {

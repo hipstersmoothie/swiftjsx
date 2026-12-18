@@ -20,6 +20,7 @@ struct CanvasHost: View {
     @Environment(\.jsxRuntime) private var runtime
     @State private var appeared = Date()
     @State private var clock = GameClock()
+    @Environment(\.staticDrawing) private var drawing
 
     final class GameClock {
         var last: Double?
@@ -28,13 +29,50 @@ struct CanvasHost: View {
 
     var body: some View {
         let version = node.canvasVersion
-        if node.bool("continuous") || node.props["update"] != nil {
+        if !drawing.isLive {
+            recorded
+        } else if node.bool("continuous") || node.props["update"] != nil {
             TimelineView(.animation(paused: node.bool("frozen"))) { timeline in
                 canvas(version: version, time: timeline.date.timeIntervalSince(appeared), live: true)
             }
         } else {
             canvas(version: version, time: 0, live: false)
         }
+    }
+
+    /// What it drew when the host recorded it (`recordCanvases`), stretched to this
+    /// size (a widget's real size is a few points off the one it was recorded at).
+    @ViewBuilder
+    private var recorded: some View {
+        if let recording = node.dict("recorded"), let commands = recording["commands"] as? [Any],
+           let width = (recording["width"] as? NSNumber)?.doubleValue, let height = (recording["height"] as? NSNumber)?.doubleValue, width >= 1, height >= 1 {
+            Canvas { context, size in
+                MainActor.assumeIsolated {
+                    var target = context
+                    target.scaleBy(x: size.width / width, y: size.height / height)
+                    replay(commands, in: target, size: CGSize(width: width, height: height), images: .still, refusal: nil)
+                }
+            }
+        } else {
+            Color.clear
+        }
+    }
+
+    private var pixelated: Bool { node.prop("pixelated") as? Bool ?? node.has("resolution") }
+
+    private func replay(_ commands: [Any], in context: GraphicsContext, size: CGSize, images: ImageLoader, refusal: ((URL) -> String?)?) {
+        var target = context
+        if let layout = Self.layout(node, in: size) {
+            target.translateBy(x: layout.origin.x, y: layout.origin.y)
+            target.scaleBy(x: layout.scale, y: layout.scale)
+            target.clip(to: Path(CGRect(origin: .zero, size: layout.logical)))
+        }
+        var replay = CanvasReplay(context: target, images: images, refusal: refusal)
+        replay.pixelArt = CanvasPixelArt(node: node, byContent: !drawing.isLive)
+        replay.smoothing = !(pixelated || node.prop("smoothing") as? Bool == false)
+        // An image that wasn't loaded yet: draw again when it is.
+        replay.imageLoaded = { [node] in node.canvasVersion += 1 }
+        replay.run(commands)
     }
 
     /// `resolution` 160 (a width) or [160, 144], as [w, h] (h 0: from the view's shape).
@@ -64,27 +102,15 @@ struct CanvasHost: View {
 
     @ViewBuilder
     private func canvas(version: Int, time: Double, live: Bool) -> some View {
-        let pixelated = node.prop("pixelated") as? Bool ?? node.has("resolution")
         let drawing = Canvas { context, size in
             MainActor.assumeIsolated {
                 _ = version
                 guard let runtime else { return }
-                let layout = Self.layout(node, in: size)
-                let logical = layout?.logical ?? size
+                let logical = Self.layout(node, in: size)?.logical ?? size
                 if live, node.props["update"] != nil { step(runtime, time: time, size: logical) }
                 let commands = runtime.worklets.draw(node, size: logical, time: time)
-                var target = context
-                if let layout {
-                    target.translateBy(x: layout.origin.x, y: layout.origin.y)
-                    target.scaleBy(x: layout.scale, y: layout.scale)
-                    target.clip(to: Path(CGRect(origin: .zero, size: logical)))
-                }
-                var replay = CanvasReplay(context: target, images: runtime.images, refusal: runtime.loadRefusal)
-                replay.pixelArt = CanvasPixelArt(node: node)
-                replay.smoothing = !(pixelated || node.prop("smoothing") as? Bool == false)
-                // An image that wasn't loaded yet: draw again when it is.
-                replay.imageLoaded = { [node] in node.canvasVersion += 1 }
-                replay.run(commands)
+                runtime.recordedCanvases?[node.id] = (size, commands)
+                replay(commands, in: context, size: size, images: runtime.images, refusal: runtime.loadRefusal)
             }
         }
         let resolution = Self.resolution(node)
@@ -124,13 +150,23 @@ struct CanvasHost: View {
 @MainActor
 struct CanvasPixelArt {
     let node: Node
+    /// Whose art it is, in the cache. An app's nodes have their own ids; in a widget
+    /// extension every gadget's trees share the cache and repeat ids, so it's the art itself.
+    private let owner: String
+
+    init(node: Node, byContent: Bool = false) {
+        self.node = node
+        guard byContent else { owner = "\(node.id)|\(node.version("sprites"))|\(node.version("tilemaps"))"; return }
+        let art = [node.props["sprites"], node.props["tilemaps"]].map { $0 ?? NSNull() }
+        owner = (try? JSONSerialization.data(withJSONObject: art, options: .sortedKeys)).map { Still.hash(String(decoding: $0, as: UTF8.self)) } ?? "\(node.id)"
+    }
 
     func sprite(_ name: String, frame: Int) -> CGImage? {
         guard let art = (node.props["sprites"] as? [String: Any])?[name] as? [String: Any] else { return nil }
         let frames = PixelArt.frames(art)
         guard !frames.isEmpty else { return nil }
         let index = ((frame % frames.count) + frames.count) % frames.count
-        return PixelArt.cached("sprite|\(node.id)|\(node.version("sprites"))|\(name)|\(index)") {
+        return PixelArt.cached("sprite|\(owner)|\(name)|\(index)") {
             PixelArt.image(rows: frames[index], palette: PixelArt.palette(art["palette"]))
         }
     }
@@ -140,7 +176,7 @@ struct CanvasPixelArt {
         let rows = (map["tiles"] as? [Any])?.compactMap { $0 as? String } ?? (map["tiles"] as? String)?.split(separator: "\n").map(String.init) ?? []
         let tile = max((map["tileSize"] as? NSNumber)?.intValue ?? 8, 1)
         let legend = map["legend"] as? [String: Any] ?? [:]
-        let image = PixelArt.cached("tilemap|\(node.id)|\(node.version("tilemaps"))|\(node.version("sprites"))|\(name)") {
+        let image = PixelArt.cached("tilemap|\(owner)|\(name)") {
             PixelArt.tilemap(rows: rows, tile: tile, legend: { ch in
                 guard let entry = legend[String(ch)] as? String, (node.props["sprites"] as? [String: Any])?[entry] != nil else { return nil }
                 return sprite(entry, frame: 0)

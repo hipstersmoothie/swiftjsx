@@ -393,9 +393,16 @@ struct LayoutExtras: ViewModifier {
                     .listRowBackground(fill(node.prop("listRowBackground")).map { Rectangle().fill($0) })
                     .listRowInsets(insets(node.prop("listRowInsets")))
                     .listRowSeparator(node.string("listRowSeparator") == "hidden" ? .hidden : .automatic)
-                    .badge(badge(node.prop("badge")))
+                    .modifier(Badge(text: badge(node.prop("badge"))))
             } else {
                 content
+            }
+        }
+        /// Only when there is one: an empty badge takes the row's background away.
+        private struct Badge: ViewModifier {
+            let text: Text?
+            func body(content: Content) -> some View {
+                if let text { content.badge(text) } else { content }
             }
         }
         private func badge(_ value: Any?) -> Text? {

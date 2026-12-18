@@ -170,9 +170,10 @@ struct MatchedModifier: ViewModifier {
 struct TextEffectModifier: ViewModifier {
     let spec: [String: Any]?
     @State private var start = Date()
+    @Environment(\.staticDrawing) private var drawing
 
     func body(content: Content) -> some View {
-        if let spec, let type = spec["type"] as? String {
+        if drawing.isLive, let spec, let type = spec["type"] as? String {
             let speed = (spec["speed"] as? NSNumber)?.doubleValue ?? 1
             let amount = (spec["amount"] as? NSNumber)?.doubleValue ?? 1
             let duration = (spec["duration"] as? NSNumber)?.doubleValue ?? 1.2

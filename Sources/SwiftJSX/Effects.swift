@@ -49,21 +49,43 @@ struct EffectModifier: ViewModifier {
     let node: Node
     @State private var start = Date()
     @State private var rippleStart: Date?
+    @Environment(\.staticDrawing) private var drawing
 
     func body(content: Content) -> some View {
         if node.features.contains(.effect) {
             let specs = Self.specs(node.prop("effect"))
-            let ripple = specs["ripple"]
-            TimelineView(.animation(paused: !Self.animated(specs, rippleStart: rippleStart))) { timeline in
-                let now = timeline.date
-                content.modifier(EffectStack(specs: specs, time: now.timeIntervalSince(start),
-                                             rippleTime: Self.rippleTime(ripple, started: rippleStart, start: start, now: now)))
-            }
-            .onChange(of: ripple.map { String(describing: $0["trigger"] ?? "") }) { _, new in
-                if new != nil, ripple?["trigger"] != nil { rippleStart = Date() }
+            switch drawing {
+            case .live: live(content, specs)
+            case .baking:
+                // One moment of it, with a highlight or ripple on its way.
+                let shine = specs["shine"].map { max(0.3, ($0["duration"] as? NSNumber)?.doubleValue ?? 2.5) * 0.24 }
+                content.modifier(EffectStack(specs: specs, time: shine ?? 1, rippleTime: specs["ripple"]?["trigger"] == nil ? 0.35 : 10))
+            case .measuring(let found):
+                content.modifier(MeasureEffect(id: node.id, into: found))
+            case .archived:
+                // No shaders: one would make iOS refuse the whole widget.
+                let plain = EffectStack(specs: specs.filter { EffectBaker.plain.contains($0.key) }, time: 0, rippleTime: 0)
+                if let still = node.dict("effectStill") {
+                    content.modifier(EffectStill(still: still, label: node.textContent.trimmingCharacters(in: .whitespacesAndNewlines))).modifier(plain)
+                } else {
+                    content.modifier(plain)
+                }
             }
         } else {
             content
+        }
+    }
+
+    @ViewBuilder
+    private func live(_ content: Content, _ specs: [String: [String: Any]]) -> some View {
+        let ripple = specs["ripple"]
+        TimelineView(.animation(paused: !Self.animated(specs, rippleStart: rippleStart))) { timeline in
+            let now = timeline.date
+            content.modifier(EffectStack(specs: specs, time: now.timeIntervalSince(start),
+                                         rippleTime: Self.rippleTime(ripple, started: rippleStart, start: start, now: now)))
+        }
+        .onChange(of: ripple.map { String(describing: $0["trigger"] ?? "") }) { _, new in
+            if new != nil, ripple?["trigger"] != nil { rippleStart = Date() }
         }
     }
 
@@ -206,6 +228,7 @@ extension View {
 struct MeshGradientHost: View {
     let node: Node
     @State private var start = Date()
+    @Environment(\.staticDrawing) private var drawing
 
     var body: some View {
         let columns = max(2, min(8, Int(node.double("columns") ?? 3)))
@@ -219,7 +242,7 @@ struct MeshGradientHost: View {
         let base = given?.count == count ? given! : (0..<count).map {
             SIMD2(Float($0 % columns) / Float(columns - 1), Float($0 / columns) / Float(rows - 1))
         }
-        let animated = node.bool("animated")
+        let animated = node.bool("animated") && drawing.isLive
         let speed = node.double("speed") ?? 1
         TimelineView(.animation(paused: !animated)) { timeline in
             let t = timeline.date.timeIntervalSince(start) * speed

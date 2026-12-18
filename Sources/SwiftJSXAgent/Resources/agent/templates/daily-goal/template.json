@@ -1,0 +1,18 @@
+{
+  "summary": "count something toward a daily goal (water, pages, push-ups): a designed full-bleed screen that fills up as the day goes, Home Screen widgets with a button, a Siri and Control Center action, a Live Activity countdown",
+  "main": "App.tsx",
+  "data": {
+    "day": {
+      "type": "object",
+      "description": "How many glasses were drunk on one day; the item's id is the day (\"2026-12-14\").",
+      "required": ["glasses"],
+      "properties": { "glasses": { "type": "integer", "minimum": 0 } }
+    }
+  },
+  "widgets": [
+    { "id": "today", "title": "Today", "families": ["small"] },
+    { "id": "week", "title": "This Week", "families": ["medium"] }
+  ],
+  "actions": [{ "id": "add", "title": "Add a Glass" }],
+  "liveActivities": [{ "id": "next", "title": "Next Glass" }]
+}

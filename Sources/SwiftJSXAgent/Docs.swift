@@ -1,5 +1,6 @@
 import Foundation
 import SwiftJSXCompiler
+import SwiftJSXHost
 
 /// What the agent knows about SwiftJSX: the core reference in its system
 /// prompt, topic pages and declarations on demand (the `docs` tool).
@@ -90,6 +91,31 @@ public struct Template: Sendable {
     public let files: [String: String]
     /// Record types for manifest.json's "data" (useCollection).
     public var data: [String: JSON] = [:]
+    /// What else its files export and the manifest declares (template.json's keys, written as in manifest.json).
+    public var parts = Parts()
+
+    public struct Parts: Decodable, Sendable {
+        public var widgets: [WidgetDeclaration]?
+        public var actions: [ActionDeclaration]?
+        public var liveActivities: [LiveActivityDeclaration]?
+        public var toggles: [ToggleDeclaration]?
+        public var fullScreen: Bool?
+
+        public init() {}
+    }
+
+    /// Makes `manifest` declare what the template's files have, and nothing of the app before it.
+    public func apply(to manifest: inout MiniAppManifest) {
+        manifest.main = main
+        manifest.data = data.mapValues(Toolbox.jsonValue)
+        manifest.widgets = parts.widgets ?? []
+        manifest.actions = parts.actions ?? []
+        manifest.liveActivities = parts.liveActivities ?? []
+        manifest.toggles = parts.toggles ?? []
+        manifest.fullScreen = parts.fullScreen ?? false
+        manifest.shareTarget = nil
+        manifest.background = nil
+    }
 }
 
 public enum Templates {
@@ -98,7 +124,7 @@ public enum Templates {
               let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { return [] }
         return names.sorted().compactMap { name -> Template? in
             let dir = folder.appendingPathComponent(name)
-            guard let meta = (try? Data(contentsOf: dir.appendingPathComponent("template.json"))).flatMap(JSON.parse) else { return nil }
+            guard let json = try? Data(contentsOf: dir.appendingPathComponent("template.json")), let meta = JSON.parse(json) else { return nil }
             var files: [String: String] = [:]
             let enumerator = FileManager.default.enumerator(at: dir, includingPropertiesForKeys: nil)
             while let url = enumerator?.nextObject() as? URL {
@@ -107,7 +133,8 @@ public enum Templates {
                 files[path] = try? String(contentsOf: url, encoding: .utf8)
             }
             return Template(name: name, summary: meta["summary"]?.string ?? "", main: meta["main"]?.string ?? "App.tsx", files: files,
-                            data: meta["data"]?.object ?? [:])
+                            data: meta["data"]?.object ?? [:],
+                            parts: (try? JSONDecoder().decode(Template.Parts.self, from: json)) ?? Template.Parts())
         }
     }()
 

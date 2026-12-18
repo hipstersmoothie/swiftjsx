@@ -131,7 +131,7 @@ public struct ViewTreeNode: Codable, Sendable, Equatable {
     }
 
     /// Props too noisy for the outline (still in the JSON).
-    static let hiddenProps: Set<String> = ["children", "style", "animatedStyle"]
+    static let hiddenProps: Set<String> = ["children", "style", "animatedStyle", "recorded", "effectStill"]
 
     /// All the text in this subtree, in order.
     public var allText: [String] {
@@ -174,8 +174,9 @@ extension JSXRuntime {
     /// rendered and gone quiet (no commit for `settle`), and returns what it
     /// rendered. For widgets, share previews and tests. Throws if the app
     /// reports an error or renders nothing within `timeout`.
-    /// `sceneSnapshots`: draw each `<Scene3D>` offscreen at its frame (or this
-    /// size) into its `snapshot` prop, for places that can't run RealityKit (widgets).
+    /// `sceneSnapshots`: for places where nothing runs (widgets), this big. Draws
+    /// each `<Scene3D>` offscreen at its frame (or this size) into its `snapshot`
+    /// prop, records what each `<Canvas>` draws, and puts photos in the tree.
     public static func renderHeadless(app: String, guest: GuestPolicy? = nil, settle: Duration = .milliseconds(150),
                                       timeout: Duration = .seconds(5), sceneSnapshots: CGSize? = nil) async throws -> ViewTreeNode {
         let runtime = guest.map { JSXRuntime(guest: $0) } ?? JSXRuntime()
@@ -186,11 +187,28 @@ extension JSXRuntime {
             if let error = runtime.error { throw HeadlessRenderError.appError(error) }
             if let last = runtime.lastCommit, last.duration(to: .now) >= settle {
                 guard let size = sceneSnapshots else { return runtime.viewTree() }
-                return runtime.viewTree().withSnapshots(await runtime.sceneSnapshots(fallback: size))
+                return await runtime.stillTree(size: size)
             }
             try await Task.sleep(for: .milliseconds(10))
         }
         throw runtime.lastCommit == nil ? HeadlessRenderError.nothingRendered : HeadlessRenderError.neverSettled
+    }
+
+    /// What the app shows now, as data that draws with no runtime and no network.
+    private func stillTree(size: CGSize) async -> ViewTreeNode {
+        let scenes = await sceneSnapshots(fallback: size)
+        stillScenes = scenes
+        defer { stillScenes = [:] }
+        let canvases = recordCanvases(in: size)
+        let tree = viewTree().withSnapshots(scenes).mapNodes { node in
+            if let recorded = canvases[node.id] { node.props["recorded"] = recorded }
+        }
+        let photos = await inlinePhotos(of: tree)
+        guard !photos.isEmpty else { return tree }
+        return tree.mapNodes { node in
+            guard node.type == "Image" || node.type == "Canvas" else { return }
+            node.props = node.props.mapValues { $0.mapStrings { photos[$0] ?? $0 } }
+        }
     }
 
     /// Draws the app offscreen at `size` with SwiftUI's `ImageRenderer` (no

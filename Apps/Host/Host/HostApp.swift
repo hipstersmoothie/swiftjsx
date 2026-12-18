@@ -64,7 +64,10 @@ struct HostApp: App {
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { library.scheduleBackgroundRefresh() }
             // Things shared to gadgets while the app was away.
-            if phase == .active { Task { await library.deliverShared() } }
+            if phase == .active {
+                Task { await library.deliverShared() }
+                library.widgets.drawMissingPictures(apps: library.allApps)
+            }
         }
         // Widgets drawn again while the app isn't open (timelines that ran out,
         // data that changes with the date).

@@ -23,15 +23,26 @@ struct GadgetWidgetEntity: AppEntity {
         id = item.id
         title = "\(item.appName): \(item.title)"
     }
+
+    /// One whose gadget is gone.
+    init(goneID: String) {
+        id = goneID
+        title = "Gone"
+    }
 }
 
 struct GadgetWidgetQuery: EntityQuery {
     func entities(for identifiers: [String]) async throws -> [GadgetWidgetEntity] {
-        all().filter { identifiers.contains($0.id) }
+        // Every one asked for, found or not: one left out would leave its widget with nothing
+        // chosen, and it has to keep knowing which gadget it's for.
+        let found = Dictionary(all().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return identifiers.map { found[$0] ?? GadgetWidgetEntity(goneID: $0) }
     }
 
     func suggestedEntities() async throws -> [GadgetWidgetEntity] { all() }
 
+    /// What a widget starts with. iOS keeps it in the widget when it's added, so it doesn't
+    /// change as gadgets come and go.
     func defaultResult() async -> GadgetWidgetEntity? { all().first }
 
     private func all() -> [GadgetWidgetEntity] {
@@ -50,6 +61,12 @@ struct SelectGadgetWidget: WidgetConfigurationIntent {
 struct GadgetEntry: TimelineEntry {
     var date: Date
     var tree: ViewTreeNode?
+    /// Behind it, edge to edge (nil: the system's background).
+    var background: ViewTreeNode?
+    /// Whether the contents stay inside iOS's margins.
+    var margins = true
+    /// The pictures both name.
+    var images: [String: String]?
     var appID: String?
     /// Which of the gadget's widgets (for its buttons' intents).
     var widget: String?
@@ -83,9 +100,20 @@ struct Provider: AppIntentTimelineProvider {
 
     private func entries(for configuration: SelectGadgetWidget, in context: Context) -> [GadgetEntry] {
         guard let shelf else { return [GadgetEntry(date: Date(), tree: sampleTree, message: "No App Group in this build.", isSample: true)] }
-        let items = shelf.items()
-        guard let item = items.first(where: { $0.id == configuration.widget?.id }) ?? items.first else {
-            return [GadgetEntry(date: Date(), message: "None of your gadgets has a widget yet.")]
+        let item: WidgetShelf.Item
+        switch shelf.choice(configuration.widget?.id) {
+        case .item(let chosen):
+            item = chosen
+        case .notChosen:
+            let items = shelf.items()
+            if items.isEmpty { return [GadgetEntry(date: Date(), message: "None of your gadgets has a widget yet.")] }
+            // In the widget gallery, one of them as an example; on the Home Screen, only what's chosen.
+            guard context.isPreview, let example = items.first(where: { $0.families.contains(Self.familyName(context.family)) }) else {
+                return [GadgetEntry(date: Date(), message: "Touch and hold, then Edit Widget to choose a gadget.")]
+            }
+            item = example
+        case .gone:
+            return [GadgetEntry(date: Date(), message: "This widget's gadget is gone. Touch and hold, then Edit Widget to choose another.")]
         }
         let family = Self.familyName(context.family)
         guard item.families.contains(family) else {
@@ -96,7 +124,10 @@ struct Provider: AppIntentTimelineProvider {
         }
         // The first entry from now on (an earlier one shows until the next).
         let now = Date()
-        var list = timeline.entries.map { GadgetEntry(date: $0.date, tree: $0.tree, appID: item.appID, widget: item.widget) }
+        var list = timeline.entries.map { 
+            GadgetEntry(date: $0.date, tree: $0.tree, background: $0.background, margins: $0.margins ?? true, images: timeline.images,
+                        appID: item.appID, widget: item.widget)
+        }
         if let current = list.lastIndex(where: { $0.date <= now }) {
             list[current].date = now
             list.removeFirst(current)
@@ -115,6 +146,9 @@ struct Provider: AppIntentTimelineProvider {
 
 struct GadgetWidgetView: View {
     let entry: GadgetEntry
+    /// The widget turns iOS's margins off (`contentMarginsDisabled`) and puts them back here,
+    /// unless the gadget's widget draws to the edges.
+    @Environment(\.widgetContentMargins) private var margins
 
     /// `<WidgetButton intent={{ action, args }}>`: a button that runs the
     /// action in the app (see WidgetButtonIntent).
@@ -132,7 +166,7 @@ struct GadgetWidgetView: View {
     var body: some View {
         Group {
             if let tree = entry.tree {
-                StaticTreeView(tree, intentButton: intentButton)
+                StaticTreeView(tree, images: entry.images, intentButton: intentButton)
                     .onAppear { ExtensionReport.write(event: "drew") }
                     .overlay(alignment: .bottomTrailing) {
                         if entry.isSample { Text(ExtensionReport.summary()).font(.system(size: 9).monospacedDigit()).foregroundStyle(.red) }
@@ -144,7 +178,15 @@ struct GadgetWidgetView: View {
                 }
             }
         }
-        .containerBackground(.background, for: .widget)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(entry.margins ? margins : EdgeInsets())
+        .containerBackground(for: .widget) {
+            if let background = entry.background {
+                StaticTreeView(background, images: entry.images)
+            } else {
+                Rectangle().fill(.background)
+            }
+        }
         .widgetURL(entry.appID.flatMap { URL(string: "at.gadg:/open/\($0)") })
     }
 }
@@ -157,6 +199,7 @@ struct GadgetWidget: Widget {
         .configurationDisplayName("Gadget")
         .description("A widget from one of your gadgets.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .contentMarginsDisabled()
     }
 }
 

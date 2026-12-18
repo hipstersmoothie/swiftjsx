@@ -265,7 +265,7 @@ public final class Toolbox {
                     }
                 }
             }
-            for key in ["name", "description", "icon_symbol", "icon_color", "permissions", "network", "data", "lexicons", "widgets", "actions", "live_activities", "share_target", "toggles", "background_minutes"] where args[key] != nil { changes.append(key) }
+            for key in ["name", "description", "icon_symbol", "icon_color", "permissions", "network", "data", "lexicons", "widgets", "actions", "live_activities", "share_target", "toggles", "full_screen", "background_minutes"] where args[key] != nil { changes.append(key) }
             if args["data"] != nil, args["data"]?.object == nil { return .failure(Message(text: "\"data\" must be an object: type name → object schema.")) }
             if args["lexicons"] != nil, args["lexicons"]?.object == nil { return .failure(Message(text: "\"lexicons\" must be an object: NSID → \"read\", \"write\" or \"publish\".")) }
             if let bad = args["lexicons"]?.object?.filter({ $0.value != .null && $0.value.string.flatMap(LexiconAccess.init(rawValue:)) == nil }), !bad.isEmpty {
@@ -281,10 +281,12 @@ public final class Toolbox {
             }
             var edits: [Edit] = session.app.sources.keys.filter { template.files[$0] == nil }.map { .delete($0) }
             edits += template.files.map { .write($0.key, $0.value) }
-            let main = template.main
-            let data = template.data.mapValues(Self.jsonValue)
-            edits.append(.manifest { $0.main = main; $0.data = data })
-            let types = data.isEmpty ? "" : " Its data types (manifest \"data\"): \(data.keys.sorted().joined(separator: ", ")); change them with set_manifest(data) to fit the app."
+            edits.append(.manifest { template.apply(to: &$0) })
+            let data = template.data
+            var types = data.isEmpty ? "" : " Its data types (manifest \"data\"): \(data.keys.sorted().joined(separator: ", ")); change them with set_manifest(data) to fit the app."
+            let declared = (template.parts.widgets ?? []).map { "widget \"\($0.id)\"" } + (template.parts.actions ?? []).map { "action \"\($0.id)\"" }
+                + (template.parts.liveActivities ?? []).map { "Live Activity \"\($0.id)\"" } + (template.parts.toggles ?? []).map { "toggle \"\($0.id)\"" }
+            if !declared.isEmpty { types += " The manifest declares its \(declared.joined(separator: ", ")): retitle them with set_manifest to fit, and take out what the app doesn't need." }
             return .success((edits, "Started from the \(name) template: \(template.files.keys.sorted().joined(separator: ", ")).\(types) Read the files, then change them into the app the person asked for."))
         default:
             return .failure(Message(text: "Unknown edit tool \(name)."))
@@ -352,8 +354,8 @@ public final class Toolbox {
                 }
                 if timeline.entries.count > 4 { lines.append("… and \(timeline.entries.count - 4) more") }
                 var images: [Data] = []
-                if model.vision, screenshotsThisRequest < Self.screenshotLimit, let tree = timeline.entries.first?.tree,
-                   let png = Self.widgetImage(tree, width: size.width, height: size.height) {
+                if model.vision, screenshotsThisRequest < Self.screenshotLimit, let entry = timeline.entries.first,
+                   let png = Self.widgetImage(entry, images: timeline.images, width: size.width, height: size.height) {
                     screenshotsThisRequest += 1
                     images.append(png)
                 }
@@ -516,16 +518,20 @@ public final class Toolbox {
         return nil
     }
 
-    /// A widget's tree drawn like the extension draws it, on a rounded tile.
-    static func widgetImage(_ tree: ViewTreeNode, width: Double, height: Double) -> Data? {
-        let view = StaticTreeView(tree)
-            .padding(16)
+    /// A widget's entry drawn like the extension draws it, on a rounded tile.
+    static func widgetImage(_ entry: WidgetTimeline.Entry, images: [String: String]?, width: Double, height: Double, scale: CGFloat = 1) -> Data? {
+        let view = StaticTreeView(entry.tree, images: images)
+            .padding(entry.margins == false ? 0 : WidgetTimeline.margin)
             .frame(width: width, height: height)
-            .background(Color.white, in: RoundedRectangle(cornerRadius: 22))
+            .background {
+                if let background = entry.background { StaticTreeView(background, images: images) } else { Color.white }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 22))
             .padding(12)
             .background(Color(white: 0.85))
+            .environment(\.colorScheme, .light)
         let renderer = ImageRenderer(content: view)
-        renderer.scale = 1
+        renderer.scale = scale
         return renderer.cgImage.flatMap(png)
     }
 

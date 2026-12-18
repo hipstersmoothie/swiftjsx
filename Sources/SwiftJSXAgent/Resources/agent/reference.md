@@ -57,6 +57,10 @@ export default function App() {
 - Images: `<Image systemName="star.fill" font="title" foregroundStyle="yellow" />` (any SF Symbol), `<Image src="https://…" contentMode="fill" frame={{ width: 60, height: 60 }} cornerRadius={8} />`.
 - Shapes: `<Circle fill="blue" frame={{ width: 20, height: 20 }} />`, `RoundedRectangle` (`cornerRadius`), `Capsule`, `Rectangle`, with `fill`, `stroke`, `lineWidth`, `trim` (progress rings).
 
+## How it looks
+
+An app made of rows uses `List` and `Form`. An app about one thing gets a designed screen: `<Stage theme="ocean" scene="waves" level={0.4}>` (a moving backdrop, colors and a column for its children) with `<BigNumber value label />`, `<Tally value total symbol="drop" />`, `<RoundButton systemImage="plus" label="Add" onPress />` and `<Pill label systemImage />`. `<Backdrop theme scene level />` is the same behind a widget or a list. Themes, scenes, an example and "Make it shine": docs "design".
+
 ## Lists and forms
 
 - `<List>` (`listStyle`: insetGrouped default, plain) and `<Form>` hold `<Section header="…" footer="…">` with rows. Any view is a row; a `Button` row is tappable.
@@ -68,7 +72,7 @@ export default function App() {
 
 ## Controls
 
-`Button` (`title`, `systemImage`, `onPress`, `role="destructive"`, `buttonStyle="borderedProminent"`, or children as the label), `TextField` (`value`, `onChange`, `placeholder`, `keyboardType: "decimal" | "number" | "email"…`, `onSubmit`, `axis="vertical"` for multi-line), `TextEditor`, `Toggle` (`value`, `onChange`, `label`), `Stepper` (`value`, `onChange`, `min`, `max`, `step`, `label`), `Slider` (`value`, `onChange`, `min`, `max`, `step`), `Picker` (`value`, `onChange`, `options={[{ value, label }]}`, `pickerStyle="segmented" | "menu" | "wheel"`), `DatePicker` (`value: Date`, `onChange`, `components="date" | "hourAndMinute"`), `ColorPicker` (hex), `Menu`, `ProgressView` (`value` 0…1), `ShareLink` (`text` or `url`).
+`Button` (`title`, `systemImage`, `onPress`, `role="destructive"`, `buttonStyle="borderedProminent"`, or children as the label), `TextField` (`value`, `onChange`, `placeholder`, `keyboardType: "decimal" | "number" | "email"…`, `onSubmit`, `axis="vertical"` for multi-line), `TextEditor`, `Toggle` (`value`, `onChange`, `label`), `Stepper` (`value`, `onChange`, `min`, `max`, `step`, `label`), `Slider` (`value`, `onChange`, `min`, `max`, `step`), `Picker` (`value`, `onChange`, `options={[{ value, label }]}`, `pickerStyle="segmented" | "menu" | "wheel"`), `DatePicker` (`value: Date`, `onChange`, `label`, `min`, `max`, `components="date" | "hourAndMinute"`), `ColorPicker` (hex), `Menu`, `ProgressView` (`value` 0…1), `ShareLink` (`text` or `url`).
 
 ## Navigation and presentation
 

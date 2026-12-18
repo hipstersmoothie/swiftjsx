@@ -27,7 +27,7 @@ export type ColorValue = Color | { light: Color; dark: Color };
 
 /** A gradient. Stops are evenly spaced unless given a `location` (0–1). */
 export type Gradient = {
-  gradient: (ColorValue | { color: ColorValue; location: number })[];
+  gradient: readonly (ColorValue | { color: ColorValue; location: number })[];
   /** Default "linear", from `start` (top) to `end` (bottom). */
   type?: "linear" | "radial" | "angular";
   /** An alignment, or a unit point (`{ x: 0, y: 0.5 }` is the leading middle). */
@@ -79,7 +79,7 @@ export type Effect =
   /** Just the dark lines of a CRT (`intensity` 0…1, default 0.3). */
   | { type: "scanlines"; intensity?: number; spacing?: number }
   /** Ordered dithering in `size`-point dots: `levels` shades per channel, or up to 4 `colors` (darkest first) for a limited palette. */
-  | { type: "dither"; size?: number; levels?: number; colors?: ColorValue[] }
+  | { type: "dither"; size?: number; levels?: number; colors?: readonly ColorValue[] }
   /** Glow around bright things (neon): `radius` points, `intensity` 0…2, `threshold` 0…1 brightness that glows. */
   | { type: "bloom"; radius?: number; intensity?: number; threshold?: number }
   /** Paper grain and fibers with a warm `tint` (`amount` 0…1). */
@@ -639,7 +639,7 @@ type ImageSource =
       /** "multicolor" (the symbol's own colors), "hierarchical" (one color in layers), "palette" (`paletteColors`). */
       symbolRenderingMode?: "monochrome" | "hierarchical" | "palette" | "multicolor";
       /** Up to three colors for the "palette" rendering mode. */
-      paletteColors?: ColorValue[];
+      paletteColors?: readonly ColorValue[];
       symbolVariant?: "fill" | "circle" | "square" | "rectangle" | "slash" | "circleFill";
       /** 0–1 for symbols with variable parts (wifi, speaker.wave.3). */
       variableValue?: number;
@@ -881,7 +881,7 @@ export const PixelText = host<
  * Fills the space offered.
  */
 export const MeshGradient = host<
-  Modifiers & { columns?: number; rows?: number; colors?: ColorValue[]; points?: [number, number][]; animated?: boolean; speed?: number }
+  Modifiers & { columns?: number; rows?: number; colors?: readonly ColorValue[]; points?: [number, number][]; animated?: boolean; speed?: number }
 >("MeshGradient");
 /** Straight lines through `points` ([x, y] in the view box): sparklines; `closed` + `fill` for areas. */
 export const Polyline = host<ShapeProps & PathBox & { points: [number, number][]; closed?: boolean }>("Polyline");

@@ -71,4 +71,8 @@ export { useGamepad, VirtualPad, type Gamepad, type GamepadButton } from "./game
 export { Scene2D, Sprite, Shape2D, Label2D, Particles2D, Group2D, TileMap2D, type Vec2, type Physics2D, type Contact2D } from "./scene2d";
 export { filterImage, pickFiles, pickFile, exportFile, DrawingCanvas, type ImageFilter, type PickedFile, type DrawingTool } from "./creative";
 export { ParticleView, celebrate, Lottie, type ParticlePreset } from "./flair";
+export {
+  Stage, Backdrop, BigNumber, RoundButton, Pill, Tally, themes, useTheme,
+  type Theme, type ThemeName, type Scene, type BackdropProps,
+} from "./shine";
 export { useRoom, useSharedState, useRoomMessages, type Room, type RoomPeer, type RoomStatus, type RoomOptions } from "./multiplayer";

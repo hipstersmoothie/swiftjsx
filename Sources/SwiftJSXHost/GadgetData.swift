@@ -570,6 +570,8 @@ public final class GadgetDataStore: GuestBridge, @unchecked Sendable {
             Self.service?.storeChanged(self)
             return NSNull()
         case _ where GadgetSystemCalls.handles(name):
+            // Where there are no Live Activities, none is running (an app asks as it opens).
+            if Self.system == nil, name == "activity.list" { return [[String: Any]]() }
             guard let system = Self.system else { throw DataError.other("\(name.split(separator: ".").first ?? "") isn't available here") }
             if let callback = args["callback"] as? NSNumber {
                 let appID = appID, sendable = UncheckedSendableBox(args)

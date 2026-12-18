@@ -1,7 +1,8 @@
 import Foundation
 import Testing
 @testable import SwiftJSX
-import SwiftJSXAgent
+@testable import SwiftJSXAgent
+import SwiftJSXCompiler
 import SwiftJSXHost
 
 /// A model that follows a script: each step sees the request and returns a
@@ -494,6 +495,40 @@ export default function App() {
         #expect(agent.turns.last?.entries?.contains(try #require(agent.transcript.last?.id)) == true)
     }
 
+    /// iOS closes a suspended app's connections: the request goes on when it's opened again.
+    @Test func goesOnAfterTheConnectionDrops() async throws {
+        let session = await session()
+        defer { session.close() }
+        let provider = ScriptedProvider([
+            calls([("write_file", .object(["path": "App.tsx", "content": .string(counterApp)]))]),
+            { _ in throw URLError(.networkConnectionLost) },
+            done("A counter."),
+            { _ in throw URLError(.badURL) },
+        ])
+        let agent = Agent(session: session, model: testModel, provider: provider)
+        agent.limits.retryDelays = [.milliseconds(10)]
+        #expect(await agent.send("a counter") == .finished)
+        #expect(agent.transcript.contains { if case .notice(let t) = $0.kind { t.contains("connection dropped") } else { false } })
+        // The first step said nothing in the chat, and still counts; the retry isn't a new one.
+        #expect(agent.step == 2)
+        // Other failures aren't worth another try.
+        guard case .failed = await agent.send("again") else { Issue.record("didn't fail"); return }
+        #expect(provider.requestCount == 4)
+    }
+
+    /// A background task whose progress stops for a while is ended by iOS.
+    @Test func progressMovesEverySecondOfAStep() {
+        var last: Int64 = -1
+        for step in 1...3 {
+            for second in 0...600 {
+                let now = Agent.progress(step: step, seconds: Double(second))
+                #expect(now > last, "step \(step), second \(second)")
+                last = now
+            }
+        }
+        #expect(last < 3 * Agent.unitsPerStep)
+    }
+
     @Test func aRefusalStopsTheTurn() async throws {
         let session = await session()
         defer { session.close() }
@@ -651,14 +686,54 @@ export default function App() {
         let session = await session()
         defer { session.close() }
         for template in Templates.all {
-            let data = template.data.mapValues { JSONValue(any: try? JSONSerialization.jsonObject(with: JSONEncoder().encode($0), options: .fragmentsAllowed)) }
             let edits: [Edit] = session.app.sources.keys.filter { template.files[$0] == nil }.map { .delete($0) }
-                + template.files.map { .write($0.key, $0.value) } + [.manifest { $0.data = data; $0.lexicons = [:] }]
+                + template.files.map { .write($0.key, $0.value) } + [.manifest { template.apply(to: &$0); $0.lexicons = [:] }]
             let report = await session.apply(edits)
             await session.settle()
             #expect(report.errors.isEmpty, "\(template.name): \(report.summary)")
             #expect(session.problems.isEmpty, "\(template.name): \(session.problems)")
+            // What it declares works: its actions run and its widgets draw.
+            for action in template.parts.actions ?? [] where action.input == nil {
+                #expect(try await !session.runAction(action.id, input: nil).isEmpty, "\(template.name): \(action.id)")
+            }
+            for widget in template.parts.widgets ?? [] {
+                for family in widget.families {
+                    let timeline = try await WidgetRenderer.render(session.app, widget: widget.id, family: family, compiler: GuestCompiler(mode: .production),
+                                                                   storage: HostStorage(root: FileManager.default.temporaryDirectory.appendingPathComponent("template-widgets-\(UUID())")))
+                    let entry = try #require(timeline.entries.first)
+                    #expect(Toolbox.widgetImage(entry, images: timeline.images, width: family == "small" ? 158 : 338, height: 158, scale: 2) != nil)
+                }
+            }
         }
+    }
+
+    /// The Water example is the daily-goal template, file for file: what people see in the
+    /// library is what the agent starts from. (Change one, copy it to the other.)
+    @Test func theWaterExampleIsTheDailyGoalTemplate() throws {
+        let template = try #require(Templates.named("daily-goal"))
+        let water = try MiniApp.load(from: GuestCompilerTests.repo.appendingPathComponent("miniapps/water"))
+        #expect(water.sources == template.files)
+        var manifest = water.manifest
+        template.apply(to: &manifest)
+        #expect(manifest == water.manifest)
+    }
+
+    /// Starting from a template declares its widgets and actions, and drops the ones of the app before it.
+    @Test func aTemplateBringsItsWidgetsAndActions() async throws {
+        let session = await session()
+        defer { session.close() }
+        let provider = ScriptedProvider([
+            calls([("use_template", ["name": "daily-goal"])]),
+            { request in
+                let said = request.messages.last?.text ?? ""
+                #expect(said.contains("widget \"today\"") && said.contains("action \"add\"") && said.contains("no errors"), "\(said)")
+                return try calls([("use_template", ["name": "form"])])(request)
+            },
+            done("Done."),
+        ])
+        let agent = Agent(session: session, model: testModel, provider: provider)
+        #expect(await agent.send("a water tracker, then a form") == .finished)
+        #expect(session.app.manifest.widgets.isEmpty && session.app.manifest.actions.isEmpty && session.app.manifest.liveActivities.isEmpty)
     }
 
     /// The eval's props, permissions and source checks (the 3D and device prompts).
@@ -739,7 +814,7 @@ export default function App() {
             { request in
                 let results = request.messages.suffix(2).map(\.text)
                 #expect(results[0].contains("2 entries, small"), "\(results[0])")
-                #expect(results[0].contains("Water") && results[0].contains("Button"), "\(results[0])")
+                #expect(results[0].contains("of 8 glasses") && results[0].contains("Button"), "\(results[0])")
                 #expect(results[1].contains("no widget \"nope\""), "\(results[1])")
                 return try done("A water tracker with a widget.")(request)
             },

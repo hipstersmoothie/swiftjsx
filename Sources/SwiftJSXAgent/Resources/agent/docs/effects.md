@@ -51,6 +51,7 @@ export default function App() {
     - `{ type: "posterize", levels }`.
     - `{ type: "ink", thickness, strength, color }`: inked outlines.
   - They work on any view, including a `Canvas`. A `Scene2D` takes `post="crt"` instead (docs "games").
+  - In a Home Screen widget they're a still picture of one moment (docs "widgets").
   - To turn an effect off, set its intensity or amount to 0 rather than removing it; removing a type rebuilds the view.
 - You can't write your own shader code; use the built-in effects above, which run on the GPU.
 - `<MeshGradient columns rows colors points animated speed>` blends colors between grid points. `animated` gives a living background. It fills the space it's offered.

@@ -111,6 +111,7 @@ final class Recents {
         "dev.swiftjsx.sproutling": "An 8-bit platformer: hop a seedling through three stages.",
         "dev.swiftjsx.starfall": "Drop comets through the planets and catch the stars.",
         "dev.swiftjsx.todos": "A to-do list that syncs to your account, with a widget.",
+        "dev.swiftjsx.water": "Eight glasses a day, in a screen that fills up. With widgets.",
         "dev.swiftjsx.weather": "The forecast, in colors that match the sky.",
     ]
 }

@@ -72,9 +72,10 @@ export const useRuntimeModules = {
  */
 const WORKLET_HINT = /worklet|useAnimatedStyle|useDerivedValue|useAnimatedReaction|useFrameCallback|<Canvas/;
 
+/** `worklets`: true for an app's code, "runtime" for the runtime's own (js/shine.tsx draws with them). */
 export function babel({ refresh, dev = true, worklets = false }) {
   return {
-    name: refresh ? "babel-app" : dev ? "babel-runtime" : worklets ? "babel-app-production" : "babel-production",
+    name: refresh ? "babel-app" : dev ? "babel-runtime" : worklets === true ? "babel-app-production" : "babel-production",
     setup(build) {
       const stats = { compiled: 0, skipped: 0 };
       build.onStart(() => {
@@ -106,7 +107,7 @@ export function babel({ refresh, dev = true, worklets = false }) {
           plugins: [
             ["babel-plugin-react-compiler", reactCompilerOptions(file, stats, dev, skipped)],
             // App code only (the runtime's own code never touches SDK globals).
-            ...(worklets ? [nativeGlobalsPlugin] : []),
+            ...(worklets && worklets !== "runtime" ? [nativeGlobalsPlugin] : []),
           ],
         });
         if (hasWorklets) {

@@ -16,7 +16,7 @@ public final class Agent {
         public var maxTokens = 2_000_000
         /// Stop when the same problem comes back this many times in a row.
         public var maxRepeatedProblem = 3
-        /// Retries of a failed model call (rate limits, overload).
+        /// Retries of a failed model call (rate limits, overload, a dropped connection).
         public var maxRetries = 3
         public var retryDelays: [Duration] = [.seconds(2), .seconds(8), .seconds(20)]
         /// Summarize the conversation before a request when it's grown past
@@ -74,6 +74,9 @@ public final class Agent {
     public private(set) var history: [ChatMessage] = []
     public private(set) var turns: [Turn] = []
     public private(set) var isRunning = false
+    /// The request's model call now (from 1; 0 before the first), and when it began.
+    @ObservationIgnored public private(set) var step = 0
+    @ObservationIgnored private var stepBegan = ContinuousClock.now
     /// A question from `ask_user`, waiting for `answer(_:)`.
     public private(set) var question: (text: String, choices: [String])?
     /// Everything this agent has used, and what it cost.
@@ -226,6 +229,8 @@ public final class Agent {
 
     private func work(_ text: String) async -> Outcome {
         var turn = Turn(prompt: text, before: session.app)
+        step = 0
+        stepBegan = .now
         let firstEntry = add(.person(text))
         turn.entries = firstEntry..<(firstEntry + 1)
         inProgress = turn
@@ -250,6 +255,8 @@ public final class Agent {
             if turn.usage.total >= limits.maxTokens { outcome = .tokenBudget; break }
             if Task.isCancelled { outcome = .cancelled; break }
             turn.steps += 1
+            step = turn.steps
+            stepBegan = .now
             let reply: ModelReply
             do {
                 reply = try await call()
@@ -314,7 +321,31 @@ public final class Agent {
         return outcome
     }
 
-    /// One model call, streamed into the transcript, retried when the API is busy.
+    /// What a step counts for in `progress`.
+    public nonisolated static let unitsPerStep: Int64 = 10_000
+
+    /// How far along the request is, out of `limits.maxSteps` steps of `unitsPerStep`.
+    public var progress: Int64 { Self.progress(step: step, seconds: (ContinuousClock.now - stepBegan) / .seconds(1)) }
+
+    /// It only goes up, and moves every second of a step, however long the model thinks or
+    /// writes a file without a word in the chat: iOS ends a background task that looks
+    /// stalled. A step nears its end without reaching it (half of it in the first minute);
+    /// one that really hangs ends with its request's timeout.
+    public nonisolated static func progress(step: Int, seconds: Double) -> Int64 {
+        let seconds = max(0, seconds)
+        return Int64(max(0, step - 1)) * unitsPerStep + Int64(Double(unitsPerStep - 1) * seconds / (seconds + 60))
+    }
+
+    /// Whether a model call failed because the connection went away, not because of what was
+    /// asked: no signal for a moment, or iOS suspended the app and closed its connections
+    /// (which it hears about when it's opened again).
+    nonisolated static func isDropped(_ error: any Error) -> Bool {
+        guard let code = (error as? URLError)?.code else { return false }
+        return [.networkConnectionLost, .notConnectedToInternet, .timedOut].contains(code)
+    }
+
+    /// One model call, streamed into the transcript, retried when the API is busy or the
+    /// connection dropped.
     private func call() async throws -> ModelReply {
         let request = ModelRequest(system: systemPrompt(), messages: contextWindow(), tools: toolbox.specs, model: model)
         var attempt = 0
@@ -338,10 +369,11 @@ public final class Agent {
                 continuation.finish()
                 await pump.value
                 remove(replyID)
-                if let error = error as? ProviderError, error.isTransient, attempt < limits.maxRetries, !Task.isCancelled {
+                let dropped = Self.isDropped(error)
+                if dropped || (error as? ProviderError)?.isTransient == true, attempt < limits.maxRetries, !Task.isCancelled {
                     let delay = limits.retryDelays[min(attempt, limits.retryDelays.count - 1)]
                     attempt += 1
-                    add(.notice("The model's API is busy; trying again in \(Int(delay / .seconds(1))) s…"))
+                    add(.notice("\(dropped ? "The connection dropped" : "The model's API is busy"); trying again in \(Int(delay / .seconds(1))) s…"))
                     try await Task.sleep(for: delay)
                     continue
                 }
@@ -405,7 +437,7 @@ public final class Agent {
         let left = maxSteps - step
         if left <= 2 { return "(You have \(left) model call\(left == 1 ? "" : "s") left for this request: finish now with a short summary of what works.)" }
         if let clean = cleanSince, step - clean >= 4 {
-            return "(It has built and run with no errors for \(step - clean) steps. If it does what the person asked, stop now and reply with a short summary; don't polish beyond the request.)"
+            return "(It has built and run with no errors for \(step - clean) steps. If it does what the person asked, stop now and reply with a short summary; don't add more to it.)"
         }
         return nil
     }
@@ -434,12 +466,12 @@ public final class Agent {
 
     # How to work
 
-    1. For a new app, start from the closest template (use_template) unless it's tiny, and give it a name, an icon and its data types (set_manifest).
+    1. For a new app, start from the closest template (use_template) unless it's tiny, and give it a name, an icon and its data types (set_manifest). Decide how it looks first: an app about one thing (a counter, a habit, a timer, a mood) gets a designed, full-bleed screen (`Stage`, docs "design"; the daily-goal template shows it), not a plain list.
     2. Before the first edit, plan in a sentence or two: which files, and what each one exports. Look up only what you're unsure of (a few docs topics at most), then write all the files of a change in one reply (several write_file calls), so every import has its file.
     3. Write whole files with write_file. Keep each file under 250 lines: put screens, components and logic in their own files.
     4. After your edits you get the build, type and runtime results. Fix every error before you finish, one at a time.
-    5. Check the layout once with view_tree or a screenshot, not after every small change.
-    6. When it builds with no errors and does what the person asked, stop: reply with a short summary and no tool calls. Don't polish beyond the request, and don't ask for confirmation of things you can decide.
+    5. Look at it once with a screenshot when you can (otherwise view_tree), not after every small change: is it readable, and something the person would show a friend?
+    6. When it builds with no errors and does what the person asked, stop: reply with a short summary and no tool calls. Don't add features beyond the request, and don't ask for confirmation of things you can decide.
 
     # Rules
 
@@ -451,6 +483,7 @@ public final class Agent {
     - The `native` APIs aren't available to apps.
     - Home Screen widgets: declare them with set_manifest (widgets), export them from App.tsx, and check each with render_widget (docs "widgets").
     - Shortcuts and Siri actions: declare them with set_manifest (actions), export them from App.tsx, and try each with run_action (docs "actions").
+    - "Make it shine", or a look the person picks: restyle the whole app and its widgets as docs "design" says, with every feature, word and record kept.
     - Use ask_user only when a choice really matters to the person.
     """
 

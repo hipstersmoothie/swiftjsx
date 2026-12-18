@@ -42,7 +42,7 @@ const runtime = await esbuild.context({
   ...common,
   entryPoints: ["js/runtime-entry.ts"],
   outfile: "Sources/SwiftJSX/Resources/runtime.js",
-  plugins: [babel({ refresh: false })],
+  plugins: [babel({ refresh: false, worklets: "runtime" })],
 });
 
 const app = await appDevelopment(entry, "build/app.js", server ? [reportBuilds(server.update)] : []);
@@ -62,7 +62,7 @@ const runtimeProduction = await esbuild.context({
   logLevel: "warning",
   entryPoints: ["js/runtime-entry.ts"],
   outfile: "Sources/SwiftJSX/Resources/runtime.production.js",
-  plugins: [withoutRefresh, babel({ refresh: false, dev: false })],
+  plugins: [withoutRefresh, babel({ refresh: false, dev: false, worklets: "runtime" })],
 });
 
 const appRelease = await appProduction(entry, "build/app.production.js");

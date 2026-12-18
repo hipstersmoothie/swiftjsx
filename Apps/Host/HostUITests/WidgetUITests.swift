@@ -36,6 +36,8 @@ import XCTest
         XCUIDevice.shared.press(.home)
         let widget = springboard.icons.matching(NSPredicate(format: "identifier BEGINSWITH 'gadg.at' AND value == 'Widget'")).firstMatch
         if !widget.waitForExistence(timeout: 5) { try addWidget(named: "gadg.at") }
+        // On the next page: what's in it only shows once it's on screen.
+        if widget.frame.minX >= springboard.frame.width { springboard.swipeLeft(); sleep(1) }
         let count = widget.staticTexts["3"]
         XCTAssertTrue(count.waitForExistence(timeout: 10), springboard.debugDescription)
         let button = widget.buttons.firstMatch

@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import Testing
 @testable import SwiftJSX
+@testable import SwiftJSXAgent
 import SwiftJSXCompiler
 import SwiftJSXHost
 
@@ -237,6 +238,23 @@ import SwiftJSXHost
         #expect(shelf.timeline(appID: "dev.test.a", widget: "today", family: "small") != nil)
     }
 
+    /// A new gadget goes to the front of the list, and takes over no widget: not one set to
+    /// another gadget, not one with nothing chosen, not one whose gadget was deleted.
+    @Test func aNewGadgetTakesOverNoWidget() throws {
+        let shelf = WidgetShelf(root: root.appendingPathComponent("choices"))
+        func item(_ app: String) -> WidgetShelf.Item {
+            .init(appID: app, appName: app, widget: "today", title: "Today", families: ["small"], symbol: nil, color: nil)
+        }
+        try shelf.setItems([item("old")])
+        #expect(shelf.choice("old/today") == .item(item("old")))
+        #expect(shelf.choice(nil) == .notChosen)
+        try shelf.setItems([item("new"), item("old")])
+        #expect(shelf.choice("old/today") == .item(item("old")))
+        #expect(shelf.choice(nil) == .notChosen)
+        try shelf.setItems([item("new")])
+        #expect(shelf.choice("old/today") == .gone)
+    }
+
     @Test func theNextRefreshIsWhenATimelineRunsOut() throws {
         let shelf = WidgetShelf(root: root.appendingPathComponent("refresh"))
         let now = Date(timeIntervalSince1970: 1_000_000)
@@ -257,6 +275,162 @@ import SwiftJSXHost
         try save("small", [0, 86400])
         try save("medium", [-60])
         #expect(shelf.nextRefresh(after: now) == now.addingTimeInterval(3600))
+    }
+
+    // MARK: Expressive widgets
+
+    /// A widget with everything a widget can't draw by itself: a canvas, shader
+    /// effects, a photo, and a background to the edges.
+    static let poster = MiniApp(
+        manifest: MiniAppManifest(id: "dev.test.poster", name: "Poster",
+                                  widgets: [WidgetDeclaration(id: "poster", title: "Poster", families: ["small", "medium"])]),
+        sources: ["App.tsx": """
+        import { VStack, HStack, ZStack, Text, Canvas, Circle, Image, Spacer, WidgetButton, MeshGradient, defineWidgets, type WidgetProps } from "swiftjsx";
+        export default function App() { return <Text>app</Text>; }
+        function Poster({ step = 0 }: WidgetProps<{ step?: number }>) {
+          return (
+            <VStack alignment="leading" spacing={6} frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "topLeading" }}>
+              <Canvas frame={{ height: 40 }} draw={(ctx, size) => {
+                ctx.fillStyle = "#ff0000";
+                ctx.fillRect(0, 0, size.width / 2, size.height);
+                ctx.fillStyle = "#00ff00";
+                ctx.fillRect(size.width / 2, 0, size.width / 2, size.height);
+              }} />
+              <HStack>
+                <Circle fill={{ gradient: ["#f472b6", "#818cf8"] }} frame={{ width: 50, height: 50 }} effect={[{ type: "pixelate", size: 8 }, { type: "glow", color: "white", radius: 6 }]} />
+                <ZStack effect={{ type: "posterize", levels: 3 }} background="orange">
+                  <WidgetButton intent={{ action: "go" }} title="Go" />
+                </ZStack>
+              </HStack>
+              <Text font="headline" foregroundStyle="white">{`Step ${step}`}</Text>
+            </VStack>
+          );
+        }
+        export const widgets = defineWidgets({
+          poster: {
+            render: Poster,
+            background: () => <ZStack effect={{ type: "noise", amount: 0.2 }}><MeshGradient colors={["#0000ff", "#2000ff", "#0020ff"]} animated /></ZStack>,
+            timeline: ({ now }) => [0, 1, 2].map((step) => ({ date: new Date(now.getTime() + step * 3600_000), props: { step } })),
+            actions: { go: () => {} },
+          },
+        });
+        """])
+
+    @Test func aWidgetDrawsCanvasesEffectsAndABackground() async throws {
+        let storage = HostStorage(root: root.appendingPathComponent("poster"))
+        let compiler = GuestCompiler(mode: .production)
+        #expect(Self.poster.manifest.problems().isEmpty)
+        let start = ContinuousClock.now
+        let timeline = try await WidgetRenderer.render(Self.poster, widget: "poster", family: "small", compiler: compiler, storage: storage)
+        print("poster widget: \(ContinuousClock.now - start) (build + run + pictures)")
+        #expect(timeline.entries.count == 3)
+        // As the extension reads it.
+        let data = try JSONEncoder().encode(timeline)
+        print("poster timeline: \(data.count / 1024) KB")
+        let read = try JSONDecoder().decode(WidgetTimeline.self, from: data)
+        let entry = read.entries[1]
+        #expect(entry.tree.props["frame"] == nil && entry.tree.props["widgetIndex"] == nil)
+        #expect(entry.margins == nil)
+        #expect(entry.tree.allText.contains("Step 1"))
+        // The circle and the background are pictures; the view with a button isn't.
+        func stills(_ tree: ViewTreeNode?) -> [String] { tree?.all(where: { $0.props["effectStill"] != nil }).map(\.type) ?? [] }
+        #expect(stills(entry.tree) == ["Circle"])
+        #expect(stills(entry.background) == ["ZStack"])
+        // The same in every entry: stored once, light and dark.
+        #expect((2...4).contains(read.images?.count ?? 0), "\(read.images?.count ?? 0)")
+
+        let picture = try Pixels(entry, read.images, size: 158)
+        // Canvas: red on the left, green on the right, inside the margins.
+        #expect(picture.at(40, 30).isNear(255, 0, 0), "\(picture.at(40, 30))")
+        #expect(picture.at(118, 30).isNear(0, 255, 0), "\(picture.at(118, 30))")
+        // The background reaches the edge, and it's grainy.
+        #expect(picture.at(79, 3).b > 150 && picture.at(79, 3).r < 110, "\(picture.at(79, 3))")
+        let grain = Set((10..<150).map { picture.at($0, 152).b })
+        #expect(grain.count > 5, "no noise on the background: \(grain)")
+        // The circle is pixelated: its 8-point blocks are one color inside.
+        #expect(picture.at(41, 87) == picture.at(43, 87), "\(picture.at(41, 87)) \(picture.at(43, 87))")
+    }
+
+    /// The agent copies the docs' example, so it has to check, draw and work.
+    @Test func theDocsExampleWidgetWorks() async throws {
+        let page = try #require(Docs.topics["widgets"])
+        let code = String(try #require(page.firstMatch(of: /```tsx\n([\s\S]*?)```/)?.output.1))
+        var manifest = MiniAppManifest(id: "dev.test.water", name: "Water", widgets: [WidgetDeclaration(id: "today", title: "Today", families: ["small", "medium", "large"])])
+        manifest.data = ["day": JSONValue(any: ["type": "object", "required": ["glasses"], "properties": ["glasses": ["type": "integer", "minimum": 0]]] as [String: Any])]
+        let session = EditSession(app: MiniApp(manifest: manifest, sources: ["App.tsx": "export default function App() { return null; }\n"]),
+                                        storage: HostStorage(root: root.appendingPathComponent("docs-edit")))
+        defer { session.close() }
+        let source = code + "\nexport default function App() { return <Text>app</Text>; }\n"
+        _ = await session.start()
+        let report = await session.apply([.write("App.tsx", source)])
+        #expect(report.errors.isEmpty, "\(report.summary)")
+
+        let app = MiniApp(manifest: manifest, sources: ["App.tsx": source])
+        let storage = HostStorage(root: root.appendingPathComponent("docs"))
+        let compiler = GuestCompiler(mode: .production)
+        for _ in 0..<5 { try await WidgetRenderer.perform(app, widget: "today", action: "add", compiler: compiler, storage: storage) }
+        for (family, size) in [("small", CGSize(width: 158, height: 158)), ("medium", CGSize(width: 338, height: 158))] {
+            let timeline = try await WidgetRenderer.render(app, widget: "today", family: family, compiler: compiler, storage: storage)
+            let entry = try #require(timeline.entries.first)
+            #expect(entry.tree.allText.contains("5"), "\(entry.tree.allText)")
+            #expect(entry.background?.all(where: { $0.props["recorded"] != nil }).count == 1)
+            #expect(entry.background?.all(where: { $0.props["effectStill"] != nil }).count == 1)
+            #expect(Toolbox.widgetImage(entry, images: timeline.images, width: size.width, height: size.height, scale: 3) != nil)
+        }
+    }
+
+    /// In the background iOS doesn't let an app use the GPU: pictures already made are kept,
+    /// and what has none draws without its effect (never as nothing, never with a shader).
+    @Test func effectPicturesAreKeptInTheBackground() async throws {
+        let storage = HostStorage(root: root.appendingPathComponent("background"))
+        let compiler = GuestCompiler(mode: .production)
+        let first = try await WidgetRenderer.render(Self.poster, widget: "poster", family: "small", compiler: compiler, storage: storage)
+        let again = try await WidgetRenderer.render(Self.poster, widget: "poster", family: "small", compiler: compiler, storage: storage,
+                                                    previous: first, drawsEffects: false)
+        #expect(again.images != nil && again.images == first.images)
+        #expect(first.needsPictures == nil && again.needsPictures == nil)
+        let without = try await WidgetRenderer.render(Self.poster, widget: "poster", family: "small", compiler: compiler, storage: storage, drawsEffects: false)
+        #expect(without.images == nil)
+        // The app draws those again when it's opened.
+        #expect(without.needsPictures == true)
+        let shelf = WidgetShelf(root: root.appendingPathComponent("pictures"))
+        try shelf.setItems([.init(appID: "dev.test.poster", appName: "Poster", widget: "poster", title: "Poster", families: ["small"], symbol: nil, color: nil)])
+        try shelf.save(without)
+        #expect(shelf.needingPictures() == ["dev.test.poster"])
+        try shelf.save(again)
+        #expect(shelf.needingPictures().isEmpty)
+        let picture = try Pixels(without.entries[0], nil, size: 158)
+        #expect(picture.at(79, 3).b > 200, "\(picture.at(79, 3))")
+    }
+
+    /// A widget's picture, pixel by pixel (points at 1x).
+    struct Pixels {
+        struct Color: Equatable { var r, g, b: Int
+            func isNear(_ r: Int, _ g: Int, _ b: Int) -> Bool { abs(self.r - r) < 45 && abs(self.g - g) < 45 && abs(self.b - b) < 45 }
+        }
+        let width: Int, height: Int
+        var bytes: [UInt8]
+        let png: Data?
+
+        @MainActor init(_ entry: WidgetTimeline.Entry, _ images: [String: String]?, size: Double) throws {
+            let renderer = ImageRenderer(content: StaticTreeView(entry.tree, images: images)
+                .padding(entry.margins == false ? 0 : WidgetTimeline.margin)
+                .frame(width: size, height: size)
+                .background { if let background = entry.background { StaticTreeView(background, images: images) } else { SwiftUI.Color.white } }
+                .clipped())
+            let image = try #require(renderer.cgImage)
+            (width, height) = (image.width, image.height)
+            bytes = [UInt8](repeating: 0, count: width * height * 4)
+            let context = CGContext(data: &bytes, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
+        }
+
+        func at(_ x: Int, _ y: Int) -> Color {
+            let i = (y * width + x) * 4
+            return Color(r: Int(bytes[i]), g: Int(bytes[i + 1]), b: Int(bytes[i + 2]))
+        }
     }
 
     /// Whether any pixel is clearly orange (the background drew).
