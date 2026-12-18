@@ -74,7 +74,7 @@ targets:
         GADGAT_ENTITLEMENTS: ""
         CODE_SIGN_ENTITLEMENTS: $(GADGAT_ENTITLEMENTS)
         CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]: Host-Simulator.entitlements
-        MARKETING_VERSION: "1.0"
+        MARKETING_VERSION: "1.0.1"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: YES
@@ -131,7 +131,7 @@ targets:
       base:
         PRODUCT_NAME: Widgets
         PRODUCT_BUNDLE_IDENTIFIER: at.gadg.app.widgets
-        MARKETING_VERSION: "1.0"
+        MARKETING_VERSION: "1.0.1"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1,2"
         GADGAT_WIDGET_ENTITLEMENTS: ""
@@ -170,7 +170,7 @@ targets:
       base:
         PRODUCT_NAME: Share
         PRODUCT_BUNDLE_IDENTIFIER: at.gadg.app.share
-        MARKETING_VERSION: "1.0"
+        MARKETING_VERSION: "1.0.1"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1,2"
         # Like the widget extension: the App Group only once the App ID has it (see Host).
