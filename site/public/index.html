@@ -4,11 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>gadg.at · Say it. Your iPhone builds it.</title>
-  <meta name="description" content="gadg.at turns a sentence into a gadget: a tiny native app, built right on your iPhone. Keep it, put it on your Home Screen, and share it with the people you pick. Coming soon.">
+  <meta name="description" content="gadg.at turns a sentence into a gadget: a tiny native app, built right on your iPhone. Keep it, put it on your Home Screen, and share it with the people you pick. Free on the App Store.">
+  <meta name="apple-itunes-app" content="app-id=6847933126">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://gadg.at/">
   <meta property="og:title" content="gadg.at · Say it. Your iPhone builds it.">
-  <meta property="og:description" content="Tiny apps you describe on your iPhone and share with the people you pick. Coming soon.">
+  <meta property="og:description" content="Tiny apps you describe on your iPhone and share with the people you pick. Free on the App Store.">
   <meta property="og:image" content="https://gadg.at/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -49,6 +50,9 @@
     .logo:hover svg { transform: rotate(90deg) scale(1.08); }
     .soon { display: inline-flex; align-items: center; gap: 9px; padding: 9px 16px; border: 2.5px solid var(--line); border-radius: 999px; background: var(--card); box-shadow: 3px 3px 0 var(--shadow); font: 500 14.5px/1 var(--display); white-space: nowrap; }
     .soon i { width: 9px; height: 9px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 0 var(--teal); animation: ping 1.8s infinite; }
+    a.soon { color: inherit; text-decoration: none; transition: transform .15s, box-shadow .15s; }
+    a.soon:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--shadow); }
+    a.soon:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--shadow); }
     @keyframes ping { 70%, 100% { box-shadow: 0 0 0 9px transparent; } }
 
     /* Hero */
@@ -283,6 +287,7 @@
     .cta { margin: 60px auto 0; padding: clamp(34px, 6vw, 70px) 28px; text-align: center; background: var(--pink); color: var(--on); border-radius: 40px; position: relative; overflow: hidden; }
     .cta h2 { margin-inline: auto; font-size: clamp(38px, 6vw, 76px); }
     .cta p { font-size: 19px; margin: 18px auto 0; max-width: 30em; }
+    .cta a.soon:hover { box-shadow: 6px 6px 0 #17141F; } .cta a.soon:active { box-shadow: 2px 2px 0 #17141F; }
     .cta .soon { margin-top: 28px; font-size: 17px; padding: 13px 22px; background: #fff; color: var(--on); border-color: #17141F; box-shadow: 4px 4px 0 #17141F; }
     .cta .star { position: absolute; font-size: 54px; color: var(--yellow); -webkit-text-stroke: 2.5px #17141F; animation: twirl 9s linear infinite; }
     .cta .s1 { left: 6%; top: 14%; } .cta .s2 { right: 8%; bottom: 12%; font-size: 40px; animation-duration: 13s; }
@@ -355,7 +360,7 @@
         <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="16" fill="#FF5C8A" stroke="#17141F" stroke-width="4"/><rect x="13" y="13" width="16" height="16" rx="4.5" fill="#2EC4B6" stroke="#17141F" stroke-width="3"/><rect x="35" y="13" width="16" height="16" rx="4.5" fill="#FFD23F" stroke="#17141F" stroke-width="3"/><rect x="13" y="35" width="16" height="16" rx="4.5" fill="#A78BFA" stroke="#17141F" stroke-width="3"/><rect x="35" y="35" width="16" height="16" rx="4.5" fill="rgba(255,255,255,.22)" stroke="#17141F" stroke-width="2.8" stroke-dasharray="0 6.1" stroke-linecap="round"/><path d="M43.00 38.40C43.46 41.16 44.84 42.54 47.60 43.00C44.84 43.46 43.46 44.84 43.00 47.60C42.54 44.84 41.16 43.46 38.40 43.00C41.16 42.54 42.54 41.16 43.00 38.40Z" fill="#FFD23F" stroke="#17141F" stroke-width="1.6" stroke-linejoin="round"/></svg>
         gadg.at
       </a>
-      <span class="soon"><i></i>Coming soon to iPhone</span>
+      <a class="soon" href="https://apps.apple.com/app/id6847933126"><i></i>Get it on the App Store</a>
     </header>
 
     <main>
@@ -553,13 +558,13 @@
     <div class="cta sticker reveal">
       <span class="star s1" aria-hidden="true">✦</span><span class="star s2" aria-hidden="true">✦</span>
       <h2 class="display">Your first gadget is one sentence away.</h2>
-      <p>We're still tightening the last few screws. gadg.at is coming to iPhone soon.</p>
-      <span class="soon"><i></i>Coming soon to iPhone</span>
+      <p>gadg.at is out now, free for iPhone and iPad.</p>
+      <a class="soon" href="https://apps.apple.com/app/id6847933126"><i></i>Get gadg.at on the App Store</a>
     </div>
     <footer>
       <span>© 2026 gadg.at · <a href="/privacy">Privacy</a> · <a href="/support">Support</a> · <a href="https://bsky.app/profile/gadg.at">@gadg.at on Bluesky</a></span>
       <span>No cookies, no trackers, nothing loaded from anywhere else. This page is a single file.</span>
-      <span>iPhone, Siri and Dynamic Island are trademarks of Apple Inc.</span>
+      <span>iPhone, iPad, Siri and Dynamic Island are trademarks of Apple Inc. App Store is a service mark of Apple Inc.</span>
     </footer>
   </div>
 
