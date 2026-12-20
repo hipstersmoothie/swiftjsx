@@ -26,9 +26,14 @@
 	rewrite @join /join.html
 
 	# The privacy policy and support pages, at /privacy and /support (App Store Connect links
-	# them), and the public gadgets, at /gadgets.
-	@pages path /privacy /support /gadgets
+	# them), the public gadgets, at /gadgets, and /homescreen, a gadget's Home Screen
+	# icon (/homescreen#id=…&name=…&icon=…: the gadget stays in the fragment).
+	@pages path /privacy /support /gadgets /homescreen
 	rewrite @pages {path}.html
+	# The Home Screen page and its service worker are checked each time they're online, so a
+	# fix reaches icons already on Home Screens.
+	header /homescreen Cache-Control no-cache
+	header /homescreen-sw.js Cache-Control no-cache
 
 	file_server
 }

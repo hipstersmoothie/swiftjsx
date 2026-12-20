@@ -102,6 +102,8 @@ final class Library {
     /// The library's navigation: a group's page when one's open.
     var groupPath: [AtmosphereGroup] = []
     var gadgetSheet: GadgetSheet.Subject?
+    /// A gadget being put on the Home Screen (what happens in Safari, then Safari).
+    var addingToHomeScreen: MiniApp?
     /// Automation: the publish sheet takes its picture right away.
     var publishTakesPicture = false
     /// The gadget on screen: up as soon as it's tapped (its splash while it builds), then
@@ -414,7 +416,7 @@ final class Library {
     /// Shows the app (its splash right away), builds it (from the cache when it hasn't
     /// changed) and runs it. `source` is the tile or card it grows out of.
     @discardableResult
-    func open(_ app: MiniApp, from source: String? = nil) async -> RunningMiniApp? {
+    func open(_ app: MiniApp, from source: String? = nil, standalone: Bool = false) async -> RunningMiniApp? {
         guard launching == nil else { return nil }
         if account.isTakenDown(app) {
             alert = "\(app.manifest.name) was taken down by gadg.at, so it won't open. You can delete it."
@@ -425,8 +427,14 @@ final class Library {
         launchFailure = nil
         if shown?.app.id != app.id {
             var next = ShownGadget(app: app, source: source)
-            next.covers = opensGadgetsFullScreen || opensInFullScreen(next)
-            shown = next
+            next.covers = standalone || opensGadgetsFullScreen || opensInFullScreen(next)
+            if standalone {
+                var instant = Transaction()
+                instant.disablesAnimations = true
+                withTransaction(instant) { shown = next }
+            } else {
+                shown = next
+            }
         }
         recents.opened(app.id)
         // A compiler per launch: a cached build never loads it, and closing it
@@ -509,9 +517,24 @@ final class Library {
     /// Opens a gadg.at link: the install sheet, or "ask for access". Or a
     /// widget's tap, `at.gadg:/open/<app id>`: that gadget.
     func openLink(_ url: URL) {
-        if url.scheme == "at.gadg", url.pathComponents.count == 3, url.pathComponents[1] == "open" {
-            let id = url.pathComponents[2]
-            if let app = allApps.first(where: { $0.id == id }), running?.app.id != id { Task { await open(app) } }
+        // A widget's tap (at.gadg:/open/<id>), or a gadget's Home Screen icon
+        // (at.gadg://open/<id>?from=home, from gadg.at/homescreen: HomeScreen.swift).
+        let openPath = url.scheme != "at.gadg" ? [] : (url.host.map { [$0] } ?? []) + url.pathComponents.filter { $0 != "/" }
+        if openPath.count == 2, openPath[0] == "open" {
+            let id = openPath[1]
+            let fromHomeScreen = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
+                .contains { $0.name == "from" && $0.value == "home" } == true
+            guard let app = allApps.first(where: { $0.id == id }) else {
+                if fromHomeScreen {
+                    alert = "That gadget isn't in gadg.at any more, so its Home Screen icon has nothing to open. You can remove the icon (hold it, then Remove)."
+                }
+                return
+            }
+            if fromHomeScreen {
+                openFromHomeScreen(app)
+            } else if running?.app.id != id {
+                Task { await open(app) }
+            }
             return
         }
         // A multiplayer invite: https://gadg.at/join/<id>#<ticket> or at.gadg://join/<id>#<ticket>.
@@ -534,6 +557,39 @@ final class Library {
         gadgetSheet = .link(link)
         // Anyone can install a public gadget; a shared one needs the account it was shared with.
         if !account.isSignedIn && !link.isPublic { showAccount = true }
+    }
+
+    /// A gadget's own Home Screen icon: the gadget, as a page of its own over the library
+    /// (not a card to swipe away), without sliding up where iOS allows it (from a cold start
+    /// it still does). Already open, it stays as it is (a game carries on). What else was up
+    /// gives way to it, except the create screen, which keeps its work (the icon does nothing then).
+    func openFromHomeScreen(_ app: MiniApp) {
+        Automation.log("home screen: open \(app.id)")
+        if shown?.app.id == app.id { return }
+        guard editor == nil else { return }
+        let inTheWay = showWelcome || showAccount || showSettings || publishing != nil || gadgetSheet != nil
+            || addingToHomeScreen != nil || shown != nil
+        showWelcome = false
+        showAccount = false
+        showSettings = false
+        publishing = nil
+        gadgetSheet = nil
+        addingToHomeScreen = nil
+        let go = { [weak self] in
+            guard let self else { return }
+            Task { await self.open(app, standalone: true) }
+        }
+        if shown != nil {
+            closeThen(go)
+        } else if inTheWay {
+            // Presenting while a sheet is still going away is dropped.
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(450))
+                go()
+            }
+        } else {
+            go()
+        }
     }
 
     func installed(_ app: MiniApp) {

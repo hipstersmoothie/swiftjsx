@@ -316,6 +316,7 @@ struct GadgetActions: View {
                 }
             }
         }
+        Button("Add to Home Screen", systemImage: "plus.app") { after { library.addingToHomeScreen = app } }
         if isInstalled, let link = library.account.link(of: app) {
             ShareLink(item: link.url) { Label("Share Link", systemImage: "square.and.arrow.up") }
             // A like is a notice in the author's inbox about a list's gadget; public ones have none.

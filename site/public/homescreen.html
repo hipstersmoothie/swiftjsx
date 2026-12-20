@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <!-- Added to the Home Screen, this page opens as a web app of its own (no Safari bars)
+       and hands straight over to gadg.at. No manifest: iOS would open its start_url,
+       dropping the #fragment that says which gadget this is. -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>gadg.at</title>
+  <script>
+    // /homescreen#id=<gadget id>&name=<name>&color=<#rrggbb>&icon=<base64 PNG>, made by the app
+    // (HomeScreen.swift). Everything is in the fragment, which browsers never send: the
+    // server doesn't learn which gadget this is, and the page fetches nothing about it.
+    var params = new URLSearchParams(location.hash.slice(1));
+    var gadget = {
+      id: params.get('id') || '',
+      name: (params.get('name') || '').slice(0, 60),
+      color: params.get('color') || '',
+      // URLSearchParams reads + as a space; base64 has no spaces.
+      icon: (params.get('icon') || '').replace(/ /g, '+'),
+    };
+    if (!/^[A-Za-z0-9._-]{1,200}$/.test(gadget.id)) gadget.id = '';
+    if (!/^#[0-9a-fA-F]{6}$/.test(gadget.color)) gadget.color = '#4C8DFF';
+    if (!/^[A-Za-z0-9+/]+=*$/.test(gadget.icon)) gadget.icon = '';
+    var standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+    // What Add to Home Screen reads: the name, and the icon.
+    if (gadget.id) {
+      document.title = gadget.name || 'Gadget';
+      var head = document.head;
+      var meta = document.createElement('meta');
+      meta.name = 'apple-mobile-web-app-title';
+      meta.content = document.title;
+      head.appendChild(meta);
+      if (gadget.icon) {
+        var link = document.createElement('link');
+        link.rel = 'apple-touch-icon';
+        link.href = 'data:image/png;base64,' + gadget.icon;
+        head.appendChild(link);
+      }
+      var theme = document.createElement('meta');
+      theme.name = 'theme-color';
+      theme.content = gadget.color;
+      head.appendChild(theme);
+    }
+    // Launched from the Home Screen: its color from the first frame, like gadg.at's splash.
+    if (standalone && gadget.id) document.documentElement.style.background = gadget.color;
+  </script>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #FDF6E9; --ink: #17141F; --card: #FFFFFF; --muted: #5F596B; --line: #17141F; --shadow: #17141F; --dot: rgba(23, 20, 31, .09);
+      --blue: #4C8DFF;
+      --display: ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif;
+      --body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #1E1A2A; --ink: #F6EEDD; --card: #2C2740; --muted: #B5AEC4; --line: #F6EEDD; --shadow: #000; --dot: rgba(246, 238, 221, .08); }
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; background: var(--bg); }
+    body { margin: 0; min-height: 100vh; color: var(--ink); font: 17px/1.45 var(--body); }
+    [hidden] { display: none !important; }
+    h1, p, ol { margin: 0; }
+
+    /* In Safari: how to add it. */
+    .guide { min-height: 100vh; background-image: radial-gradient(var(--dot) 1.5px, transparent 1.5px); background-size: 22px 22px;
+             padding: max(40px, env(safe-area-inset-top)) 22px calc(env(safe-area-inset-bottom) + 170px); display: grid; place-items: center; }
+    .guide main { width: min(380px, 100%); display: flex; flex-direction: column; align-items: center; text-align: center; gap: 18px; }
+    .icon { width: 116px; height: 116px; border-radius: 27%; border: 2.5px solid var(--line); box-shadow: 5px 5px 0 var(--shadow); background: var(--c, var(--blue)); transform: rotate(-4deg); display: block; }
+    .guide h1 { font: 700 30px/1.1 var(--display); letter-spacing: -.015em; overflow-wrap: anywhere; }
+    .guide .lead { color: var(--muted); }
+    .steps { list-style: none; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 12px; text-align: left; counter-reset: step; }
+    .steps li { display: flex; gap: 14px; align-items: center; padding: 14px 16px; background: var(--card); border: 2.5px solid var(--line); border-radius: 20px; box-shadow: 4px 4px 0 var(--shadow); counter-increment: step; }
+    .steps li::before { content: counter(step); flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--c, var(--blue)); color: var(--on, #fff); font: 700 16px/1 var(--display); border: 2px solid var(--line); }
+    .steps b { font-weight: 650; white-space: nowrap; }
+    .steps svg { width: 1.15em; height: 1.15em; vertical-align: -.2em; }
+    .after { color: var(--muted); font-size: 15px; }
+    .point { position: fixed; right: 26px; bottom: max(84px, calc(env(safe-area-inset-bottom) + 66px)); width: 46px; height: 46px; color: var(--ink);
+             animation: nudge 1.4s ease-in-out infinite; pointer-events: none; }
+    @keyframes nudge { 50% { transform: translateY(8px); } }
+    @media (prefers-reduced-motion: reduce) { .point { animation: none; } }
+
+    /* From the Home Screen: the gadget's splash while gadg.at opens. */
+    .splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: var(--c); color: var(--on); }
+    .splash .icon { width: 132px; height: 132px; border: 0; box-shadow: 0 10px 30px rgba(0, 0, 0, .18); transform: none; }
+    .splash h1 { font: 700 30px/1.1 var(--display); }
+    .splash .more { display: flex; flex-direction: column; align-items: center; gap: 14px; font-size: 15px; text-align: center; padding: 0 32px; }
+    .button { display: inline-block; padding: 13px 24px; border-radius: 999px; background: var(--card); color: var(--ink); border: 2.5px solid var(--line); box-shadow: 4px 4px 0 var(--shadow); font: 650 17px/1 var(--display); text-decoration: none; }
+    .splash a:not(.button) { color: inherit; }
+  </style>
+</head>
+<body>
+  <div class="guide" id="guide" hidden>
+    <main>
+      <img class="icon" id="guide-icon" alt="">
+      <h1 id="guide-title">Add it to your Home Screen</h1>
+      <p class="lead" id="guide-lead">Then it opens on its own, like an app.</p>
+      <ol class="steps" id="steps">
+        <li><span>Tap <b>⋯</b> at the bottom of Safari, then <b>Share <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M7 11H5.5A1.5 1.5 0 0 0 4 12.5v7A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5H17"/></svg></b>.</span></li>
+        <li><span>Tap <b>View More</b>, then <b>Add to Home Screen</b>.</span></li>
+        <li><span>Leave <b>Open as Web App</b> on and tap <b>Add</b>.</span></li>
+      </ol>
+      <p class="after" id="guide-after"></p>
+    </main>
+    <svg class="point" id="point" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg>
+  </div>
+
+  <div class="splash" id="splash" hidden>
+    <img class="icon" id="splash-icon" alt="">
+    <h1 id="splash-title"></h1>
+    <div class="more" id="more" hidden>
+      <a class="button" id="open">Open in gadg.at</a>
+      <p>It needs the gadg.at app, with this gadget in it. <a href="https://apps.apple.com/app/id6847933126">Get gadg.at</a></p>
+    </div>
+  </div>
+
+  <script>
+    var on = (function (hex) {
+      // Dark glyphs on light colors, as gadg.at's icons do (Brand.swift: luminance > 0.42).
+      var n = parseInt(hex.slice(1), 16);
+      var l = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+      return l > 0.42 ? '#17141F' : '#FFFFFF';
+    })(gadget.color);
+    document.body.style.setProperty('--c', gadget.color);
+    document.body.style.setProperty('--on', on);
+
+    var openURL = 'at.gadg://open/' + encodeURIComponent(gadget.id) + '?from=home';
+    var $ = function (id) { return document.getElementById(id); };
+
+    if (standalone && gadget.id) {
+      // From the Home Screen: straight to gadg.at, now and each time it's opened again.
+      $('splash').hidden = false;
+      $('splash-title').textContent = gadget.name;
+      if (gadget.icon) $('splash-icon').src = 'data:image/png;base64,' + gadget.icon; else $('splash-icon').hidden = true;
+      $('open').href = openURL;
+      var timer;
+      var go = function () {
+        if (document.visibilityState !== 'visible') return;
+        $('more').hidden = true;
+        location.href = openURL;
+        // Still here a moment later: gadg.at isn't installed (or the gadget is gone).
+        clearTimeout(timer);
+        timer = setTimeout(function () { if (document.visibilityState === 'visible') $('more').hidden = false; }, 2500);
+      };
+      go();
+      document.addEventListener('visibilitychange', go);
+      window.addEventListener('pageshow', function (e) { if (e.persisted) go(); });
+      // Opens offline after the first time (homescreen-sw.js keeps this page).
+      if ('serviceWorker' in navigator) navigator.serviceWorker.register('/homescreen-sw.js', { scope: location.pathname }).catch(function () {});
+    } else {
+      $('guide').hidden = false;
+      var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+      if (!gadget.id) {
+        $('guide-icon').hidden = true;
+        $('guide-title').textContent = 'Gadgets on your Home Screen';
+        $('guide-lead').textContent = "In gadg.at, hold a gadget (or tap ⋯ in one) and choose Add to Home Screen. It brings you here with that gadget.";
+        $('steps').hidden = true;
+        $('point').hidden = true;
+      } else {
+        if (gadget.icon) $('guide-icon').src = 'data:image/png;base64,' + gadget.icon; else $('guide-icon').hidden = true;
+        $('guide-title').textContent = 'Add ' + gadget.name + ' to your Home Screen';
+        $('guide-after').textContent = 'Then tap ' + gadget.name + ' on your Home Screen: it opens in gadg.at, full screen, like an app of its own.';
+        if (!ios) {
+          $('guide-lead').textContent = 'Open this page on the iPhone or iPad that has ' + gadget.name + ' in gadg.at.';
+          $('steps').hidden = true;
+          $('point').hidden = true;
+        }
+      }
+    }
+  </script>
+</body>
+</html>

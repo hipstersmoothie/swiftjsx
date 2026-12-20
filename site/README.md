@@ -23,6 +23,7 @@ Served from `public/` by Caddy (`Caddyfile`, `Dockerfile`) on Railway.
 | `https://gadg.at/gadgets` | `public/gadgets.html` (a rewrite) | Browse public gadgets, newest first, with search. The browser asks the relay (`com.atproto.sync.listReposByCollection?collection=at.gadg.gadget` on relay1.us-east.bsky.network, falling back to lightrail.microcosm.blue) which accounts have one, then lists each account's records from its PDS (at most 1000 accounts, 50 gadgets each), drops what's on the blocklist, and names authors through Bluesky's public AppView. Cached in the tab's sessionStorage for 5 minutes. On localhost only, `?repos=<did>,<did>&plc=<url>` skips the relay and uses a local PLC (the dev network). |
 | `https://gadg.at/gadgets.js`, `gadgets.css`, `fredoka.woff2` | `public/…` | What the two public gadget pages share: reading and checking records, the look, and the Fredoka font (the home page keeps its own inlined copy, so it stays one file). |
 | `https://gadg.at/join/<gadget id>#<ticket>` | `public/join.html` (a rewrite) | A multiplayer invite. With universal links on, the app opens it; otherwise the page's button hands it to `at.gadg://join/<gadget id>#<ticket>`. The ticket stays in the fragment, which browsers never send. |
+| `https://gadg.at/homescreen#id=…&name=…&color=…&icon=…` | `public/homescreen.html` (a rewrite), `public/homescreen-sw.js` | A gadget's own Home Screen icon. The app's Add to Home Screen opens it in Safari with the gadget's id, name, color and icon (a base64 PNG) in the fragment, which browsers never send: the page sets the icon and name for Safari's Add to Home Screen and says how. Added, it opens as a web app that shows the gadget's splash and hands over to `at.gadg://open/<id>?from=home` (no prompt), again each time it comes back; the service worker keeps the page so it opens offline after the first launch. Without the app it says to get it. Both are `Cache-Control: no-cache`, so fixes reach icons already added. Not in the association file: it has to open in Safari, not the app. |
 | `https://gadg.at/blocklist.json` | `public/blocklist.json` | Gadgets taken down for everyone: record CIDs, source blob CIDs and author DIDs. The app fetches it every few hours (keeping its last copy offline) and won't show, install, update or open what's on it; the public gadget pages leave it out of the list and show "taken down" on its page. To take something down, add it here and redeploy. |
 | `https://gadg.at/` | `public/index.html` | The marketing page: one self-contained file (styles, scripts and the Fredoka font inlined; it loads nothing else). The phone demo is a web imitation of five gadgets. Further down, one of them (water) is shown everywhere it goes: widgets, Control Center, Siri, the Dynamic Island and the `at.gadg.record` it writes, all sharing one count; keep that record's shape in step with `lexicons/at/gadg/record.json`. |
 | `https://gadg.at/privacy` | `public/privacy.html` (a rewrite) | The privacy policy: what stays on the phone and what goes where (AI providers, the user's PDS, n0's relays, this site). App Store Connect and the app's Settings link it. |
@@ -34,7 +35,7 @@ Served from `public/` by Caddy (`Caddyfile`, `Dockerfile`) on Railway.
 - **Railway:** project "gadg.at" (`c30c39d0-4552-4f83-9dde-619e9ac7d3d2`) in Andrew's
   personal workspace, service `site`, environment `production`, port 8080. The image is
   `Dockerfile`: Caddy serving `public/` with `Caddyfile`, which sets `application/json` on
-  both JSON files, CORS on the client metadata, and the `/did:`, `/join/`, `/gadgets`, `/privacy` and `/support` rewrites. No redirects.
+  both JSON files, CORS on the client metadata, and the `/did:`, `/join/`, `/gadgets`, `/homescreen`, `/privacy` and `/support` rewrites. No redirects.
 - **DNS** (at marque.at): `@` CNAME `6v90vvrv.up.railway.app` (flattened), plus Railway's
   `_railway-verify` TXT.
 - Apple's CDN caches the association file
@@ -63,6 +64,9 @@ curl -s https://gadg.at/did:plc:abc123/3kxyz | grep -c "gadgets.js"             
 curl -s https://gadg.at/gadgets | grep -c "Public gadgets"                                         # 2 or more
 curl -sI https://gadg.at/gadgets.js | grep -iE "^HTTP|content-type"                               # 200, text/javascript
 curl -s https://gadg.at/join/some.gadget | grep -c "invited to join"                              # 1
+curl -sI https://gadg.at/homescreen | grep -iE "^HTTP|cache-control"                              # 200, no-cache
+curl -s https://gadg.at/homescreen | grep -c "apple-mobile-web-app-capable"                       # 1
+curl -sI https://gadg.at/homescreen-sw.js | grep -iE "^HTTP|content-type"                         # 200, text/javascript
 curl -sI https://gadg.at/blocklist.json | grep -iE "^HTTP|content-type"                           # 200, application/json
 curl -s https://gadg.at/.well-known/apple-app-site-association | jq -r '.applinks.details[0].components[]["/"]'  # /did:*/*/*, /did:*/* and /join/*
 ```

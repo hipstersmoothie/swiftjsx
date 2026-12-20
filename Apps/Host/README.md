@@ -28,6 +28,16 @@ open Host.xcodeproj                   # set your team to run on a device
     full-screen page (bar kept) instead of a sheet. The gadget is drawn in one hosting
     controller (`GadgetStage.swift`) that moves between the sheet and full screen, so a
     game or a video carries on through the switch.
+  - **Add to Home Screen** (⋯, or long-press in the library; `HomeScreen.swift`): the gadget
+    gets an icon of its own on the Home Screen, with its name, that opens straight into it as a
+    full-screen page, like an app. iOS lets no app add an icon, but Safari does: a sheet says
+    what will happen, then Safari opens `https://gadg.at/homescreen#id=…&name=…&color=…&icon=…`
+    (Safari even when another browser is the default: `x-safari-https:`), which says how
+    (⋯ → Share → View More → Add to Home Screen → Add). Added, it's a web app whose page hands
+    straight to `at.gadg://open/<id>?from=home` (no prompt): about 1 s from the tap to the
+    gadget with gadg.at in the background, 1.6 s from a cold start, in the simulator. The
+    gadget, its name and its icon (a 180 px PNG drawn here) are all in the fragment, which
+    browsers never send, so gadg.at's server never learns which gadget it is.
   - The gallery's pictures are in `Assets.xcassets/ExampleShots` (light and dark), taken
     by `scripts/example-shots.sh <simulator udid> [example…]`: each example run fresh,
     with no data. Bluesky, Odd One Out and Pokédex have none and show their icon's art
@@ -203,6 +213,28 @@ xcrun devicectl device copy from --device <udid> --domain-type appDataContainer 
 - `--run-action <gadget id> <action> [input]`: runs a gadget's Shortcuts action the way
   "Run Gadget Action" does, and logs what it said.
 - `--spotlight <words>`: logs which of the app's Spotlight items match.
+- `--home-screen <gadget id> [open]`: makes the gadget's Home Screen page link (its icon drawn
+  as a PNG) and logs how long it took and how long the link is; `open` then opens it, as
+  Continue in Safari does. `--site <url>` (Debug) uses another copy of the page.
+  `HostUITests/HomeScreenUITests` adds Water to the simulator's Home Screen the way a person
+  would and opens it from the icon three ways (`TEST_RUNNER_GADGAT_HOME_SCREEN_TEST=1`; it edits
+  the Home Screen). About 2 minutes, then 2 more to take the icon off again (each tap while the
+  Home Screen jiggles waits out XCTest's 60 s for animations to end;
+  `TEST_RUNNER_GADGAT_HOME_SCREEN_KEEP=1` leaves it, and `testOpenTheIcon` just taps it).
+  Until gadg.at serves `/homescreen`, give it a local copy over https:
+
+  ```sh
+  openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 7 -subj /CN=localhost \
+    -addext subjectAltName=DNS:localhost -addext basicConstraints=critical,CA:TRUE
+  xcrun simctl keychain <udid> add-root-cert cert.pem
+  # serve site/public over https on :8767, with /homescreen → homescreen.html, then:
+  TEST_RUNNER_GADGAT_HOME_SCREEN_TEST=1 TEST_RUNNER_GADGAT_SITE=https://localhost:8767/homescreen \
+    xcodebuild test -project Host.xcodeproj -scheme Host -destination 'id=<udid>' -only-testing:HostUITests/HomeScreenUITests
+  ```
+
+  Not /home, nor plain http: in the Simulator, `openURL` stalls for a minute on a URL whose
+  path is `/home` (it issues a sandbox extension for the path, and /home is an automount on a
+  Mac), and there's no `x-safari-http:`.
 - `--live-activity <gadget id> <activity> <props JSON>`: starts a gadget's Live Activity
   the way the gadget would (`"@in:N"` in the props means N seconds from now), logs its
   packed size and render time, and saves a picture of every place to

@@ -67,6 +67,9 @@ struct LibraryView: View {
             PublishView(app: app, account: library.account, storage: library.storage, takePicture: library.publishTakesPicture,
                         group: library.publishGroup)
         }
+        .sheet(item: $library.addingToHomeScreen) { app in
+            AddToHomeScreenSheet(app: app)
+        }
         .sheet(item: $library.gadgetSheet) { subject in
             GadgetSheet(subject: subject, account: library.account) { library.installed($0) }
         }

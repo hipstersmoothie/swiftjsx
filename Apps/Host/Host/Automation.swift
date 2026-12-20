@@ -87,7 +87,7 @@ enum Automation {
         guard args.contains(where: { ["--open", "--create-demo", "--cycle", "--agent-demo", "--agent", "--agent-eval", "--settings",
                                       "--atproto-dev", "--publish", "--request-access", "--approve-requests", "--install-shared", "--widgets", "--show-groups", "--publish-group",
                                       "--background-refresh", "--run-action", "--spotlight", "--gallery", "--live-activity", "--share", "--share-sheet", "--toggle", "--background", "--example-shots", "--show", "--welcome", "--account",
-                                      "--opens-full-screen", "--forget-full-screen", "--demo-agent", "--demo-agent-slow"].contains($0) }) else { return }
+                                      "--opens-full-screen", "--forget-full-screen", "--demo-agent", "--demo-agent-slow", "--home-screen"].contains($0) }) else { return }
         try? FileManager.default.removeItem(at: logURL)
         // A locked phone suspends the app mid-run.
         UIApplication.shared.isIdleTimerDisabled = true
@@ -157,6 +157,15 @@ enum Automation {
             log("share-sheet: shown")
         }
         // What Spotlight has of ours for a word: --spotlight <words>
+        // A gadget's Home Screen page: how long its icon takes, and how long the link is:
+        // --home-screen <gadget id> [open] (open: then opens it, as Continue in Safari does).
+        let homeScreen = values(after: "--home-screen")
+        if let id = homeScreen.first, let app = library.allApps.first(where: { $0.id == id }) {
+            let start = ContinuousClock.now
+            let url = HomeScreen.pageURL(for: app)
+            log("home screen: \(id)'s page link, \(url?.absoluteString.count ?? 0) characters, made in \(ContinuousClock.now - start)")
+            if homeScreen.dropFirst().first == "open", let url { HomeScreen.openInSafari(url) }
+        }
         if let words = values(after: "--spotlight").first {
             try? await Task.sleep(for: .seconds(3))  // the library indexes after launch
             let found = await spotlight(words)
