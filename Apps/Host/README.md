@@ -35,9 +35,18 @@ open Host.xcodeproj                   # set your team to run on a device
     (Safari even when another browser is the default: `x-safari-https:`), which says how
     (⋯ → Share → View More → Add to Home Screen → Add). Added, it's a web app whose page hands
     straight to `at.gadg://open/<id>?from=home` (no prompt): about 1 s from the tap to the
-    gadget with gadg.at in the background, 1.6 s from a cold start, in the simulator. The
+    gadget with gadg.at in the background, 1.3 s from a cold start, in the simulator. The
     gadget, its name and its icon (a 180 px PNG drawn here) are all in the fragment, which
     browsers never send, so gadg.at's server never learns which gadget it is.
+  - **Standalone:** opened from its icon, the gadget is the whole app (`Library.standalone`,
+    `AppRoot` in `HomeScreen.swift`): the app's root instead of the library, edge to edge, with
+    no bar, no corner control and nothing to swipe away. From a cold start nothing else is
+    drawn first: the app delegate sees the link when the scene is new, and when it's restored
+    (the link comes after the first frame) the library waits until the app is active. Back in
+    front some other way (gadg.at's own icon, the app switcher: iOS doesn't say which), the
+    gadget gets its bar back, so the library is never out of reach; its icon again takes the
+    bar away. Another gadget's icon swaps it; a widget, Siri or a gadg.at link closes it onto
+    the library. The create screen, open, keeps its work: the icon does nothing then.
   - The gallery's pictures are in `Assets.xcassets/ExampleShots` (light and dark), taken
     by `scripts/example-shots.sh <simulator udid> [example…]`: each example run fresh,
     with no data. Bluesky, Odd One Out and Pokédex have none and show their icon's art
@@ -217,8 +226,10 @@ xcrun devicectl device copy from --device <udid> --domain-type appDataContainer 
   as a PNG) and logs how long it took and how long the link is; `open` then opens it, as
   Continue in Safari does. `--site <url>` (Debug) uses another copy of the page.
   `HostUITests/HomeScreenUITests` adds Water to the simulator's Home Screen the way a person
-  would and opens it from the icon three ways (`TEST_RUNNER_GADGAT_HOME_SCREEN_TEST=1`; it edits
-  the Home Screen). About 2 minutes, then 2 more to take the icon off again (each tap while the
+  would and opens it from the icon: alone, from a cold start, in the background, open over the
+  library and from the library, and with its bar back after gadg.at's own icon
+  (`TEST_RUNNER_GADGAT_HOME_SCREEN_TEST=1`; it edits the Home Screen). About 4 minutes, then 2
+  more to take the icon off again (each tap while the
   Home Screen jiggles waits out XCTest's 60 s for animations to end;
   `TEST_RUNNER_GADGAT_HOME_SCREEN_KEEP=1` leaves it, and `testOpenTheIcon` just taps it).
   Until gadg.at serves `/homescreen`, give it a local copy over https:

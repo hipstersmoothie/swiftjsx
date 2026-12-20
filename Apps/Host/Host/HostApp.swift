@@ -13,6 +13,7 @@ import SwiftUI
 struct HostApp: App {
     @State private var library = Library.shared
     @Environment(\.scenePhase) private var scenePhase
+    @UIApplicationDelegateAdaptor private var appDelegate: AppDelegate
 
     init() {
         // Rooms between phones (useRoom), over iroh.
@@ -48,7 +49,7 @@ struct HostApp: App {
 
     var body: some Scene {
         WindowGroup {
-            LibraryView(library: library)
+            AppRoot(library: library)
                 .task { await Automation.runIfRequested(library) }
                 .task { await library.deliverShared() }
                 // https://gadg.at/<did>/<group>/<rkey>, a universal link.
@@ -62,9 +63,13 @@ struct HostApp: App {
                 }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background { library.scheduleBackgroundRefresh() }
+            if phase == .background {
+                library.scheduleBackgroundRefresh()
+                library.wentToBackground()
+            }
             // Things shared to gadgets while the app was away.
             if phase == .active {
+                library.cameToFront()
                 Task { await library.deliverShared() }
                 library.widgets.drawMissingPictures(apps: library.allApps)
             }
@@ -74,6 +79,16 @@ struct HostApp: App {
         .backgroundTask(.appRefresh(WidgetPublisher.refreshTask)) {
             await Library.shared.refreshWidgetsInBackground()
         }
+    }
+}
+
+/// Sees the link the app was launched with before SwiftUI draws anything (`onOpenURL`
+/// comes after the first frame): a gadget's Home Screen icon shows the gadget straight away.
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, configurationForConnecting session: UISceneSession,
+                     options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        for context in options.urlContexts { Library.shared.launchedFromHomeScreen(context.url) }
+        return UISceneConfiguration(name: nil, sessionRole: session.role)
     }
 }
 
@@ -111,8 +126,24 @@ final class Library {
     var shown: ShownGadget? {
         didSet {
             if shown?.id != oldValue?.id { fullScreen = shown.map(opensInFullScreen) ?? false }
+            // Standalone, there's no sheet whose dismissal ends it: closing it is that.
+            if shown == nil, standalone {
+                standalone = false
+                standaloneBare = false
+                gadgetDismissed()
+            }
         }
     }
+    /// Opened from its own Home Screen icon, the shown gadget is the whole app: the app's
+    /// root, with no library under it (HostApp's scene).
+    private(set) var standalone = false
+    /// …and nothing of gadg.at's on it either: no bar, no corner control, nothing to swipe
+    /// away. It gets its bar back (Close, its menu) when the app comes to the front some other
+    /// way (gadg.at's own icon, the app switcher), so the library is never out of reach.
+    private(set) var standaloneBare = false
+    /// The app went to the background standalone: back in front, it stays bare only if its
+    /// Home Screen icon is what brought it back.
+    @ObservationIgnored private var standaloneUnconfirmed = false
     struct ShownGadget: Identifiable {
         let app: MiniApp
         /// The tile or card it grew out of (the zoom transition's source), if any.
@@ -425,13 +456,14 @@ final class Library {
         launching = app.id
         defer { launching = nil }
         launchFailure = nil
+        // Another gadget opened some other way (a widget, Siri) ends standalone: it opens over
+        // the library as usual.
+        if !standalone, self.standalone, shown?.app.id != app.id { shown = nil }
         if shown?.app.id != app.id {
             var next = ShownGadget(app: app, source: source)
             next.covers = standalone || opensGadgetsFullScreen || opensInFullScreen(next)
             if standalone {
-                var instant = Transaction()
-                instant.disablesAnimations = true
-                withTransaction(instant) { shown = next }
+                showStandalone(next)
             } else {
                 shown = next
             }
@@ -460,9 +492,53 @@ final class Library {
         }
     }
 
+    /// The gadget alone, at once (no sliding up): its splash until it runs.
+    private func showStandalone(_ next: ShownGadget) {
+        var instant = Transaction()
+        instant.disablesAnimations = true
+        withTransaction(instant) {
+            standalone = true
+            standaloneBare = true
+            shown = next
+        }
+    }
+
+    /// A cold start from a gadget's Home Screen icon (`AppDelegate`), before anything's drawn:
+    /// the first thing on screen after the launch screen is the gadget's splash, not the library.
+    func launchedFromHomeScreen(_ url: URL) {
+        guard let (id, fromHomeScreen) = Self.openLink(url), fromHomeScreen,
+              let app = allApps.first(where: { $0.id == id }), !account.isTakenDown(app) else { return }
+        Automation.log("home screen: launched for \(id)")
+        showWelcome = false
+        startStandalone(app)
+    }
+
+    /// Shows the gadget alone right now (so nothing else is drawn first), then runs it.
+    private func startStandalone(_ app: MiniApp) {
+        if !account.isTakenDown(app), launching == nil {
+            var next = ShownGadget(app: app)
+            next.covers = true
+            showStandalone(next)
+        }
+        Task { await open(app, standalone: true) }
+    }
+
+    /// A widget's tap (at.gadg:/open/<id>), or a gadget's Home Screen icon
+    /// (at.gadg://open/<id>?from=home, from gadg.at/homescreen: HomeScreen.swift).
+    private static func openLink(_ url: URL) -> (id: String, fromHomeScreen: Bool)? {
+        let path = url.scheme != "at.gadg" ? [] : (url.host.map { [$0] } ?? []) + url.pathComponents.filter { $0 != "/" }
+        guard path.count == 2, path[0] == "open" else { return nil }
+        let fromHomeScreen = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
+            .contains { $0.name == "from" && $0.value == "home" } == true
+        return (path[1], fromHomeScreen)
+    }
+
     func closeRunning() {
-        shown = nil
-        running = nil
+        // Standalone, it slides down off the library (as a cover would).
+        withAnimation(standalone ? .snappy(duration: 0.35) : nil) {
+            shown = nil
+            running = nil
+        }
     }
 
     /// The shown gadget's sheet is gone: its runtime ends, then whatever was waiting on that.
@@ -517,13 +593,7 @@ final class Library {
     /// Opens a gadg.at link: the install sheet, or "ask for access". Or a
     /// widget's tap, `at.gadg:/open/<app id>`: that gadget.
     func openLink(_ url: URL) {
-        // A widget's tap (at.gadg:/open/<id>), or a gadget's Home Screen icon
-        // (at.gadg://open/<id>?from=home, from gadg.at/homescreen: HomeScreen.swift).
-        let openPath = url.scheme != "at.gadg" ? [] : (url.host.map { [$0] } ?? []) + url.pathComponents.filter { $0 != "/" }
-        if openPath.count == 2, openPath[0] == "open" {
-            let id = openPath[1]
-            let fromHomeScreen = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
-                .contains { $0.name == "from" && $0.value == "home" } == true
+        if let (id, fromHomeScreen) = Self.openLink(url) {
             guard let app = allApps.first(where: { $0.id == id }) else {
                 if fromHomeScreen {
                     alert = "That gadget isn't in gadg.at any more, so its Home Screen icon has nothing to open. You can remove the icon (hold it, then Remove)."
@@ -554,18 +624,51 @@ final class Library {
             return
         }
         guard let link = GadgetLink(url: url) else { return }
-        gadgetSheet = .link(link)
-        // Anyone can install a public gadget; a shared one needs the account it was shared with.
-        if !account.isSignedIn && !link.isPublic { showAccount = true }
+        let show = { [weak self] in
+            guard let self else { return }
+            gadgetSheet = .link(link)
+            // Anyone can install a public gadget; a shared one needs the account it was shared with.
+            if !account.isSignedIn && !link.isPublic { showAccount = true }
+        }
+        // Its sheet is the library's: a standalone gadget makes way.
+        if standalone { closeThen(show) } else { show() }
     }
 
-    /// A gadget's own Home Screen icon: the gadget, as a page of its own over the library
-    /// (not a card to swipe away), without sliding up where iOS allows it (from a cold start
-    /// it still does). Already open, it stays as it is (a game carries on). What else was up
-    /// gives way to it, except the create screen, which keeps its work (the icon does nothing then).
+    /// The app went to the background, standalone or not.
+    func wentToBackground() {
+        if standalone { standaloneUnconfirmed = true }
+    }
+
+    /// The app's in front again. Standalone, unless it was the gadget's icon that brought it
+    /// back (its link comes in around now), the gadget gets its bar back: this may be
+    /// gadg.at's own icon, and the library mustn't be out of reach.
+    func cameToFront() {
+        guard standaloneUnconfirmed else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(600))
+            guard standaloneUnconfirmed else { return }
+            standaloneUnconfirmed = false
+            Automation.log("home screen: back in front some other way, the bar's back")
+            withAnimation(.snappy(duration: 0.3)) { standaloneBare = false }
+        }
+    }
+
+    /// A gadget's own Home Screen icon: the gadget as the whole app (`standalone`), with
+    /// nothing of gadg.at's around it. Already standalone, it stays as it is (a game carries
+    /// on) and gives up the bar it got back; another gadget's icon swaps it for that one.
+    /// Open over the library, it opens again standalone. What else was up gives way to it,
+    /// except the create screen, which keeps its work (the icon does nothing then).
     func openFromHomeScreen(_ app: MiniApp) {
         Automation.log("home screen: open \(app.id)")
-        if shown?.app.id == app.id { return }
+        standaloneUnconfirmed = false
+        if standalone {
+            if shown?.app.id == app.id {
+                if !standaloneBare { withAnimation(.snappy(duration: 0.3)) { standaloneBare = true } }
+            } else {
+                Task { await open(app, standalone: true) }
+            }
+            return
+        }
         guard editor == nil else { return }
         let inTheWay = showWelcome || showAccount || showSettings || publishing != nil || gadgetSheet != nil
             || addingToHomeScreen != nil || shown != nil
@@ -575,10 +678,7 @@ final class Library {
         publishing = nil
         gadgetSheet = nil
         addingToHomeScreen = nil
-        let go = { [weak self] in
-            guard let self else { return }
-            Task { await self.open(app, standalone: true) }
-        }
+        let go: () -> Void = { [weak self] in self?.startStandalone(app) }
         if shown != nil {
             closeThen(go)
         } else if inTheWay {

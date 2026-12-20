@@ -2,8 +2,9 @@ import XCTest
 
 /// A gadget on the Home Screen, as a person adds it: ⋯ → Add to Home Screen in gadg.at,
 /// Continue in Safari, then Safari's ⋯ → Share → View More → Add to Home Screen → Add. Then
-/// the icon opens the gadget in gadg.at: from a cold start, with the app in the background
-/// showing the gadget, and with it showing the library.
+/// the icon opens the gadget alone, as if it were an app of its own: from a cold start, with
+/// it in the background, open over the library, and with the library showing. gadg.at's own
+/// icon brings back its bar (and so the library).
 ///
 /// It edits the simulator's Home Screen, so it runs only with TEST_RUNNER_GADGAT_HOME_SCREEN_TEST=1.
 /// TEST_RUNNER_GADGAT_SITE is the page to use instead of https://gadg.at/homescreen: a local copy
@@ -56,36 +57,72 @@ import XCTest
         reveal(icon)
         shot("3-home-screen")
 
-        // From a cold start: the gadget, as a page of its own.
+        // From a cold start: the gadget alone, as if it were an app of its own.
         app.terminate()
         var start = Date()
         reveal(icon)
         icon.tap()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "gadg.at didn't open (a prompt?)")
-        XCTAssertTrue(close.waitForExistence(timeout: 20), app.debugDescription)
+        expectStandalone(timeout: 20)
         print("home screen: cold start, \(gadget.name) up \(String(format: "%.1f", Date().timeIntervalSince(start))) s after the tap")
-        shot("4-opened-cold")
+        shot("4-standalone-cold")
 
-        // Again, with gadg.at in the background showing it: just back to it.
+        // Again, with it in the background: just back to it, still alone.
         XCUIDevice.shared.press(.home)
         start = Date()
         reveal(icon)
         icon.tap()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "gadg.at didn't open the second time")
-        XCTAssertTrue(close.waitForExistence(timeout: 10), app.debugDescription)
+        expectStandalone(timeout: 10)
         print("home screen: warm, back in \(String(format: "%.1f", Date().timeIntervalSince(start))) s")
 
-        // Closed (gadg.at on its library), the icon opens it again.
-        close.tap()
-        XCTAssertTrue(close.waitForNonExistence(timeout: 5), app.debugDescription)
+        // gadg.at's own icon (or the app switcher): the gadget gets its bar back, so the
+        // library isn't out of reach.
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(close.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(gadgetButton.exists)
+        shot("5-bar-back")
+
+        // The gadget's icon again: alone again.
+        XCUIDevice.shared.press(.home)
+        reveal(icon)
+        icon.tap()
+        expectStandalone(timeout: 10)
+
+        // With its bar, its menu works: Add to Home Screen closes it onto the library and
+        // shows the sheet there.
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(close.waitForExistence(timeout: 5), app.debugDescription)
+        app.buttons["More"].firstMatch.tap()
+        app.buttons["Add to Home Screen"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["continueInSafari"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(newGadget.exists, "the library isn't under the sheet")
+        app.buttons["Cancel"].firstMatch.tap()
+
+        // Open over the library, the icon opens it alone (again).
+        open(gadget.id)
+        XCTAssertTrue(close.waitForExistence(timeout: 20), app.debugDescription)
         XCUIDevice.shared.press(.home)
         start = Date()
         reveal(icon)
         icon.tap()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
-        XCTAssertTrue(close.waitForExistence(timeout: 20), app.debugDescription)
+        expectStandalone(timeout: 20)
+        print("home screen: open over the library, alone in \(String(format: "%.1f", Date().timeIntervalSince(start))) s")
+
+        // Closed onto the library (bar back, then Close), the icon opens it alone.
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(close.waitForExistence(timeout: 5), app.debugDescription)
+        close.tap()
+        XCTAssertTrue(newGadget.waitForExistence(timeout: 5), app.debugDescription)
+        XCUIDevice.shared.press(.home)
+        start = Date()
+        reveal(icon)
+        icon.tap()
+        expectStandalone(timeout: 20)
         print("home screen: from the library, \(gadget.name) up in \(String(format: "%.1f", Date().timeIntervalSince(start))) s")
-        shot("5-opened-from-library")
 
         XCUIDevice.shared.press(.home)
         // TEST_RUNNER_GADGAT_HOME_SCREEN_KEEP=1 leaves the icon, for testOpenTheIcon.
@@ -106,14 +143,28 @@ import XCTest
         reveal(icon)
         sleep(2)
         icon.tap()
-        XCTAssertTrue(app.buttons["closeGadget"].firstMatch.waitForExistence(timeout: 20), app.debugDescription)
+        expectStandalone(timeout: 20)
         sleep(3)
         XCUIDevice.shared.press(.home)
         reveal(icon)
         sleep(2)
         icon.tap()
-        XCTAssertTrue(app.buttons["closeGadget"].firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+        expectStandalone(timeout: 10)
         sleep(3)
+    }
+
+    /// One of Water's own buttons.
+    private var gadgetButton: XCUIElement { app.buttons["Take one back"].firstMatch }
+    /// The library's.
+    private var newGadget: XCUIElement { app.buttons["New Gadget"].firstMatch }
+
+    /// The gadget, and nothing of gadg.at's: no bar (Close, its menu), no library.
+    private func expectStandalone(timeout: TimeInterval, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(gadgetButton.waitForExistence(timeout: timeout), app.debugDescription, file: file, line: line)
+        // The bar goes as the app comes back to the front; give it a moment.
+        XCTAssertTrue(app.buttons["closeGadget"].firstMatch.waitForNonExistence(timeout: 3), "gadg.at's bar is showing", file: file, line: line)
+        XCTAssertFalse(app.buttons["More"].firstMatch.exists, "gadg.at's ⋯ menu is showing", file: file, line: line)
+        XCTAssertFalse(newGadget.exists, "the library is showing", file: file, line: line)
     }
 
     /// Safari on iOS 26: ⋯ → Share → View More → Add to Home Screen → Add.

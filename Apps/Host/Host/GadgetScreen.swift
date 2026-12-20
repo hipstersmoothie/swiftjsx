@@ -15,6 +15,8 @@ struct GadgetScreen: View {
     private var running: RunningMiniApp? { library.running.flatMap { $0.app.id == app.id ? $0 : nil } }
     /// Full screen right here (a cover); from a sheet, full screen covers it instead.
     private var fullHere: Bool { shown.covers && library.fullScreen }
+    /// The whole app, opened from its Home Screen icon: nothing of gadg.at's on it.
+    private var bare: Bool { library.standalone && library.standaloneBare }
     private var coversSheet: Binding<Bool> {
         Binding { !shown.covers && library.fullScreen && running != nil } set: { on in
             if !on, library.fullScreen { library.setFullScreen(false) }
@@ -34,7 +36,7 @@ struct GadgetScreen: View {
             }
             VStack(spacing: 0) {
                 // Full screen, in place or over the sheet (where VoiceOver could still find it).
-                if !fullHere && !coversSheet.wrappedValue {
+                if !fullHere && !coversSheet.wrappedValue && !bare {
                     GadgetBar(library: library, app: app, ready: running != nil)
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
@@ -43,7 +45,7 @@ struct GadgetScreen: View {
                     GadgetStageView(stage: stage, active: !coversSheet.wrappedValue)
                         // A new build of it (an edit, an update) is a new stage.
                         .id(ObjectIdentifier(stage))
-                        .ignoresSafeArea(.all, edges: fullHere ? .all : [.bottom, .horizontal])
+                        .ignoresSafeArea(.all, edges: fullHere || bare ? .all : [.bottom, .horizontal])
                         .transition(.opacity)
                         .task(id: ObjectIdentifier(running)) { await recordScreens(running) }
                 } else {
@@ -52,7 +54,7 @@ struct GadgetScreen: View {
             }
         }
         .overlay {
-            if fullHere { FullScreenControl(library: library, app: app) }
+            if fullHere && !bare { FullScreenControl(library: library, app: app) }
         }
         .statusBarHidden(fullHere)
         .persistentSystemOverlays(fullHere ? .hidden : .automatic)

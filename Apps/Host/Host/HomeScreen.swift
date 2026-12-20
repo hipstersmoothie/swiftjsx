@@ -189,3 +189,39 @@ struct AddToHomeScreenSheet: View {
         }
     }
 }
+
+/// The app's root: the library, or (opened from a gadget's Home Screen icon) that gadget
+/// alone, as if it were an app of its own. Closing it (once it has its bar back) goes down
+/// to the library.
+struct AppRoot: View {
+    @Bindable var library: Library
+    @Environment(\.scenePhase) private var scenePhase
+    /// Launching, the library waits until the app's in front: a Home Screen icon's link comes
+    /// in after the first frame, and the library shouldn't flash up before its gadget.
+    @State private var settled = false
+
+    var body: some View {
+        ZStack {
+            if !settled && !library.standalone {
+                // As the launch screen is.
+                Color(.systemBackground).ignoresSafeArea()
+            } else if library.standalone, let shown = library.shown {
+                GadgetScreen(library: library, shown: shown)
+                    // Another gadget's icon: a new screen, not this one's state.
+                    .id(shown.id)
+                    .background(Color(.systemBackground))
+                    .failureAlert(library)
+                    .transition(.move(edge: .bottom))
+                    .zIndex(1)
+            } else {
+                LibraryView(library: library)
+            }
+        }
+        .task(id: scenePhase) {
+            guard !settled, scenePhase == .active else { return }
+            // The link, if there is one, is delivered by now; a beat more for its Task.
+            try? await Task.sleep(for: .milliseconds(30))
+            settled = true
+        }
+    }
+}

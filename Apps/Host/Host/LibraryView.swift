@@ -94,11 +94,7 @@ struct LibraryView: View {
         .fullScreenCover(item: $library.editor) { editor in
             CreateView(editor: editor)
         }
-        .alert("Something went wrong", isPresented: Binding { library.alert != nil } set: { if !$0 { library.alert = nil } }) {
-            Button("OK") { library.alert = nil }
-        } message: {
-            Text(library.alert ?? "")
-        }
+        .failureAlert(library)
     }
 
     // MARK: Top
@@ -463,6 +459,15 @@ extension LibraryView {
 }
 
 extension View {
+    /// What went wrong (`Library.alert`), wherever the app's root is.
+    func failureAlert(_ library: Library) -> some View {
+        alert("Something went wrong", isPresented: Binding { library.alert != nil } set: { if !$0 { library.alert = nil } }) {
+            Button("OK") { library.alert = nil }
+        } message: {
+            Text(library.alert ?? "")
+        }
+    }
+
     /// Grows out of `source` when there is one (the zoom transition), else the usual sheet.
     @ViewBuilder func zoomed(from source: String?, in namespace: Namespace.ID) -> some View {
         if let source {
