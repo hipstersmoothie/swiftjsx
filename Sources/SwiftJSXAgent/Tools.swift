@@ -112,6 +112,14 @@ public final class Toolbox {
             ToolSpec(name: "view_tree",
                      description: "What the preview shows now, as an outline of views with their text, props and frames.",
                      parameters: ["type": "object", "properties": [:], "required": []]),
+            ToolSpec(name: "use_preview",
+                     description: "Uses the preview the way the person would, to try a flow or reproduce what they reported, then returns the view tree: tap a view (a Button, a row, anything with onPress or onTapGesture, or a Text inside one), type into a TextField (replaces its text), set a Toggle, Slider, Stepper or Picker, close a Sheet, or go back a screen. Ids are the #numbers in view_tree. Use it instead of writing test code. It changes the person's real data, as tapping would: take out what you add while trying.",
+                     parameters: ["type": "object", "properties": [
+                        "action": ["type": "string", "enum": ["tap", "type", "set", "close", "back"]],
+                        "id": ["type": "integer", "description": "The view's # from view_tree (for back: any view on the screen, or leave it out)"],
+                        "text": ["type": "string", "description": "For type: the field's new text"],
+                        "value": ["type": "string", "description": "For set: \"true\"/\"false\" for a Toggle, a number for a Slider or Stepper, a Picker's value"],
+                     ], "required": ["action"]]),
             ToolSpec(name: "render_widget",
                      description: "Renders one of the app's Home Screen widgets as the phone will draw it (with the preview's data): an outline of each timeline entry\(model.vision ? ", and an image of the first" : "").",
                      parameters: ["type": "object", "properties": [
@@ -157,9 +165,11 @@ public final class Toolbox {
         func flush() async {
             guard !pending.isEmpty else { return }
             let edits = pending.flatMap(\.edits)
-            let report = await session.apply(edits)
+            var report = await session.apply(edits)
+            let (fixed, added) = await addMissingImports(report)
+            if let fixed { report = fixed }
             await session.settle()
-            let summary = self.describe(report)
+            let summary = (added.map { $0 + "\n\n" } ?? "") + self.describe(report)
             for (n, item) in pending.enumerated() {
                 let isLast = n == pending.count - 1
                 results[item.index] = .toolResult(item.call, isLast ? item.note + "\n\n" + summary : item.note + " (results below, with your last edit)")
@@ -321,11 +331,32 @@ public final class Toolbox {
             await session.settle()
             var outline = runtime.viewTree().outline()
             if outline.count > 12_000 { outline = String(outline.prefix(12_000)) + "\n… (cut: the tree is long)" }
-            return .toolResult(call, outline.isEmpty ? "(nothing rendered)" : outline)
+            return .toolResult(call, outline.isEmpty ? "(nothing rendered)" : outline + contrastNote())
+        case "use_preview":
+            guard let runtime = session.runtime else { return .toolResult(call, "The app isn't running (it hasn't built yet).", isError: true) }
+            await session.settle()
+            let before = runtime.lastCommit
+            switch PreviewUse.perform(args, on: runtime) {
+            case .failure(let message):
+                return .toolResult(call, message.text, isError: true)
+            case .success(let did):
+                // The event reaches React on the JS thread: wait for what it renders.
+                let deadline = ContinuousClock.now + .seconds(1)
+                while runtime.lastCommit == before, runtime.error == nil, ContinuousClock.now < deadline {
+                    try? await Task.sleep(for: .milliseconds(10))
+                }
+                await session.settle()
+                if let error = runtime.error { return .toolResult(call, "\(did) The app crashed:\n\(error)", isError: true) }
+                var outline = runtime.viewTree().outline()
+                if outline.count > 12_000 { outline = String(outline.prefix(12_000)) + "\n… (cut: the tree is long)" }
+                let warnings = runtime.logs.suffix(5).filter { $0.level == "warn" || $0.level == "error" }
+                let console = warnings.isEmpty ? "" : "\n\nConsole:\n" + warnings.map { "[\($0.level)] \($0.message)" }.joined(separator: "\n")
+                return .toolResult(call, "\(did) Now:\n\(outline)\(console)")
+            }
         case "screenshot":
             guard let runtime = session.runtime else { return .toolResult(call, "The app isn't running.", isError: true) }
             guard screenshotsThisRequest < Self.screenshotLimit else {
-                return .toolResult(call, "That's \(Self.screenshotLimit) screenshots for this request: no more. If it builds with no errors and does what the person asked, finish now with a short summary; otherwise use view_tree.", isError: true)
+                return .toolResult(call, "That's this request's \(Self.screenshotLimit) screenshots (you get more with the person's next message). Use view_tree to see it now. If it builds with no errors and does what the person asked, finish with a short summary.", isError: true)
             }
             screenshotsThisRequest += 1
             await session.settle()
@@ -443,10 +474,40 @@ public final class Toolbox {
         lastProblem = problems.first.map { String($0.prefix(300)) }
         let status = report.statusLine
         guard let first = problems.first else {
-            return "\(status). The preview is updated."
+            return "\(status). The preview is updated." + contrastNote()
         }
         let more = problems.count > 1 ? "\n\n(\(problems.count - 1) more problem\(problems.count == 2 ? "" : "s"): fix this one first, or call check to see all.)" : ""
         return "\(status). The first problem:\n\n\(first)\(more)"
+    }
+
+    /// Text that's hard to read in the preview, if any.
+    func contrastNote() -> String {
+        guard let runtime = session.runtime else { return "" }
+        let found = Contrast.problems(in: runtime.viewTree())
+        guard !found.isEmpty else { return "" }
+        return "\n\nHard to read (fix before you finish: give the text a foregroundStyle that stands out from what's behind it):\n"
+            + found.map { "- " + $0 }.joined(separator: "\n")
+    }
+
+    /// Adds imports of SwiftJSX and React names a file uses without importing (a
+    /// step saved each time), and rebuilds. Returns the new report and what it added.
+    func addMissingImports(_ report: EditReport) async -> (EditReport?, String?) {
+        let missing = Autofix.missingImports(report.errors)
+        guard !missing.isEmpty else { return (nil, nil) }
+        var edits: [Edit] = []
+        var notes: [String] = []
+        for (file, names) in missing.sorted(by: { $0.key < $1.key }) {
+            guard var source = session.app.sources[file] else { continue }
+            for module in ["react", "swiftjsx"] {
+                let these = names.filter { $0.module == module }.map(\.name)
+                guard !these.isEmpty else { continue }
+                source = Autofix.addImports(these, from: module, to: source)
+                notes.append("\(these.joined(separator: ", ")) from \"\(module)\" in \(file)")
+            }
+            edits.append(.write(file, source))
+        }
+        guard !edits.isEmpty else { return (nil, nil) }
+        return (await session.apply(edits), "(Added the missing imports: \(notes.joined(separator: "; ")).)")
     }
 
     /// The fix for errors weak models make over and over.

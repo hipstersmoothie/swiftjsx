@@ -86,6 +86,42 @@ import SwiftJSXCompiler
         #expect(saved.contains("Milk"))
     }
 
+    /// `todos.get(id)` in a component sees a rename. The React Compiler memoizes the call on
+    /// the collection object, so the hook must hand out a new one when the items change
+    /// (Dinner Party: a renamed dinner kept its old name in its sheet and on the home card).
+    @Test func getByIDSeesChangesUnderTheReactCompiler() async throws {
+        let storage = HostStorage(root: root)
+        let app = MiniApp(manifest: manifest("local.get"), sources: ["App.tsx": """
+        import { useCollection, collection, Text, Button, VStack } from "swiftjsx";
+        function Title({ id }: { id: string }) {
+          const todos = useCollection("todo");
+          const todo = todos.get(id);
+          return <Text>{"title " + (todo?.value.title ?? "none")}</Text>;
+        }
+        export default function App() {
+          const todos = useCollection("todo");
+          const first = todos.items[0];
+          return (
+            <VStack>
+              {first ? <Title id={first.id} /> : <Text>empty</Text>}
+              <Button title="Add" onPress={() => collection("todo").add({ title: "Milk", done: false })} />
+              <Button title="Rename" onPress={() => first && collection("todo").update(first.id, { title: "Oat milk!" })} />
+            </VStack>
+          );
+        }
+        """])
+        GadgetDataStore.at(storage.dataDirectory(for: app)).reset()
+        let compiler = GuestCompiler(mode: .production, cacheDirectory: storage.buildCache)
+        defer { compiler.close() }
+        let running = try await RunningMiniApp.launch(app, compiler: compiler, storage: storage)
+        defer { running.close() }
+        #expect(await eventually { running.runtime.texts().contains("empty") })
+        running.runtime.press("Add")
+        #expect(await eventually { running.runtime.texts().contains("title Milk") })
+        running.runtime.press("Rename")
+        #expect(await eventually { running.runtime.texts().contains("title Oat milk!") }, "\(running.runtime.texts())")
+    }
+
     /// `useGroup()`: null until the host says which group, then live (members, who's me),
     /// and kept with the data for the next launch.
     @Test func aGadgetSeesItsGroupLive() async throws {

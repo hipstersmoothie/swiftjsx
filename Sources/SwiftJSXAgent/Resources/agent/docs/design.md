@@ -1,5 +1,20 @@
 # Making it look good
 
+**Start calm and bright.** Apps for planning, lists and people (events, a shopping list, a club, a ledger) start on the system background with one accent color, the system fonts and no moving backdrop: what the person sees first should look like a good Apple app, not a poster. The themes and scenes below are for an app about one thing, or when the person asks for a look.
+
+- Text on a colored fill sets its own `foregroundStyle` (a dark button gets light text): it doesn't inherit a readable color. After each build you're told about text that's hard to read.
+- A button that's a colored bar: `<Button buttonStyle="plain" padding={{ vertical: 14 }} frame={{ maxWidth: "infinity" }} background={accent} cornerRadius={14}><Text foregroundStyle="white" fontWeight="semibold">Plan a dinner</Text></Button>`, or simply `buttonStyle="borderedProminent"` with `controlSize="large"`.
+- An empty screen is `ContentUnavailable` (an SF Symbol, a sentence, one button), not a 3D scene.
+
+## Forms and sheets
+
+A sheet that adds or edits something is a `Navigator` > `Screen` (title, Cancel and Save in `ToolbarItem`s) > `Form`, in the default style:
+
+- One `Section` per group, with a `header` saying what it's for ("When", "Where"). Fields are `TextField`s with a `placeholder`; a longer note is `TextEditor`. No borders, no boxes, no custom backgrounds behind fields.
+- A date is a `DatePicker` with a `label` in its own row (it lines up with the rest); a whole screen for picking one uses `datePickerStyle="graphical"`.
+- Save is disabled until it's valid, and closes the sheet; its `onPress` adds the record once (`setSaving(true)` first, so a second tap does nothing).
+- `<Sheet>` goes beside the screen's content, not inside a row.
+
 A tool made of rows (a shopping list, settings, a ledger) uses `List` and `Form`, with one accent color. An app about **one thing** (a count, a habit, a mood, a timer, days since something) gets a screen of its own, like an app you'd pay for. `Stage` does most of it:
 
 ```tsx

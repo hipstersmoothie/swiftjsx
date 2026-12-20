@@ -299,10 +299,14 @@ public final class Agent {
             if calls.contains(where: { Toolbox.editTools.contains($0.name) }) {
                 let failing = toolbox.lastProblem != nil
                 add(.status(session.lastBuild == nil ? "Not built" : (failing ? "Problem: " + ((toolbox.lastProblem ?? "").split(separator: "\n").first ?? "") : "Built, no errors"), isError: failing))
-                if let problem = toolbox.lastProblem, problem == lastProblem {
+                let editedFiles = Set(calls.compactMap { $0.parsedArguments?["path"]?.string.map(Toolbox.normalize) })
+                if let problem = toolbox.lastProblem, problem == lastProblem,
+                   Self.file(of: problem).map({ editedFiles.contains($0) }) ?? true {
+                    // It tried to fix it and couldn't. (A problem left alone in a file it
+                    // didn't touch isn't a failed fix: the result keeps showing it.)
                     repeated += 1
                     if repeated + 1 >= limits.maxRepeatedProblem { outcome = .repeatedProblem(problem); break loop }
-                } else {
+                } else if toolbox.lastProblem != lastProblem {
                     repeated = 0
                 }
                 lastProblem = toolbox.lastProblem
@@ -432,6 +436,12 @@ public final class Agent {
         return messages
     }
 
+    /// The file a problem is in ("src/Home.tsx:4:23: error: …" → "src/Home.tsx").
+    static func file(of problem: String) -> String? {
+        guard let match = problem.firstMatch(of: /^([^\s:]+\.tsx?):\d+/) else { return nil }
+        return String(match.output.1)
+    }
+
     /// A nudge to finish, when it's time.
     public static func stopNote(step: Int, maxSteps: Int, cleanSince: Int?) -> String? {
         let left = maxSteps - step
@@ -470,8 +480,9 @@ public final class Agent {
     2. Before the first edit, plan in a sentence or two: which files, and what each one exports. Look up only what you're unsure of (a few docs topics at most), then write all the files of a change in one reply (several write_file calls), so every import has its file.
     3. Write whole files with write_file. Keep each file under 250 lines: put screens, components and logic in their own files.
     4. After your edits you get the build, type and runtime results. Fix every error before you finish, one at a time.
-    5. Look at it once with a screenshot when you can (otherwise view_tree), not after every small change: is it readable, and something the person would show a friend?
+    5. Look at it once with a screenshot when you can (otherwise view_tree), not after every small change: is it readable, and something the person would show a friend? Try what you built with use_preview (tap through it, type in its fields) the way the person will.
     6. When it builds with no errors and does what the person asked, stop: reply with a short summary and no tool calls. Don't add features beyond the request, and don't ask for confirmation of things you can decide.
+    7. When something doesn't work for the person, reproduce it first with use_preview, find the cause, then fix it. Never rewrite App.tsx or add test screens, timers or console probes to try things, and never write test records into their data: what's in the app is real. If you add something while trying it, take it out before you finish.
 
     # Rules
 
@@ -485,6 +496,7 @@ public final class Agent {
     - Shortcuts and Siri actions: declare them with set_manifest (actions), export them from App.tsx, and try each with run_action (docs "actions").
     - "Make it shine", or a look the person picks: restyle the whole app and its widgets as docs "design" says, with every feature, word and record kept.
     - Use ask_user only when a choice really matters to the person.
+    - Unless the person asks for a look, or it's an app about one thing (docs "design"), keep it calm and bright: the system background, one accent color, no moving backdrop. Text on a colored fill (a dark button) sets its own foregroundStyle.
     """
 
     // MARK: Transcript
@@ -540,6 +552,14 @@ public final class Agent {
         case "list_files": return "Looked at the files"
         case "check": return "Checked for problems"
         case "view_tree": return "Looked at the preview"
+        case "use_preview":
+            switch args?["action"]?.string {
+            case "type": return "Typed in the preview\(failed)"
+            case "set": return "Changed a setting in the preview\(failed)"
+            case "close": return "Closed a sheet in the preview\(failed)"
+            case "back": return "Went back in the preview\(failed)"
+            default: return "Tapped in the preview\(failed)"
+            }
         case "run_action": return "Ran the \(args?["id"]?.string ?? "") action\(failed)"
         case "render_widget": return "Looked at the \(args?["id"]?.string ?? "") widget\(failed)"
         case "screenshot": return "Took a screenshot\(failed)"

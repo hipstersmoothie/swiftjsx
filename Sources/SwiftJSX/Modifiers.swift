@@ -58,31 +58,8 @@ struct Modifiers: ViewModifier {
             .fontWeight(node.string("fontWeight").flatMap(fontWeight))
             .fontDesign(node.string("fontDesign").flatMap(fontDesign))
             .modifier(ForegroundModifier(node: node))
-            .padding(padding)
-            .modifier(FrameModifier(frame: node.dict("frame")))
-            // Sizing next to the frame, so backgrounds and corners follow it.
-            .modifier(Sizing(node: node))
-            // The background is drawn in the corner shape. Over a material,
-            // only the content is clipped (before the background): a rounded
-            // clip over a material turns off vibrancy, and hierarchical text
-            // ("secondary") and dividers on it vanish.
-            .clipShape(BoxShape(corners: hasMaterialBackground ? corners : Corners(nil), unbounded: true))
-            .background {
-                // Square backgrounds extend under the bars at screen edges
-                // (full-bleed gradients), like SwiftUI's .background(style).
-                BoxShape(corners: corners)
-                    .fill(fill(node.prop("background")) ?? AnyShapeStyle(Color.clear))
-                    .ignoresSafeArea(edges: corners.isSquare ? .all : [])
-            }
-            // `clipped`: content outside the frame is cut off, even without corners.
-            .clipShape(BoxShape(corners: hasMaterialBackground ? Corners(nil) : corners, unbounded: !node.bool("clipped")))
-            .overlay {
-                if let border = node.dict("border") {
-                    BoxShape(corners: Corners(node.prop("cornerRadius")))
-                        .strokeBorder(fill(border["color"]) ?? AnyShapeStyle(.primary),
-                                      lineWidth: (border["width"] as? NSNumber).map { CGFloat($0.doubleValue) } ?? 1)
-                }
-            }
+            // A plain Button draws its box in its label instead (see `BoxModifier.inLabel`).
+            .modifier(BoxModifier(node: node, active: !BoxModifier.inLabel(node)))
             .modifier(ViewAttachments(node: node))
             .ignoresSafeArea(.all, edges: safeAreaEdges(node.prop("ignoresSafeArea")))
             // Before the shadow, so effects stay on the view (a foil doesn't shine on its shadow).
@@ -128,8 +105,6 @@ struct Modifiers: ViewModifier {
             }
     }
 
-    private var corners: Corners { Corners(node.prop("cornerRadius")) }
-
     /// `fixedSize`: true (both axes), "horizontal" or "vertical": take the
     /// ideal size instead of what's offered (no truncation).
     private var fixedSize: (horizontal: Bool, vertical: Bool) {
@@ -137,26 +112,6 @@ struct Modifiers: ViewModifier {
         case let b as Bool: (b, b)
         case let s as String: (s == "horizontal", s == "vertical")
         default: (false, false)
-        }
-    }
-
-    private var hasMaterialBackground: Bool {
-        (node.prop("background") as? String).flatMap(material) != nil
-    }
-
-    private var padding: EdgeInsets {
-        switch node.prop("padding") {
-        case let n as NSNumber where !(n === kCFBooleanTrue || n === kCFBooleanFalse):
-            let v = CGFloat(n.doubleValue)
-            return EdgeInsets(top: v, leading: v, bottom: v, trailing: v)
-        case let b as Bool:
-            return b ? EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16) : EdgeInsets()
-        case let d as [String: Any]:
-            func v(_ k: String) -> CGFloat? { (d[k] as? NSNumber).map { CGFloat($0.doubleValue) } }
-            let h = v("horizontal") ?? 0, vert = v("vertical") ?? 0
-            return EdgeInsets(top: v("top") ?? vert, leading: v("leading") ?? h, bottom: v("bottom") ?? vert, trailing: v("trailing") ?? h)
-        default:
-            return EdgeInsets()
         }
     }
 
@@ -572,6 +527,82 @@ struct TintModifier: ViewModifier {
             content.tint(tint)
         } else {
             content
+        }
+    }
+}
+
+/// A view's box: padding, frame, background, corners and border.
+///
+/// SwiftUI counts only a Button's label as the button, so a plain button whose
+/// box was drawn around it (`<Button padding={14} background="black">`) only
+/// answered on its text. A Button that draws no chrome of its own gets its box in
+/// its label (`ButtonHost`), where all of it is pressable and dims when pressed.
+struct BoxModifier: ViewModifier {
+    let node: Node
+    var active = true
+
+    /// Whether `node` is a Button whose box goes in its label: one with no chrome of its
+    /// own (not bordered), and no pressedBackground (drawn behind the label).
+    static func inLabel(_ node: Node) -> Bool {
+        guard node.type == "Button" else { return false }
+        switch node.string("buttonStyle") {
+        case "bordered", "borderedProminent": return false
+        default: return !node.has("pressedBackground")
+        }
+    }
+
+    func body(content: Content) -> some View {
+        if active {
+            content
+                .padding(padding)
+                .modifier(FrameModifier(frame: node.dict("frame")))
+                // Sizing next to the frame, so backgrounds and corners follow it.
+                .modifier(Sizing(node: node))
+                // The background is drawn in the corner shape. Over a material,
+                // only the content is clipped (before the background): a rounded
+                // clip over a material turns off vibrancy, and hierarchical text
+                // ("secondary") and dividers on it vanish.
+                .clipShape(BoxShape(corners: hasMaterialBackground ? corners : Corners(nil), unbounded: true))
+                .background {
+                    // Square backgrounds extend under the bars at screen edges
+                    // (full-bleed gradients), like SwiftUI's .background(style).
+                    BoxShape(corners: corners)
+                        .fill(fill(node.prop("background")) ?? AnyShapeStyle(Color.clear))
+                        .ignoresSafeArea(edges: corners.isSquare ? .all : [])
+                }
+                // `clipped`: content outside the frame is cut off, even without corners.
+                .clipShape(BoxShape(corners: hasMaterialBackground ? Corners(nil) : corners, unbounded: !node.bool("clipped")))
+                .overlay {
+                    if let border = node.dict("border") {
+                        BoxShape(corners: Corners(node.prop("cornerRadius")))
+                            .strokeBorder(fill(border["color"]) ?? AnyShapeStyle(.primary),
+                                          lineWidth: (border["width"] as? NSNumber).map { CGFloat($0.doubleValue) } ?? 1)
+                    }
+                }
+        } else {
+            content
+        }
+    }
+
+    private var corners: Corners { Corners(node.prop("cornerRadius")) }
+
+    private var hasMaterialBackground: Bool {
+        (node.prop("background") as? String).flatMap(material) != nil
+    }
+
+    private var padding: EdgeInsets {
+        switch node.prop("padding") {
+        case let n as NSNumber where !(n === kCFBooleanTrue || n === kCFBooleanFalse):
+            let v = CGFloat(n.doubleValue)
+            return EdgeInsets(top: v, leading: v, bottom: v, trailing: v)
+        case let b as Bool:
+            return b ? EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16) : EdgeInsets()
+        case let d as [String: Any]:
+            func v(_ k: String) -> CGFloat? { (d[k] as? NSNumber).map { CGFloat($0.doubleValue) } }
+            let h = v("horizontal") ?? 0, vert = v("vertical") ?? 0
+            return EdgeInsets(top: v("top") ?? vert, leading: v("leading") ?? h, bottom: v("bottom") ?? vert, trailing: v("trailing") ?? h)
+        default:
+            return EdgeInsets()
         }
     }
 }

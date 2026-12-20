@@ -113,7 +113,7 @@ public final class Node: Identifiable {
         if Self.alwaysDecorated.contains(type) || props.keys.contains(where: Self.modifierKeys.contains)
             || (has("tint") && !NodeView.selfTinted.contains(type))
             || animatedProps.keys.contains(where: Self.modifierKeys.contains) || has("animatedStyle")
-            || has("__ref") || children.contains(where: \.isAttachment) {
+            || has("__ref") || children.contains(where: \.isAttachment) || !presentations.isEmpty {
             decorated = true
         }
     }
@@ -167,6 +167,14 @@ public final class Node: Identifiable {
     var isAttachment: Bool { isPresentation || Self.attachmentTypes.contains(type) }
     static let attachmentTypes: Set<String> = ["SwipeActions", "ContextMenu", "Overlay", "Background", "SectionHeader", "SectionFooter", "SafeAreaInset", "LabeledContentLabel"]
     static let presentationTypes: Set<String> = ["Sheet", "Alert", "ConfirmationDialog"]
+    /// The sheets and alerts this node presents: its own, and its Sections'. A Section
+    /// can't present them itself (wrapped in a modifier it stops being a section), so a
+    /// `<Sheet>` written inside one is presented by the List or Form around it.
+    var presentations: [Node] {
+        children.flatMap { child in
+            child.isPresentation ? [child] : child.type == "Section" ? child.children.filter(\.isPresentation) : []
+        }
+    }
 
     init(id: Int, type: String, props: [String: Any] = [:], text: String = "") {
         self.id = id
@@ -300,7 +308,11 @@ public final class NodeTree {
                         child.parent = parent
                     }
                 }
-                if child.isAttachment { parent.updateDecorated() }
+                if child.isAttachment || (child.type == "Section" && child.children.contains(where: \.isPresentation)) {
+                    parent.updateDecorated()
+                }
+                // A sheet in a Section is presented by the Section's parent.
+                if child.isPresentation, parent.type == "Section" { parent.parent?.updateDecorated() }
             case "update":
                 guard let node = nodes[id] else { continue }
                 let changes = op["props"] as? [String: Any] ?? [:]

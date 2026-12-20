@@ -91,7 +91,13 @@ export function hostAsync(name: string, args: Record<string, unknown>): Promise<
 
 // MARK: Collections
 
-type Entry = { items: Item<any>[]; listeners: Set<() => void>; collection: Collection<any> };
+type Entry = {
+  items: Item<any>[];
+  listeners: Set<() => void>;
+  collection: Collection<any>;
+  /** What `useCollection` hands out for `items` as they are now (see `view`). */
+  view?: { items: Item<any>[]; collection: Collection<any> };
+};
 const entries = new Map<string, Entry>();
 let listeningForData = false;
 
@@ -160,14 +166,34 @@ function entry(name: string): Entry {
  */
 export function useCollection<K extends keyof GadgetData & string>(name: K): Collection<GadgetData[K]> {
   const e = entry(name);
-  useSyncExternalStore(
+  const items = useSyncExternalStore(
     (listener) => {
       e.listeners.add(listener);
       return () => e.listeners.delete(listener);
     },
     () => e.items,
   );
-  return e.collection;
+  return view(e, items);
+}
+
+/**
+ * The collection as of `items`: a new object whenever they change. The React
+ * Compiler memoizes `todos.get(id)` on `todos`, so handing out the same object
+ * every render would keep a component showing the first copy it read.
+ */
+function view(e: Entry, items: Item<any>[]): Collection<any> {
+  if (e.view?.items === items) return e.view.collection;
+  const { add, put, update, remove } = e.collection;
+  const collection: Collection<any> = {
+    items,
+    get: (id) => items.find((item) => item.id === id),
+    add,
+    put,
+    update,
+    remove,
+  };
+  e.view = { items, collection };
+  return collection;
 }
 
 /** The same collection outside components (widgets, Shortcuts actions, event handlers). */

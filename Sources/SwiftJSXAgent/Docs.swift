@@ -43,6 +43,16 @@ public enum Docs {
         return names.sorted()
     }()
 
+    /// The names SwiftJSX exports as values (components, hooks, functions), not types.
+    public static let valueExports: Set<String> = {
+        var names = Set<String>()
+        let pattern = try! Regex(#"export (?:declare )?(?:const|function|class|let) ([A-Za-z_$][\w$]*)"#)
+        for (_, text) in GuestTypes.swiftJSX {
+            for match in text.matches(of: pattern) { names.insert(String(match.output[1].substring ?? "")) }
+        }
+        return names
+    }()
+
     /// The declaration of `name` in SwiftJSX's .d.ts files, with the doc comment before it.
     static func declaration(of name: String) -> [String] {
         guard !name.isEmpty, name.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" }) else { return [] }

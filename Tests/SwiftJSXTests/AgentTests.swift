@@ -210,7 +210,7 @@ export default function App() {
             { request in
                 // The fourth screenshot is refused, and the app has been clean for 4 steps.
                 let result = request.messages.last?.text ?? ""
-                #expect(result.contains("screenshots for this request"), "\(result)")
+                #expect(result.contains("this request's 3 screenshots"), "\(result)")
                 #expect(result.contains("stop now"), "\(result)")
                 return try done("A counter.")(request)
             },
@@ -353,6 +353,144 @@ export default function App() {
         #expect(await agent.send("greet Ada") == .finished)
         let runtime = try #require(session.runtime)
         #expect(await eventually { runtime.texts().contains("Hello, Ada") })
+    }
+
+    // MARK: What went wrong building Dinner Party in the create chat
+
+    /// A forgotten import of a SwiftJSX or React name is added for it, not left as an error
+    /// to spend a step on ("Cannot find name 'VStack'" came back five times in one chat).
+    @Test func addsMissingImports() async throws {
+        let session = await session()
+        defer { session.close() }
+        let forgetful = """
+        import { Text } from "swiftjsx";
+        export default function App() {
+          const [n] = useState(2);
+          return <VStack><Text>{"n " + n}</Text><Button title="Go" onPress={() => {}} /></VStack>;
+        }
+        """
+        let toolbox = Toolbox(session: session, model: testModel)
+        let call = ToolCall(id: "1", name: "write_file", arguments: JSON.object(["path": "App.tsx", "content": .string(forgetful)]).text)
+        let result = await toolbox.run([call])[0].text
+        #expect(result.contains("Added the missing imports: useState from \"react\" in App.tsx; VStack, Button from \"swiftjsx\" in App.tsx"), "\(result)")
+        #expect(result.contains("no errors"), "\(result)")
+        let source = try #require(session.app.sources["App.tsx"])
+        #expect(source.contains("import { Text, VStack, Button } from \"swiftjsx\";"))
+        #expect(source.contains("import { useState } from \"react\";"))
+        #expect(await eventually { session.runtime?.texts().contains("n 2") == true })
+        #expect(Autofix.missingImports([Diagnostic(severity: .error, kind: .type, file: "a.tsx", line: 1, column: 1, message: "Cannot find name 'differenceInDays'.")]).isEmpty,
+                "only names SwiftJSX and React export")
+    }
+
+    /// The agent tries a flow the way the person would, instead of rewriting App.tsx with
+    /// timers that press things (which wrote probe titles over the person's dinners).
+    @Test func usesThePreviewLikeThePerson() async throws {
+        let session = await session()
+        defer { session.close() }
+        let app = """
+        import { useState } from "react";
+        import { Navigator, Screen, VStack, Text, TextField, Toggle, Button, Sheet, useNavigation } from "swiftjsx";
+        function Detail() { return <Screen title="Detail"><Text>detail</Text></Screen>; }
+        function Home() {
+          const nav = useNavigation();
+          const [name, setName] = useState("");
+          const [on, setOn] = useState(false);
+          const [open, setOpen] = useState(false);
+          return (
+            <Screen title="Home">
+              <VStack>
+                <Text>{"name " + name + " " + (on ? "on" : "off")}</Text>
+                <TextField value={name} onChange={setName} placeholder="Name" />
+                <Toggle label="On" value={on} onChange={setOn} />
+                <Button onPress={() => setOpen(true)}><Text>Open the sheet</Text></Button>
+                <Button title="More" onPress={() => nav.push(<Detail />)} />
+              </VStack>
+              <Sheet isPresented={open} onDismiss={() => setOpen(false)}><Text>in the sheet</Text></Sheet>
+            </Screen>
+          );
+        }
+        export default function App() { return <Navigator><Home /></Navigator>; }
+        """
+        _ = await session.apply([.write("App.tsx", app)])
+        let runtime = try #require(session.runtime)
+        #expect(await eventually { runtime.texts().contains("name  off") }, "\(runtime.texts())")
+        let toolbox = Toolbox(session: session, model: testModel)
+        func use(_ args: JSON) async -> ChatMessage {
+            await toolbox.run([ToolCall(id: "u", name: "use_preview", arguments: args.text)])[0]
+        }
+        let field = try #require(runtime.find("TextField"))
+        _ = await use(["action": "type", "id": .number(Double(field.id)), "text": "Ada"])
+        let toggle = try #require(runtime.find("Toggle"))
+        let set = await use(["action": "set", "id": .number(Double(toggle.id)), "value": true])
+        #expect(set.text.contains("name Ada on"), "the tree after it: \(set.text)")
+
+        // A tap on the Text inside a Button presses the Button.
+        let label = try #require(runtime.find("Text") { $0.textContent == "Open the sheet" })
+        let tapped = await use(["action": "tap", "id": .number(Double(label.id))])
+        #expect(tapped.text.hasPrefix("Tapped Button"), "\(tapped.text)")
+        #expect(runtime.find("Sheet")?.bool("isPresented") == true)
+        _ = await use(["action": "close"])
+        #expect(await eventually { runtime.find("Sheet")?.bool("isPresented") == false })
+
+        _ = await use(["action": "tap", "id": .number(Double(try #require(runtime.button("More")).id))])
+        #expect(await eventually { runtime.texts().contains("detail") })
+        _ = await use(["action": "back"])
+        #expect(await eventually { !runtime.texts().contains("detail") })
+
+        let nothing = await use(["action": "tap", "id": .number(Double(try #require(runtime.find("Text")).id))])
+        #expect(nothing.isError && nothing.text.contains("no onPress"), "\(nothing.text)")
+        let gone = await use(["action": "tap", "id": 99_999])
+        #expect(gone.isError && gone.text.contains("view_tree"))
+    }
+
+    /// Dark text on a dark button is pointed out after the build ("the button is hard to read").
+    @Test func pointsOutTextThatsHardToRead() async throws {
+        let session = await session()
+        defer { session.close() }
+        let app = """
+        import { VStack, Text, Button } from "swiftjsx";
+        export default function App() {
+          return (
+            <VStack foregroundStyle="#2c2723" background="#fdfaf6">
+              <Text>Fine on linen</Text>
+              <Button buttonStyle="plain" onPress={() => {}} padding={14} background="#231f1c" cornerRadius={12}>
+                <Text>See the table</Text>
+              </Button>
+              <Button buttonStyle="plain" onPress={() => {}} padding={14} background="#231f1c">
+                <Text foregroundStyle="#fdfaf6">Readable</Text>
+              </Button>
+              <Button buttonStyle="borderedProminent" title="System colors" onPress={() => {}} />
+            </VStack>
+          );
+        }
+        """
+        let toolbox = Toolbox(session: session, model: testModel)
+        let call = ToolCall(id: "1", name: "write_file", arguments: JSON.object(["path": "App.tsx", "content": .string(app)]).text)
+        let result = await toolbox.run([call])[0].text
+        #expect(result.contains("Hard to read"), "\(result)")
+        #expect(result.contains("\"See the table\" is #2c2723 on #231f1c"), "\(result)")
+        #expect(!result.contains("Readable") && !result.contains("Fine on linen") && !result.contains("System colors"), "\(result)")
+        #expect(Contrast.parse(.string("white/70")).map { abs($0.a - 0.7) < 0.001 } == true)
+    }
+
+    /// A problem in a file the agent isn't changing doesn't count as a failed fix: it was
+    /// stopped mid-request while working elsewhere ("the same problem came back three times").
+    @Test func aProblemElsewhereDoesntStopIt() async throws {
+        let session = await session()
+        defer { session.close() }
+        let broken = "export const status: \"in\" | \"out\" = String(\"in\");\n"
+        let provider = ScriptedProvider([
+            calls([("write_file", ["path": "status.ts", "content": .string(broken)]),
+                   ("write_file", ["path": "App.tsx", "content": .string(counterApp)])]),
+            calls([("write_file", ["path": "Other.tsx", "content": "export const a = 1;\n"])]),
+            calls([("write_file", ["path": "Other.tsx", "content": "export const a = 2;\n"])]),
+            calls([("write_file", ["path": "Other.tsx", "content": "export const a = 3;\n"])]),
+            calls([("write_file", ["path": "status.ts", "content": "export const status: \"in\" | \"out\" = \"in\";\n"])]),
+            done("Fixed."),
+        ])
+        let agent = Agent(session: session, model: testModel, provider: provider)
+        #expect(await agent.send("go") == .finished)
+        #expect(Agent.file(of: "src/PartySheet.tsx:46:47: error: Type 'string'…") == "src/PartySheet.tsx")
     }
 
     @Test func rejectsBadPathsAndBadArguments() async throws {

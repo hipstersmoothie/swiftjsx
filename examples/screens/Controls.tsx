@@ -22,6 +22,8 @@ export function ControlsDemo() {
   const [presses, setPresses] = useState(0);
   const [water, setWater] = useState(0);
   const [taps, setTaps] = useState({ taps: 0, holds: 0 });
+  const [wide, setWide] = useState(0);
+  const [bringing, setBringing] = useState(false);
   const [mentions, setMentions] = useState(0);
   const [opened, setOpened] = useState("nothing");
   const [truncated, setTruncated] = useState(false);
@@ -223,6 +225,22 @@ export function ControlsDemo() {
             }}
             accessibilityIdentifier="tap-or-hold"
           />
+        </Section>
+
+        {/* A plain button's padding and background are pressable too, and a Sheet
+            written inside a Section is presented. */}
+        <Section header="Button box">
+          <Button buttonStyle="plain" onPress={() => setWide((n) => n + 1)} padding={{ vertical: 22 }}
+            frame={{ maxWidth: "infinity" }} background="#231f1c" cornerRadius={12} accessibilityIdentifier="wide-button">
+            <Text foregroundStyle="#fdfaf6" fontWeight="semibold">{`Wide ${wide}`}</Text>
+          </Button>
+          <Button title="I'll bring something" onPress={() => setBringing(true)} />
+          <Sheet isPresented={bringing} onDismiss={() => setBringing(false)} detents={["medium"]}>
+            <VStack padding={24} spacing={12}>
+              <Text font="title2">Bringing a dish</Text>
+              <Button title="Close" onPress={() => setBringing(false)} />
+            </VStack>
+          </Sheet>
         </Section>
 
         <Section header="Menu with a custom label" footer="Tap adds one; hold for more.">

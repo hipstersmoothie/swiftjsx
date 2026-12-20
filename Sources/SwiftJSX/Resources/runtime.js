@@ -38348,9 +38348,9 @@ ${e.stack}` : String(e);
         const id = newViewKey();
         let live2 = true;
         onMain(() => {
-          const view = latest.current.create();
-          native.NSThread.mainThread.threadDictionary.setObjectForKey(view, id);
-          latest.current.onCreate?.(view);
+          const view2 = latest.current.create();
+          native.NSThread.mainThread.threadDictionary.setObjectForKey(view2, id);
+          latest.current.onCreate?.(view2);
         }).then(() => live2 && setKey(id), _temp10);
         return () => {
           live2 = false;
@@ -40404,12 +40404,12 @@ ${error.stack}` : String(error));
     return made;
   }
   function useCollection(name) {
-    const $ = (0, import_compiler_runtime16.c)(7);
-    if ($[0] !== "3d2aa070ee752f2367b14ec7e4b0483c9a33cbfe9d6c9f20a7469e21a25a9e63") {
-      for (let $i = 0; $i < 7; $i += 1) {
+    const $ = (0, import_compiler_runtime16.c)(10);
+    if ($[0] !== "1bcd0473bd47a1b9657bcdd91e0ed7e92ccdf1c23fd3e7be9192319156aaceef") {
+      for (let $i = 0; $i < 10; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "3d2aa070ee752f2367b14ec7e4b0483c9a33cbfe9d6c9f20a7469e21a25a9e63";
+      $[0] = "1bcd0473bd47a1b9657bcdd91e0ed7e92ccdf1c23fd3e7be9192319156aaceef";
     }
     let t0;
     if ($[1] !== name) {
@@ -40439,8 +40439,39 @@ ${error.stack}` : String(error));
     } else {
       t2 = $[6];
     }
-    (0, import_react16.useSyncExternalStore)(t1, t2);
-    return e.collection;
+    const items = (0, import_react16.useSyncExternalStore)(t1, t2);
+    let t3;
+    if ($[7] !== e || $[8] !== items) {
+      t3 = view(e, items);
+      $[7] = e;
+      $[8] = items;
+      $[9] = t3;
+    } else {
+      t3 = $[9];
+    }
+    return t3;
+  }
+  function view(e, items) {
+    if (e.view?.items === items) return e.view.collection;
+    const {
+      add,
+      put,
+      update,
+      remove
+    } = e.collection;
+    const collection2 = {
+      items,
+      get: (id) => items.find((item) => item.id === id),
+      add,
+      put,
+      update,
+      remove
+    };
+    e.view = {
+      items,
+      collection: collection2
+    };
+    return collection2;
   }
   function collection(name) {
     return entry(name).collection;
@@ -40461,11 +40492,11 @@ ${error.stack}` : String(error));
   }
   function useSyncStatus() {
     const $ = (0, import_compiler_runtime16.c)(1);
-    if ($[0] !== "3d2aa070ee752f2367b14ec7e4b0483c9a33cbfe9d6c9f20a7469e21a25a9e63") {
+    if ($[0] !== "1bcd0473bd47a1b9657bcdd91e0ed7e92ccdf1c23fd3e7be9192319156aaceef") {
       for (let $i = 0; $i < 1; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "3d2aa070ee752f2367b14ec7e4b0483c9a33cbfe9d6c9f20a7469e21a25a9e63";
+      $[0] = "1bcd0473bd47a1b9657bcdd91e0ed7e92ccdf1c23fd3e7be9192319156aaceef";
     }
     return (0, import_react16.useSyncExternalStore)(_temp17, currentStatus);
   }
@@ -40493,11 +40524,11 @@ ${error.stack}` : String(error));
   }
   function useGroup() {
     const $ = (0, import_compiler_runtime16.c)(1);
-    if ($[0] !== "3d2aa070ee752f2367b14ec7e4b0483c9a33cbfe9d6c9f20a7469e21a25a9e63") {
+    if ($[0] !== "1bcd0473bd47a1b9657bcdd91e0ed7e92ccdf1c23fd3e7be9192319156aaceef") {
       for (let $i = 0; $i < 1; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "3d2aa070ee752f2367b14ec7e4b0483c9a33cbfe9d6c9f20a7469e21a25a9e63";
+      $[0] = "1bcd0473bd47a1b9657bcdd91e0ed7e92ccdf1c23fd3e7be9192319156aaceef";
     }
     return (0, import_react16.useSyncExternalStore)(_temp28, currentGroup);
   }
@@ -40518,11 +40549,11 @@ ${error.stack}` : String(error));
   }
   function usePublicRecords(collection2, t0) {
     const $ = (0, import_compiler_runtime16.c)(16);
-    if ($[0] !== "3d2aa070ee752f2367b14ec7e4b0483c9a33cbfe9d6c9f20a7469e21a25a9e63") {
+    if ($[0] !== "1bcd0473bd47a1b9657bcdd91e0ed7e92ccdf1c23fd3e7be9192319156aaceef") {
       for (let $i = 0; $i < 16; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "3d2aa070ee752f2367b14ec7e4b0483c9a33cbfe9d6c9f20a7469e21a25a9e63";
+      $[0] = "1bcd0473bd47a1b9657bcdd91e0ed7e92ccdf1c23fd3e7be9192319156aaceef";
     }
     let t1;
     if ($[1] !== t0) {

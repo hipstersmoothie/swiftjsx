@@ -271,6 +271,24 @@ final class GalleryTests: XCTestCase {
         snapshot("controls-bottom")
     }
 
+    /// A plain button answers on its padding, not just its text; a Sheet inside a
+    /// List's Section presents.
+    func testButtonBoxAndSheetInSection() {
+        open("Controls & layout")
+        let wide = element("wide-button")
+        for _ in 0..<6 where !wide.exists || !wide.isHittable { app.swipeUp() }
+        XCTAssert(wide.waitForExistence(timeout: 5))
+        // Near the leading edge: padding and background, far from the centered text.
+        wide.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.15)).tap()
+        XCTAssert(app.staticTexts["Wide 1"].waitForExistence(timeout: 3), "the padding didn't press it")
+        snapshot("button-box")
+        app.buttons["I'll bring something"].tap()
+        XCTAssert(app.staticTexts["Bringing a dish"].waitForExistence(timeout: 5), "the Section's sheet didn't present")
+        snapshot("section-sheet")
+        app.buttons["Close"].tap()
+        XCTAssert(app.staticTexts["Bringing a dish"].waitForNonExistence(timeout: 5))
+    }
+
     func testSettings() {
         openApp("Settings")
         let profile = element("profile-row")

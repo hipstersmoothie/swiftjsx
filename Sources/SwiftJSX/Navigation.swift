@@ -294,11 +294,12 @@ private func searchPlacement(_ name: String?) -> SearchFieldPlacement {
     }
 }
 
-/// Attaches `<Sheet>` / `<Alert>` / `<ConfirmationDialog>` children of `node`.
+/// Attaches `<Sheet>` / `<Alert>` / `<ConfirmationDialog>` children of `node`
+/// (and of its Sections: see `Node.presentations`).
 struct Presenters: View {
     let node: Node
     var body: some View {
-        let items = node.children.filter(\.isPresentation)
+        let items = node.presentations
         if !items.isEmpty {
             ZStack {
                 ForEach(items) { PresentationHost(node: $0) }

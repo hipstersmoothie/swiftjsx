@@ -430,12 +430,17 @@ struct ButtonHost: View {
         }
     }
 
-    @ViewBuilder private var label: some View {
-        if let title = node.string("title") {
-            if let icon = node.string("systemImage") { Label(title, systemImage: icon) } else { Text(title) }
-        } else {
-            Children(node: node)
+    /// With its box (padding, background, frame) when it has no chrome of its own, so
+    /// all of it is the button (see `BoxModifier`).
+    private var label: some View {
+        Group {
+            if let title = node.string("title") {
+                if let icon = node.string("systemImage") { Label(title, systemImage: icon) } else { Text(title) }
+            } else {
+                Children(node: node)
+            }
         }
+        .modifier(BoxModifier(node: node, active: node.decorated && BoxModifier.inLabel(node)))
     }
 
     @ViewBuilder private var interactive: some View {
