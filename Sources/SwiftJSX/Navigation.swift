@@ -30,6 +30,7 @@ struct NavigationStackHost: View {
             Group {
                 if let root = children.first { NodeView(node: root) }
             }
+            .modifier(DeviceInsetsForBars())
             .navigationDestination(for: Int.self) { id in
                 if let page = pages.nodes[id] { NodeView(node: page) }
             }
@@ -385,6 +386,7 @@ struct PresentationHost: View {
             }
             #endif
             .environment(\.jsxRuntime, runtime)
+            .environment(\.deviceInsets, nil)
     }
 
     private struct SheetBackground: ViewModifier {
@@ -558,3 +560,93 @@ struct ZoomSource: ViewModifier {
         #endif
     }
 }
+
+// MARK: - A drawn phone's insets
+
+public extension View {
+    /// Lays the app out as if on a phone with these safe-area insets: for an app
+    /// shown inside a drawn phone (a status bar and home indicator that aren't the
+    /// real screen's). Put `.ignoresSafeArea()` after it so the real screen's
+    /// insets don't add to them. Its sheets are real sheets and keep the real ones.
+    /// Not for an app inside the host's own NavigationStack or TabView: those
+    /// would get the insets too.
+    func deviceInsets(_ insets: EdgeInsets) -> some View {
+        safeAreaPadding(insets).environment(\.deviceInsets, insets)
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var deviceInsets: EdgeInsets? = nil
+}
+
+/// Inside a NavigationStack or a tab: hands `deviceInsets` to the UIKit bars
+/// around it, which place themselves by UIKit's safe area, out of
+/// `safeAreaPadding`'s reach.
+struct DeviceInsetsForBars: ViewModifier {
+    @Environment(\.deviceInsets) private var insets
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content.background { if let insets { BarInsets(insets: insets) } }
+        #else
+        content
+        #endif
+    }
+}
+
+#if os(iOS)
+private struct BarInsets: UIViewControllerRepresentable {
+    let insets: EdgeInsets
+
+    func makeUIViewController(context: Context) -> Probe { Probe() }
+
+    func updateUIViewController(_ probe: Probe, context: Context) {
+        probe.insets = UIEdgeInsets(top: insets.top, left: insets.leading, bottom: insets.bottom, right: insets.trailing)
+        probe.apply()
+    }
+
+    final class Probe: UIViewController {
+        var insets = UIEdgeInsets.zero
+
+        override func didMove(toParent parent: UIViewController?) {
+            super.didMove(toParent: parent)
+            apply()
+        }
+
+        override func viewDidLayoutSubviews() {
+            super.viewDidLayoutSubviews()
+            apply()
+        }
+
+        /// On the outermost bar container (a stack inside a tab gets them from its
+        /// tab bar controller), up to the edge of the presentation it's in.
+        func apply() {
+            var outermost: UIViewController?
+            var current = parent
+            while let controller = current {
+                if Self.isContainer(controller) { outermost = controller }
+                current = controller.parent
+            }
+            guard let outermost else { return }
+            if outermost.additionalSafeAreaInsets != insets { outermost.additionalSafeAreaInsets = insets }
+            Self.giveSideMargins(outermost)
+        }
+
+        static func isContainer(_ controller: UIViewController) -> Bool {
+            controller is UINavigationController || controller is UITabBarController || controller is UISplitViewController
+        }
+
+        /// A phone's side margins: UIKit gives bars theirs only next to the window's
+        /// edge, so mid-screen a title would sit flush against the side.
+        static func giveSideMargins(_ controller: UIViewController) {
+            let minimum = 16.0
+            controller.viewRespectsSystemMinimumLayoutMargins = true
+            if controller.isViewLoaded, controller.view.directionalLayoutMargins.leading < minimum {
+                controller.view.directionalLayoutMargins.leading = minimum
+                controller.view.directionalLayoutMargins.trailing = minimum
+            }
+            for child in controller.children { giveSideMargins(child) }
+        }
+    }
+}
+#endif

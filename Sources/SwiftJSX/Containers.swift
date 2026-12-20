@@ -69,6 +69,7 @@ private struct TabContentView: View {
     var body: some View {
         VStack(spacing: 0) { Children(node: tab) }
             .background { Presenters(node: tab) }
+            .modifier(DeviceInsetsForBars())
     }
 }
 

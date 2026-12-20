@@ -787,42 +787,21 @@ private struct BarButton: ViewModifier {
 private enum MiniPhone {
     static let statusBar = 54.0
     static let homeIndicator = 30.0
-    static let sideMargin = 16.0
 
-    /// The gadget in its own hosting controller with a phone's margins and safe area.
-    /// UIKit gives bars and lists their side margins only next to the window's edge,
-    /// so in the middle of the screen a gadget's title would sit flush against the side.
-    struct Screen: UIViewControllerRepresentable {
+    /// The gadget with a phone's safe area: the drawn status bar and home indicator,
+    /// and none of the real screen's (the preview sits mid-screen, and its layout frame,
+    /// before it's shrunk, overlaps the real bars). The keyboard doesn't push it either.
+    ///
+    /// Not in a hosting controller of its own: from one, the gadget's sheets were
+    /// built three times while sliding up, which made them slow to open here.
+    struct Screen: View {
         let runtime: JSXRuntime
 
-        func makeUIViewController(context: Context) -> Controller {
-            let controller = Controller(rootView: ReactView(runtime: runtime))
-            controller.view.backgroundColor = .clear
-            controller.additionalSafeAreaInsets = .init(top: MiniPhone.statusBar, left: 0, bottom: MiniPhone.homeIndicator, right: 0)
-            controller.safeAreaRegions = .container
-            return controller
+        var body: some View {
+            ReactView(runtime: runtime)
+                .deviceInsets(EdgeInsets(top: MiniPhone.statusBar, leading: 0, bottom: MiniPhone.homeIndicator, trailing: 0))
+                .ignoresSafeArea()
         }
-
-        /// Gives the gadget's view controllers (its navigation stacks) a phone's side margins.
-        final class Controller: UIHostingController<ReactView> {
-            override func viewDidLayoutSubviews() {
-                super.viewDidLayoutSubviews()
-                Self.setMargins(self)
-            }
-
-            static func setMargins(_ controller: UIViewController) {
-                for child in controller.children {
-                    child.viewRespectsSystemMinimumLayoutMargins = true
-                    if child.isViewLoaded, child.view.directionalLayoutMargins.leading < MiniPhone.sideMargin {
-                        child.view.directionalLayoutMargins.leading = MiniPhone.sideMargin
-                        child.view.directionalLayoutMargins.trailing = MiniPhone.sideMargin
-                    }
-                    setMargins(child)
-                }
-            }
-        }
-
-        func updateUIViewController(_ controller: Controller, context: Context) {}
     }
 
     struct StatusBar: View {
