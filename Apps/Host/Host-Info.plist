@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<!-- at.gadg:// links: multiplayer invites from gadg.at/join pages (at.gadg://join/<id>#<ticket>)
-	     and widgets (at.gadg://open/<id>). -->
+	     widgets (at.gadg://open/<id>), and gadg.at pages of public gadgets (at.gadg://gadget/<did>/<rkey>). -->
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

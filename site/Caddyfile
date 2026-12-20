@@ -14,16 +14,20 @@
 	# The handle @gadg.at: the gadg.at atproto account's DID (it also publishes the at.gadg.* lexicons).
 	header /.well-known/atproto-did Content-Type text/plain
 
-	# Share links (/<did>/<space key>/<rkey>) get the fallback page; the URL stays as it is.
-	@share path_regexp ^/did:
+	# Public gadget links (/<did>/<rkey>, two segments) get the gadget's page; share links
+	# (/<did>/<space key>/<rkey>, three) get the fallback page. The URL stays as it is.
+	@gadget path_regexp ^/did:[^/]+/[^/]+/?$
+	rewrite @gadget /gadget.html
+	@share path_regexp ^/did:[^/]+/[^/]+/[^/]+
 	rewrite @share /share.html
 
 	# Multiplayer invites (/join/<gadget id>#<ticket>): the ticket stays in the fragment.
 	@join path_regexp ^/join/[A-Za-z0-9._-]+$
 	rewrite @join /join.html
 
-	# The privacy policy and support pages, at /privacy and /support (App Store Connect links them).
-	@pages path /privacy /support
+	# The privacy policy and support pages, at /privacy and /support (App Store Connect links
+	# them), and the public gadgets, at /gadgets.
+	@pages path /privacy /support /gadgets
 	rewrite @pages {path}.html
 
 	file_server

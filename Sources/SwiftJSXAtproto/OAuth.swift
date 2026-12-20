@@ -61,15 +61,26 @@ public struct OAuthClient: Sendable {
         gadgatPublishScopes[collection]
     }
 
-    /// Every scope gadg.at may ask for: what its client metadata lists.
-    public static var gadgatMetadataScope: String {
-        ([gadgatBaseScope] + gadgatPublishScopes.keys.sorted().map { gadgatPublishScopes[$0]! }).joined(separator: " ")
+    /// Publishing gadgets for everyone: `at.gadg.gadget` records in the user's public repo
+    /// (`Gadgets.publishPublicly`). Asked for only once the user first makes a gadget
+    /// public (a step-up), so signing in never asks to write publicly.
+    public static let gadgatPublicGadgetScope = "repo:at.gadg.gadget?action=create&action=update&action=delete"
+
+    /// Whether a granted scope string lets the user publish gadgets for everyone.
+    public static func scopeCoversPublicGadgets(_ granted: String) -> Bool {
+        granted.split(separator: " ").contains { $0 == gadgatPublicGadgetScope }
     }
 
-    /// The base scopes plus the public writes granted to gadgets (a step-up asks for these).
-    public static func gadgatScope(publishing collections: Set<String> = []) -> String {
+    /// Every scope gadg.at may ask for: what its client metadata lists.
+    public static var gadgatMetadataScope: String {
+        ([gadgatBaseScope] + gadgatPublishScopes.keys.sorted().map { gadgatPublishScopes[$0]! } + [gadgatPublicGadgetScope]).joined(separator: " ")
+    }
+
+    /// The base scopes plus the public writes granted to gadgets, and publishing gadgets
+    /// publicly (a step-up asks for these).
+    public static func gadgatScope(publishing collections: Set<String> = [], publicGadgets: Bool = false) -> String {
         let extra = Set(collections.compactMap(publishScope(for:)))
-        return ([gadgatBaseScope] + extra.sorted()).joined(separator: " ")
+        return ([gadgatBaseScope] + extra.sorted() + (publicGadgets ? [gadgatPublicGadgetScope] : [])).joined(separator: " ")
     }
 
     @available(*, deprecated, renamed: "gadgatBaseScope")
@@ -77,9 +88,9 @@ public struct OAuthClient: Sendable {
 
     /// gadg.at's client, as published at https://gadg.at/oauth/client-metadata.json,
     /// asking for the base scopes plus `publishing`'s.
-    public static func gadgat(resolver: IdentityResolver = IdentityResolver(), publishing: Set<String> = []) -> OAuthClient {
+    public static func gadgat(resolver: IdentityResolver = IdentityResolver(), publishing: Set<String> = [], publicGadgets: Bool = false) -> OAuthClient {
         OAuthClient(clientID: "https://gadg.at/oauth/client-metadata.json", redirectURI: "at.gadg:/oauth/callback",
-                    scope: gadgatScope(publishing: publishing), resolver: resolver)
+                    scope: gadgatScope(publishing: publishing, publicGadgets: publicGadgets), resolver: resolver)
     }
 
     /// A loopback client (`http://localhost?…`), which needs no hosted metadata: for

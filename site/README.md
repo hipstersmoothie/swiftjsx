@@ -1,7 +1,16 @@
 # gadg.at: the static site
 
-Everything gadg.at serves: static files, none of which say anything about anyone's gadgets.
-No app logic runs there.
+Everything gadg.at serves: static files. No app logic runs there and it keeps no data.
+
+The public gadget pages (`/gadgets` and `/<did>/<rkey>`) list what people chose to share with
+**everyone**, but the site still has no server and no copy of any of it: the visitor's browser
+asks the relay which accounts have public `at.gadg.gadget` records, then reads them (and their
+pictures) straight from each author's own PDS. Gadgets shared with people or groups live in
+spaces, which the relay doesn't list and these pages can't read.
+
+**Deploy the public gadget pages together with the app version that can publish and open
+public gadgets** (the association file below sends `/<did>/<rkey>` links to the app; an older
+app can't open them).
 
 Served from `public/` by Caddy (`Caddyfile`, `Dockerfile`) on Railway.
 
@@ -10,8 +19,11 @@ Served from `public/` by Caddy (`Caddyfile`, `Dockerfile`) on Railway.
 | `https://gadg.at/oauth/client-metadata.json` | `public/oauth/client-metadata.json` | The app's atproto OAuth client id. Every PDS fetches it when someone logs in. |
 | `https://gadg.at/.well-known/apple-app-site-association` | `public/.well-known/apple-app-site-association` | Universal links: share links open the app. |
 | `https://gadg.at/did:…/<group>/<record key>` | `public/share.html` (a rewrite, not a redirect) | A share link opened without the app: "open this on an iPhone with gadg.at". It never shows anything about the gadget. |
+| `https://gadg.at/did:…/<record key>` | `public/gadget.html` (a rewrite) | A **public** gadget's page: the record `at://<did>/at.gadg.gadget/<rkey>` read from the author's PDS by the browser (`com.atproto.repo.getRecord`): picture, name, author, what it can do, Open in gadg.at (`at.gadg://gadget/<did>/<rkey>`, since Safari keeps same-site taps on gadg.at links in the browser), the App Store, Report. Checks the blocklist. |
+| `https://gadg.at/gadgets` | `public/gadgets.html` (a rewrite) | Browse public gadgets, newest first, with search. The browser asks the relay (`com.atproto.sync.listReposByCollection?collection=at.gadg.gadget` on relay1.us-east.bsky.network, falling back to lightrail.microcosm.blue) which accounts have one, then lists each account's records from its PDS (at most 1000 accounts, 50 gadgets each), drops what's on the blocklist, and names authors through Bluesky's public AppView. Cached in the tab's sessionStorage for 5 minutes. On localhost only, `?repos=<did>,<did>&plc=<url>` skips the relay and uses a local PLC (the dev network). |
+| `https://gadg.at/gadgets.js`, `gadgets.css`, `fredoka.woff2` | `public/…` | What the two public gadget pages share: reading and checking records, the look, and the Fredoka font (the home page keeps its own inlined copy, so it stays one file). |
 | `https://gadg.at/join/<gadget id>#<ticket>` | `public/join.html` (a rewrite) | A multiplayer invite. With universal links on, the app opens it; otherwise the page's button hands it to `at.gadg://join/<gadget id>#<ticket>`. The ticket stays in the fragment, which browsers never send. |
-| `https://gadg.at/blocklist.json` | `public/blocklist.json` | Gadgets taken down for everyone: record CIDs, source blob CIDs and author DIDs. The app fetches it every few hours (keeping its last copy offline) and won't show, install, update or open what's on it. To take something down, add it here and redeploy. |
+| `https://gadg.at/blocklist.json` | `public/blocklist.json` | Gadgets taken down for everyone: record CIDs, source blob CIDs and author DIDs. The app fetches it every few hours (keeping its last copy offline) and won't show, install, update or open what's on it; the public gadget pages leave it out of the list and show "taken down" on its page. To take something down, add it here and redeploy. |
 | `https://gadg.at/` | `public/index.html` | The marketing page: one self-contained file (styles, scripts and the Fredoka font inlined; it loads nothing else). The phone demo is a web imitation of five gadgets. Further down, one of them (water) is shown everywhere it goes: widgets, Control Center, Siri, the Dynamic Island and the `at.gadg.record` it writes, all sharing one count; keep that record's shape in step with `lexicons/at/gadg/record.json`. |
 | `https://gadg.at/privacy` | `public/privacy.html` (a rewrite) | The privacy policy: what stays on the phone and what goes where (AI providers, the user's PDS, n0's relays, this site). App Store Connect and the app's Settings link it. |
 | `https://gadg.at/support` | `public/support.html` (a rewrite) | Help and the support address (support@gadg.at): AI keys, accounts, deleting data, reporting a gadget. App Store Connect's support URL. |
@@ -22,7 +34,7 @@ Served from `public/` by Caddy (`Caddyfile`, `Dockerfile`) on Railway.
 - **Railway:** project "gadg.at" (`c30c39d0-4552-4f83-9dde-619e9ac7d3d2`) in Andrew's
   personal workspace, service `site`, environment `production`, port 8080. The image is
   `Dockerfile`: Caddy serving `public/` with `Caddyfile`, which sets `application/json` on
-  both JSON files, CORS on the client metadata, and the `/did:` and `/join/` rewrites. No redirects.
+  both JSON files, CORS on the client metadata, and the `/did:`, `/join/`, `/gadgets`, `/privacy` and `/support` rewrites. No redirects.
 - **DNS** (at marque.at): `@` CNAME `6v90vvrv.up.railway.app` (flattened), plus Railway's
   `_railway-verify` TXT.
 - Apple's CDN caches the association file
@@ -47,13 +59,16 @@ curl -sI https://gadg.at/.well-known/apple-app-site-association | grep -iE "^HTT
 curl -sI https://gadg.at/oauth/client-metadata.json | grep -iE "^HTTP|content-type|access-control" # 200, application/json, *
 curl -s https://gadg.at/oauth/client-metadata.json | jq .client_id                               # "https://gadg.at/oauth/client-metadata.json"
 curl -s https://gadg.at/did:plc:abc123/friends/3kxyz | grep -c "shared a gadget"                 # 1
+curl -s https://gadg.at/did:plc:abc123/3kxyz | grep -c "gadgets.js"                               # 1 (a public gadget's page)
+curl -s https://gadg.at/gadgets | grep -c "Public gadgets"                                         # 2 or more
+curl -sI https://gadg.at/gadgets.js | grep -iE "^HTTP|content-type"                               # 200, text/javascript
 curl -s https://gadg.at/join/some.gadget | grep -c "invited to join"                              # 1
 curl -sI https://gadg.at/blocklist.json | grep -iE "^HTTP|content-type"                           # 200, application/json
-curl -s https://gadg.at/.well-known/apple-app-site-association | jq -r '.applinks.details[0].components[]["/"]'  # /did:*/*/* and /join/*
+curl -s https://gadg.at/.well-known/apple-app-site-association | jq -r '.applinks.details[0].components[]["/"]'  # /did:*/*/*, /did:*/* and /join/*
 ```
 
 Anywhere else, the server needs the same three things: `application/json` for both JSON
-files (the association file has no extension), the `/did:` rewrite keeping the URL, and no
+files (the association file has no extension), the `/did:` rewrites keeping the URL (two segments → `gadget.html`, three → `share.html`), and no
 redirects on `https://gadg.at` itself (Apple doesn't follow them).
 
 ## What's in them
@@ -65,7 +80,8 @@ redirects on `https://gadg.at` itself (Apple doesn't follow them).
   Changing the scopes later makes everyone approve again. The scope in
   `public/oauth/client-metadata.json` must match `OAuthClient.gadgatScope` in `Sources/SwiftJSXAtproto/OAuth.swift`.
 - **App ID** in the association file: `PP9G8NL7E7.at.gadg.app` (team ID and the host app's
-  bundle ID). Only `/did:*/*/*` (share links) and `/join/*` (multiplayer invites) paths open the app.
+  bundle ID). Only `/did:*/*/*` (share links), `/did:*/*` (public gadget links; `*` also spans
+  slashes, so it covers share links too) and `/join/*` (multiplayer invites) paths open the app.
 
 ## Optional
 

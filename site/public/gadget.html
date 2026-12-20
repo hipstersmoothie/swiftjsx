@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A gadget · gadg.at</title>
+  <meta name="description" content="A tiny app someone made on their iPhone with gadg.at and shared with everyone.">
+  <meta name="apple-itunes-app" content="app-id=6847933126">
+  <script>
+    // The Smart App Banner's Open hands the app this page's link (a public gadget link).
+    document.querySelector('meta[name="apple-itunes-app"]').content = 'app-id=6847933126, app-argument=' + location.origin + location.pathname
+  </script>
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="A gadget on gadg.at">
+  <meta property="og:image" content="https://gadg.at/og.png">
+  <meta name="theme-color" content="#FDF6E9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1E1A2A" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='3' y='3' width='58' height='58' rx='16' fill='%23FF5C8A' stroke='%2317141F' stroke-width='4'/%3E%3Crect x='13' y='13' width='16' height='16' rx='4.5' fill='%232EC4B6' stroke='%2317141F' stroke-width='3'/%3E%3Crect x='35' y='13' width='16' height='16' rx='4.5' fill='%23FFD23F' stroke='%2317141F' stroke-width='3'/%3E%3Crect x='13' y='35' width='16' height='16' rx='4.5' fill='%23A78BFA' stroke='%2317141F' stroke-width='3'/%3E%3Crect x='35' y='35' width='16' height='16' rx='4.5' fill='rgba(255,255,255,.22)' stroke='%2317141F' stroke-width='2.8' stroke-dasharray='0 6.1' stroke-linecap='round'/%3E%3Cpath d='M43.00 38.40C43.46 41.16 44.84 42.54 47.60 43.00C44.84 43.46 43.46 44.84 43.00 47.60C42.54 44.84 41.16 43.46 38.40 43.00C41.16 42.54 42.54 41.16 43.00 38.40Z' fill='%23FFD23F' stroke='%2317141F' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/fredoka.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/gadgets.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="nav">
+      <a class="logo" href="/" aria-label="gadg.at home">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="16" fill="#FF5C8A" stroke="#17141F" stroke-width="4"/><rect x="13" y="13" width="16" height="16" rx="4.5" fill="#2EC4B6" stroke="#17141F" stroke-width="3"/><rect x="35" y="13" width="16" height="16" rx="4.5" fill="#FFD23F" stroke="#17141F" stroke-width="3"/><rect x="13" y="35" width="16" height="16" rx="4.5" fill="#A78BFA" stroke="#17141F" stroke-width="3"/><rect x="35" y="35" width="16" height="16" rx="4.5" fill="rgba(255,255,255,.22)" stroke="#17141F" stroke-width="2.8" stroke-dasharray="0 6.1" stroke-linecap="round"/><path d="M43.00 38.40C43.46 41.16 44.84 42.54 47.60 43.00C44.84 43.46 43.46 44.84 43.00 47.60C42.54 44.84 41.16 43.46 38.40 43.00C41.16 42.54 42.54 41.16 43.00 38.40Z" fill="#FFD23F" stroke="#17141F" stroke-width="1.6" stroke-linejoin="round"/></svg>
+        gadg.at
+      </a>
+      <a class="pill" href="/gadgets">More gadgets</a>
+    </header>
+
+    <main id="main" aria-busy="true">
+      <div class="gadget" id="gadget" hidden>
+        <div id="shot"></div>
+        <div>
+          <div class="title">
+            <div class="icon" id="icon" aria-hidden="true"></div>
+            <h1 class="display" id="name"></h1>
+          </div>
+          <div class="meta" id="meta"></div>
+          <p class="desc" id="desc" hidden></p>
+          <div class="actions">
+            <a class="pill big go" id="open" href="#"><i></i>Open in gadg.at</a>
+          </div>
+          <p class="get">Open this page on an iPhone or iPad with gadg.at to get it. No gadg.at yet? <a href="https://apps.apple.com/app/id6847933126">Get it free on the App Store</a>.</p>
+          <section class="can sticker">
+            <h2>It can</h2>
+            <ul id="can"></ul>
+            <small>The app shows this again before you install it, and again whenever an update asks for something new.</small>
+          </section>
+          <div class="small-links">
+            <a href="/gadgets">← All public gadgets</a>
+            <a id="report" href="mailto:support@gadg.at">Report this gadget</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="note sticker" id="loading">
+        <h2 class="display">Finding it…</h2>
+        <p>Reading it from its author’s account.</p>
+      </div>
+      <div class="note sticker" id="missing" hidden>
+        <h2 class="display" id="missing-title">This gadget isn’t here</h2>
+        <p id="missing-text">Its author may have taken it down, or the link isn’t quite right.</p>
+        <a class="pill big" href="/gadgets">Browse public gadgets</a>
+      </div>
+    </main>
+
+    <footer>
+      <span>© 2026 gadg.at · <a href="/">Home</a> · <a href="/gadgets">Public gadgets</a> · <a href="/privacy">Privacy</a> · <a href="/support">Support</a></span>
+      <span>Your browser reads this gadget from its author’s own account; gadg.at keeps no copy.</span>
+    </footer>
+  </div>
+
+  <script type="module">
+    import { abilities, authorName, blocked, blocklist, color, el, getGadget, initial, isDID, isRkey, profiles, shot, when } from '/gadgets.js'
+
+    const $ = id => document.getElementById(id)
+    const [did, rkey] = location.pathname.split('/').filter(Boolean).map(decodeURIComponent)
+
+    function missing(title, text) {
+      $('loading').hidden = true
+      $('missing').hidden = false
+      if (title) $('missing-title').textContent = title
+      if (text) $('missing-text').textContent = text
+      $('main').setAttribute('aria-busy', 'false')
+    }
+
+    async function show() {
+      if (!isDID(did || '') || !isRkey(rkey || '')) return missing(null, 'That link isn’t a gadget link.')
+      let g
+      try { g = await getGadget(did, rkey) }
+      catch (e) {
+        console.error(e)
+        return e.status === 400 || e.status === 404
+          ? missing()
+          : missing('Couldn’t reach its author’s account', 'The gadget lives in its author’s own account, and that didn’t answer this time. Try again in a bit.')
+      }
+      if (!g) return missing()
+      const list = await blocklist().catch(() => null)
+      if (list && blocked(list, g)) return missing('This gadget was taken down', 'gadg.at took it down for everyone.')
+
+      const p = (await profiles([did])).get(did)
+      const author = authorName(did, p)
+      document.title = `${g.name} · gadg.at`
+      document.querySelector('meta[name="description"]').content = g.description || `${g.name}: a gadget by ${author} on gadg.at.`
+
+      $('shot').replaceWith(shot(g, { eager: true }))
+      const c = color(g.icon.color)
+      $('icon').style.setProperty('--c', c.css)
+      if (c.dark) $('icon').style.color = '#fff'
+      $('icon').textContent = initial(g.name)
+      $('name').textContent = g.name
+      const profile = p?.handle ? `https://bsky.app/profile/${p.handle}` : `https://bsky.app/profile/${did}`
+      $('meta').append(
+        'by ', el('a', { href: profile, rel: 'noopener' }, author),
+        ...(p?.name && p?.handle ? [el('span', {}, `@${p.handle}`)] : []),
+        ...(g.version ? ['·', el('span', {}, `v${g.version}`)] : []),
+        ...(g.createdAt ? ['·', el('span', {}, when(g.createdAt))] : []),
+        ...(g.remix ? [el('span', { class: 'remix' }, '✦ A remix')] : []))
+      if (g.description) { $('desc').textContent = g.description; $('desc').hidden = false }
+      $('can').replaceChildren(...abilities(g).map(([emoji, text]) => el('li', {}, el('b', { 'aria-hidden': 'true' }, emoji), el('span', {}, text))))
+
+      // Safari keeps a tap on a gadg.at link to gadg.at in the browser (universal links only
+      // open the app from elsewhere), so the button uses the app's own scheme.
+      $('open').href = `at.gadg://gadget/${did}/${rkey}`
+      const link = `https://gadg.at/${did}/${rkey}`
+      const mail = new URL('mailto:support@gadg.at')
+      mail.searchParams.set('subject', `Report: ${g.name}`)
+      mail.searchParams.set('body', `Gadget: ${link}\n\nWhat's wrong with it:\n`)
+      $('report').href = mail.href.replace(/\+/g, '%20')
+
+      $('loading').hidden = true
+      $('gadget').hidden = false
+      $('main').setAttribute('aria-busy', 'false')
+    }
+    show()
+  </script>
+</body>
+</html>

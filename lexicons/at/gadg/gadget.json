@@ -5,7 +5,7 @@
     "main": {
       "type": "record",
       "key": "tid",
-      "description": "A published gadget (a mini-app): its manifest fields and its source. Only ever written into an at.gadg.space, never to the public repo. The record's CID pins a version.",
+      "description": "A published gadget (a mini-app): its manifest fields and its source. Shared with chosen people: written into an at.gadg.space. Public: written to the author's public repo, where anyone may install it and gadg.at lists it. The record's CID pins a version.",
       "record": {
         "type": "object",
         "required": ["id", "name", "version", "sdkVersion", "main", "source", "createdAt"],
@@ -27,7 +27,7 @@
           "forkedFrom": { "type": "ref", "ref": "#spaceRecordRef" },
           "data": { "type": "unknown", "description": "The gadget's own record types: name -> a lexicon object def (manifest.json's `data`)." },
           "lexicons": { "type": "unknown", "description": "Existing lexicons it uses: NSID -> \"read\", \"write\" (private, in its data space) or \"publish\" (public; the installing user grants it)." },
-          "dataSpace": { "type": "string", "maxLength": 1000, "description": "An at:space/<author>/at.gadg.data/<key> URI: the group data space members' copies sync with, when it's shared with its data." },
+          "dataSpace": { "type": "string", "maxLength": 1000, "description": "An at:space/<author>/at.gadg.data/<key> URI: the group data space members' copies sync with, when it's shared with its data. Never set on a public gadget." },
           "createdAt": { "type": "string", "format": "datetime" }
         }
       }
@@ -70,7 +70,7 @@
     },
     "spaceRecordRef": {
       "type": "object",
-      "description": "A version of a record in a space: its at:space/... URI and CID.",
+      "description": "A version of a gadget record: its at:space/... URI (shared) or at:// URI (public), and its CID.",
       "required": ["uri", "cid"],
       "properties": {
         "uri": { "type": "string", "maxLength": 1000 },

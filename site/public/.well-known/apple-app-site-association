@@ -9,6 +9,10 @@
             "comment": "A gadget share link: /<author DID>/<space key>/<record key>"
           },
           {
+            "/": "/did:*/*",
+            "comment": "A public gadget link: /<author DID>/<record key> (* also spans slashes, so this covers share links too)"
+          },
+          {
             "/": "/join/*",
             "comment": "A multiplayer room invite: /join/<gadget id>#<ticket>"
           }

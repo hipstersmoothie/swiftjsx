@@ -18,7 +18,7 @@ open Host.xcodeproj                   # set your team to run on a device
   the first time each is opened, then from the on-disk build cache).
   - Tapping one grows it out of its icon or card (a zoom transition) into its splash, its
     glyph on its color, until it runs. Over it, a bar: Close, its name, and ⋯ (Edit or Remix,
-    Publish…, Share Link, Like, Report). Swiping down also closes it, ending its runtime.
+    Share…, Share Link, Like, Report). Swiping down also closes it, ending its runtime.
     Long-press in the library for the same, Delete, and a preview of its screen.
   - **Full screen:** ⋯ → Full Screen takes the bar and the status bar away, leaving a small
     button beside the Dynamic Island: a tap leaves full screen, holding it shows Close and
@@ -58,9 +58,20 @@ Everything except the SwiftUI lives in `SwiftJSXHost` and `SwiftJSXAgent`, cover
 The account button signs in with an atproto handle (the browser sheet is the user's PDS),
 through the client metadata at `https://gadg.at/oauth/client-metadata.json`. Then:
 
-- **Publish…** (long-press one of your gadgets): pick a group, add people by handle; they
-  get a notice and the gadget shows under **Shared with You**. The share link
-  (`https://gadg.at/<did>/<group>/<rkey>`) lets anyone else ask for access.
+- **Share…** (long-press one of your gadgets; `ShareSheet.swift`): first where it's shared
+  now (each with its link, and Stop Sharing), then one place to share it next, and one
+  button. Sharing again where it already is updates it at the same link.
+  - **Everyone:** an `at.gadg.gadget` record in the user's public repo, listed on
+    gadg.at/gadgets. Link `https://gadg.at/<did>/<rkey>`; anyone can install it, signed in or
+    not, and each copy keeps its own data. The first time asks to sign in again for
+    `repo:at.gadg.gadget` (`OAuthClient.gadgatPublicGadgetScope`), so plain sign-in never
+    asks to write publicly.
+  - **People I Choose:** one of the user's lists (a space, "Friends"); add people by handle
+    (checked as they're added) or from who they follow. They get a notice and the gadget
+    shows under **Shared with You**. The link (`https://gadg.at/<did>/<list>/<rkey>`) lets
+    anyone else ask to be added.
+  - **An atmosphere group** they're in that has gadg.at set up.
+  - The picture is a fresh copy run with no data; the last one is reused.
 - **Account:** requests to let in, who's in each group, sign out.
 - **Gadget data** syncs to a space per gadget in your PDS once you're signed in (before
   that it stays on the phone, and moves up on sign-in). Publishing with **Share its data
@@ -80,6 +91,17 @@ xcrun simctl launch booted at.gadg.app $ARGS --atproto-login alice.test hunter2-
 xcrun simctl launch --terminate-running-process booted at.gadg.app $ARGS --atproto-login carol.test hunter2-carol.test --request-access <link>
 xcrun simctl launch --terminate-running-process booted at.gadg.app $ARGS --atproto-login alice.test hunter2-alice.test --approve-requests --account
 xcrun simctl launch --terminate-running-process booted at.gadg.app $ARGS --atproto-login bob.test2 hunter2-bob.test2 --install-shared
+```
+
+Public gadgets: `--publish-public todos` publishes one for everyone (signing in again for the
+scope) and reads it back with no account; without `--atproto-login`, `--open-link <url>` and
+`--install-link <url>` run signed out. (In zsh, `$ARGS` doesn't split: write the flags out.)
+The share sheet's UI test (`HostUITests/PublishUITests.swift`) shares with a person on a list,
+then with everyone, then stops sharing with everyone:
+
+```sh
+TEST_RUNNER_GADGAT_DEV_NETWORK=http://127.0.0.1:2585 xcodebuild test -project Host.xcodeproj -scheme Host \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -only-testing:HostUITests/PublishUITests
 ```
 
 **Atmosphere groups:** with `node demo-groups.mjs http://127.0.0.1:2585` run on the dev network, alice.test

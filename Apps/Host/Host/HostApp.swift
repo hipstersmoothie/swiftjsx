@@ -532,7 +532,8 @@ final class Library {
         }
         guard let link = GadgetLink(url: url) else { return }
         gadgetSheet = .link(link)
-        if !account.isSignedIn { showAccount = true }
+        // Anyone can install a public gadget; a shared one needs the account it was shared with.
+        if !account.isSignedIn && !link.isPublic { showAccount = true }
     }
 
     func installed(_ app: MiniApp) {
