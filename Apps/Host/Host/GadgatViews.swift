@@ -135,7 +135,7 @@ struct AccountView: View {
             }
             ForEach(account.requests) { request in
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("\(account.name(request.author)) wants to see “\(request.space.skey)”").font(.subheadline)
+                    Text("\(account.name(request.author)) wants to be on “\(request.space.skey.capitalized)”").font(.subheadline)
                     if let message = request.message { Text(message).font(.footnote).foregroundStyle(.secondary) }
                     HStack {
                         Button("Let In") { Task { await account.approve(request) } }.buttonStyle(.borderedProminent)
@@ -151,20 +151,20 @@ struct AccountView: View {
         }
         Section {
             if account.audiences.isEmpty {
-                Text("Publish a gadget to start one.").foregroundStyle(.secondary)
+                Text("Share a gadget with people to start a list.").foregroundStyle(.secondary)
             }
             ForEach(account.audiences, id: \.self) { audience in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(audience.skey).font(.subheadline.bold())
+                    Text(audience.skey.capitalized).font(.subheadline.bold())
                     let people = account.members[audience] ?? []
                     Text(people.isEmpty ? "Only you" : people.map(account.name).joined(separator: ", "))
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
         } header: {
-            Text("Who sees your gadgets")
+            Text("Your lists")
         } footer: {
-            Text("Everyone in a group sees every gadget you publish to it. Gadgets and their data are stored in your account, not encrypted: whoever runs your account's server could read them.")
+            Text("Everyone on a list gets every gadget you share with it. Gadgets and their data are stored in your account, not encrypted: whoever runs your account's server could read them. Gadgets you share with everyone are public.")
         }
         if let error = account.error {
             Section { Text(error).foregroundStyle(.red).font(.footnote) }
@@ -172,221 +172,6 @@ struct AccountView: View {
         Section {
             Button("Sign Out", role: .destructive) { Task { await account.logout() } }
         }
-    }
-}
-
-// MARK: Publish
-
-struct PublishView: View {
-    let app: MiniApp
-    @Bindable var account: GadgatAccount
-    let storage: HostStorage
-    /// Take the picture as soon as the sheet opens (automation).
-    var takePicture = false
-    /// An atmosphere group to publish to, chosen already (an app made for it).
-    var group: AtmosphereGroup?
-    /// Where it goes: "" for people (an audience), or an atmosphere group's DID.
-    @State private var destination = ""
-    @State private var shot = PreviewShot()
-    @State private var showShot = false
-    private var preview: Data? { includePreview ? shot.picture : nil }
-    @Environment(\.dismiss) private var dismiss
-    @State private var audience = "Friends"
-    @State private var people = ""
-    @State private var message = ""
-    @State private var includePreview = false
-    @State private var shareData = false
-    @State private var working = false
-    @State private var result: (link: GadgetLink, undelivered: [String])?
-    @State private var error: String?
-
-    /// The groups it can go to: those with gadg.at set up.
-    private var groups: [AtmosphereGroup] { account.groups.filter { account.groupHasGadgets[$0.did] == true } }
-    private var chosenGroup: AtmosphereGroup? { groups.first { $0.did == destination } }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                if let result {
-                    Section {
-                        Label("Published", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                        ShareLink(item: result.link.url) { Label("Share Link", systemImage: "square.and.arrow.up") }
-                        Text(result.link.url.absoluteString).font(.footnote.monospaced()).textSelection(.enabled)
-                    } footer: {
-                        if let chosenGroup {
-                            Text("Everyone in \(chosenGroup.name) finds it on the group's page, and the link works for them.")
-                        } else {
-                            Text("The link only works for people in “\(audience)”. Anyone else who opens it can ask you to let them in.")
-                        }
-                    }
-                    if !result.undelivered.isEmpty {
-                        Section {
-                            Text("\(result.undelivered.joined(separator: ", ")) haven't used gadg.at yet, so they didn't get a notice. They're in; send them the link.")
-                                .font(.footnote)
-                        }
-                    }
-                } else {
-                    form
-                }
-            }
-            .onAppear {
-                if takePicture { showShot = true }
-                if let group, destination.isEmpty { destination = group.did }
-            }
-            // Its own sheet: the gadget's navigation mustn't mix with this one's.
-            .sheet(isPresented: $showShot, onDismiss: { shot.stop(); if shot.picture != nil { includePreview = true } }) {
-                PreviewShotView(shot: shot, app: app, storage: storage)
-            }
-            .navigationTitle("Publish \(app.manifest.name)")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(result == nil ? "Cancel" : "Done") { dismiss() } }
-                if result == nil {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Publish", action: publish).disabled(working || (chosenGroup == nil && audience.trimmingCharacters(in: .whitespaces).isEmpty))
-                    }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder private var form: some View {
-        if !groups.isEmpty || group != nil {
-            Section {
-                Picker("Publish to", selection: $destination) {
-                    Text("People I Choose").tag("")
-                    ForEach(groups) { Text($0.name).tag($0.did) }
-                    if let group, !groups.contains(where: { $0.did == group.did }) { Text(group.name).tag(group.did) }
-                }
-            } footer: {
-                if let chosenGroup {
-                    Text("Everyone in \(chosenGroup.name) can install it, and only them: it's kept in the group's own space.")
-                }
-            }
-        }
-        if chosenGroup == nil {
-            peopleSections
-        }
-        pictureAndData
-    }
-
-    @ViewBuilder private var peopleSections: some View {
-        Section {
-            TextField("Group", text: $audience)
-            if !account.audiences.isEmpty {
-                Picker("Existing", selection: $audience) {
-                    ForEach(account.audiences, id: \.self) { Text($0.skey).tag($0.skey) }
-                    if !account.audiences.map(\.skey).contains(audience) { Text("New: \(audience)").tag(audience) }
-                }
-            }
-        } header: {
-            Text("Publish to")
-        } footer: {
-            Text("Everyone in the group sees every gadget in it.")
-        }
-        Section {
-            TextField("friend.bsky.social, other.bsky.social", text: $people, axis: .vertical)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            NavigationLink("Choose from People You Follow") { FollowPicker(account: account, people: $people) }
-            TextField("Message (optional)", text: $message, axis: .vertical)
-        } header: {
-            Text("Add people")
-        }
-    }
-
-    @ViewBuilder private var pictureAndData: some View {
-        Section {
-            if let picture = shot.picture, let image = UIImage(data: picture) {
-                Toggle("Include the picture", isOn: $includePreview)
-                Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 300).frame(maxWidth: .infinity)
-                    .clipShape(RoundedRectangle(cornerRadius: 12)).opacity(includePreview ? 1 : 0.4)
-            } else {
-                Button("Add a Picture", systemImage: "camera") { showShot = true }
-                if let failed = shot.failed { Text(failed).font(.footnote).foregroundStyle(.secondary) }
-            }
-        } footer: {
-            Text("Taken from a fresh copy of \(app.manifest.name), with none of your data in it.")
-        }
-        if GadgetSheet.keepsData(app.manifest) {
-            Section {
-                Toggle("Share its data with the group", isOn: $shareData)
-            } footer: {
-                Text(shareData
-                     ? "Everyone in the group sees and edits the same \(app.manifest.name) data, and what you have now moves into the group's storage."
-                     : "Each person keeps their own \(app.manifest.name) data.")
-            }
-        }
-        Section {
-            let access = app.manifest.permissions.map(\.rawValue) + app.manifest.network
-            LabeledContent("Asks for", value: access.isEmpty ? "Nothing" : access.joined(separator: ", "))
-            if working { ProgressView() }
-            if let error { Text(error).foregroundStyle(.red).font(.footnote) }
-        }
-    }
-
-    private func publish() {
-        working = true
-        error = nil
-        Task {
-            defer { working = false }
-            do {
-                if let chosenGroup {
-                    let link = try await account.publish(app, to: chosenGroup, preview: includePreview ? preview : nil, shareData: shareData)
-                    result = (link, [])
-                    return
-                }
-                let handles = people.split(whereSeparator: { ", \n".contains($0) }).map(String.init)
-                result = try await account.publish(app, audienceName: audience, people: handles, message: message.isEmpty ? nil : message,
-                                                   preview: includePreview ? preview : nil, shareData: shareData)
-            } catch {
-                self.error = "\(error)"
-            }
-        }
-    }
-}
-
-/// Picks people from the accounts the user follows; the choice is the handles in `people`.
-struct FollowPicker: View {
-    @Bindable var account: GadgatAccount
-    @Binding var people: String
-    @State private var search = ""
-
-    private var chosen: [String] { people.split(whereSeparator: { ", \n".contains($0) }).map { $0.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "@")) } }
-
-    var body: some View {
-        List {
-            if let follows = account.follows {
-                if follows.isEmpty { Text("No one to show.").foregroundStyle(.secondary) }
-                ForEach(follows.filter(matches)) { person in
-                    Button { toggle(person) } label: {
-                        HStack {
-                            VStack(alignment: .leading) {
-                                Text(person.displayName ?? person.handle).foregroundStyle(.primary)
-                                Text("@\(person.handle)").font(.footnote).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            if chosen.contains(person.handle.lowercased()) { Image(systemName: "checkmark").foregroundStyle(.tint) }
-                        }
-                    }
-                }
-            } else {
-                ProgressView()
-            }
-        }
-        .searchable(text: $search)
-        .navigationTitle("People You Follow")
-        .task { await account.loadFollows() }
-    }
-
-    private func matches(_ person: Follows.Person) -> Bool {
-        search.isEmpty || person.handle.localizedCaseInsensitiveContains(search) || (person.displayName ?? "").localizedCaseInsensitiveContains(search)
-    }
-
-    private func toggle(_ person: Follows.Person) {
-        var list = chosen
-        if let i = list.firstIndex(of: person.handle.lowercased()) { list.remove(at: i) } else { list.append(person.handle) }
-        people = list.joined(separator: ", ")
     }
 }
 
@@ -425,7 +210,8 @@ struct PreviewShotView: View {
 final class PreviewShot {
     static let size = CGSize(width: 240, height: 440)
     private(set) var running: RunningMiniApp?
-    private(set) var picture: Data?
+    /// The picture (the user can drop it, or reuse the last one saved next to the package).
+    var picture: Data?
     private(set) var failed: String?
     private(set) var capturing = false
     private var folder: URL?
@@ -497,7 +283,7 @@ struct GadgetSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                if !account.isSignedIn {
+                if !account.isSignedIn && !isPublic {
                     Section { Text("Sign in to open gadgets shared with you.") }
                 } else if let state {
                     switch state {
@@ -516,13 +302,20 @@ struct GadgetSheet: View {
         }
     }
 
+    private var isPublic: Bool {
+        switch subject {
+        case .link(let link): link.isPublic
+        case .gadget(let gadget): gadget.link.isPublic
+        }
+    }
+
     private func load() async {
         switch subject {
         case .gadget(let gadget): state = .gadget(gadget)
         case .link(let link):
             do { state = try await account.lookup(link) } catch { self.error = "\(error)" }
         }
-        if case .gadget(let gadget)? = state, let data = await account.gadgets?.preview(gadget) { preview = UIImage(data: data) }
+        if case .gadget(let gadget)? = state, let data = await account.preview(gadget) { preview = UIImage(data: data) }
     }
 
     @ViewBuilder private func details(_ gadget: RemoteGadget) -> some View {
@@ -534,6 +327,9 @@ struct GadgetSheet: View {
                 VStack(alignment: .leading) {
                     Text(manifest.name).font(.headline)
                     Text("by \(account.name(gadget.link.repo)) · v\(manifest.version)").font(.footnote).foregroundStyle(.secondary)
+                    if gadget.link.isPublic {
+                        Label("Public on gadg.at", systemImage: "globe").font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             }
             if let description = manifest.description { Text(description) }
@@ -566,10 +362,11 @@ struct GadgetSheet: View {
                 Label("Show “\(activity.title)” on the Lock Screen while it's going on", systemImage: "platter.filled.top.iphone")
             }
             if let space = gadget.dataSpace {
-                Label("Share its data with everyone in “\(gadget.link.audience)”", systemImage: "person.2")
+                Label("Share its data with everyone on “\(gadget.link.audience.capitalized)”", systemImage: "person.2")
                     .help(space.description)
             } else if Self.keepsData(manifest) {
-                Label("Keep its data in your account's private storage", systemImage: "externaldrive.badge.person.crop")
+                Label(account.isSignedIn ? "Keep its data in your account's private storage" : "Keep its data on this phone (and in your account once you sign in)",
+                      systemImage: "externaldrive.badge.person.crop")
             }
             ForEach(manifest.lexicons.keys.sorted(), id: \.self) { nsid in
                 switch manifest.lexicons[nsid]! {
@@ -603,7 +400,7 @@ struct GadgetSheet: View {
             if link.isInGroup {
                 Text("\(account.name(link.repo)) made this gadget for a group you're not in. Members of the group can install it; joining happens in the group's own app.")
             } else {
-                Text("\(account.name(link.did)) shared a gadget with the group “\(link.audience)”, and you're not in it yet.")
+                Text("\(account.name(link.did)) shared a gadget with the people on their “\(link.audience.capitalized)” list, and you're not on it yet.")
             }
             if link.isInGroup {
                 EmptyView()

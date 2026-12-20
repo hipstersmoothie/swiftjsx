@@ -32,7 +32,7 @@ extension Gadgets {
     public func recordInstall(_ gadget: RemoteGadget) async throws {
         let library = try await spaces.create(type: DataSync.spaceType, skey: Gadgat.librarySkey, policy: Spaces.memberPolicy())
         try await spaces.putRecord(library, collection: Gadgat.installCollection, rkey: Self.installKey(gadget.link), record: [
-            "$type": Gadgat.installCollection, "gadget": gadget.link.uri.description, "cid": gadget.cid,
+            "$type": Gadgat.installCollection, "gadget": gadget.link.recordURI, "cid": gadget.cid,
             "name": String(gadget.manifest.name.prefix(100)), "installedAt": ISO8601DateFormatter().string(from: Date()),
         ])
     }
@@ -50,9 +50,9 @@ extension Gadgets {
         catch let error as XRPCError where error.status == 400 || error.status == 404 { return [] }
         return records.compactMap { record in
             guard let object = try? JSONSerialization.jsonObject(with: record.value) as? [String: Any],
-                  let uri = (object["gadget"] as? String).flatMap(SpaceRecordURI.init), uri.collection == Gadgat.gadgetCollection,
+                  let link = (object["gadget"] as? String).flatMap(GadgetLink.init(uri:)),
                   let cid = object["cid"] as? String else { return nil }
-            return InstallRecord(link: GadgetLink(uri), cid: cid, name: object["name"] as? String ?? "",
+            return InstallRecord(link: link, cid: cid, name: object["name"] as? String ?? "",
                                  installedAt: object["installedAt"] as? String)
         }
     }
@@ -62,7 +62,9 @@ extension Gadgets {
     /// Tells the author the user likes their gadget. Returns the notice's key, for `unlike`.
     @discardableResult
     public func like(_ gadget: GadgetLink) async throws -> String {
-        try await notify(gadget.did, .like, space: gadget.space, gadget: gadget, message: nil)
+        // A like names the audience it's in; a public gadget has none (yet).
+        guard !gadget.isPublic else { throw GadgetError.notFound(gadget) }
+        return try await notify(gadget.did, .like, space: gadget.space, gadget: gadget, message: nil)
     }
 
     public func unlike(_ gadget: GadgetLink, key: String) async throws {

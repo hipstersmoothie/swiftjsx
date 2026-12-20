@@ -14,8 +14,12 @@ struct GadgetMeta: Codable, Equatable {
     var authorHandle: String?
     /// Its source blob's CID, checked against gadg.at's blocklist with the version.
     var sourceCID: String?
-    /// Where the user published it (one link per audience; republishing keeps the link).
+    /// Where the user published it (one link per audience, group or "everyone";
+    /// republishing keeps the link).
     var published: [GadgetVersion] = []
+
+    /// Its public version (for everyone, listed on gadg.at), if it has one.
+    var publicVersion: GadgetVersion? { published.first { $0.link?.isPublic == true } }
 
     /// A picture of the gadget run fresh (empty storage, so none of the author's data),
     /// taken in the publish sheet. Published only if they choose to.
@@ -111,8 +115,15 @@ final class GadgatAccount {
         didSet { UserDefaults.standard.set(publishGrants, forKey: "gadgat.publishGrants") }
     }
 
+    /// Whether the user has made a gadget public: the sign-in then asks to write
+    /// `at.gadg.gadget` records publicly too (a step-up the first time).
+    private(set) var publishesGadgets: Bool {
+        didSet { UserDefaults.standard.set(publishesGadgets, forKey: "gadgat.publishesGadgets") }
+    }
+
     init(storage: HostStorage) {
         self.storage = storage
+        publishesGadgets = UserDefaults.standard.bool(forKey: "gadgat.publishesGadgets")
         publishGrants = UserDefaults.standard.dictionary(forKey: "gadgat.publishGrants") as? [String: [String]] ?? [:]
         dismissed = Set(UserDefaults.standard.stringArray(forKey: "gadgat.dismissed") ?? [])
         blocked = Set(UserDefaults.standard.stringArray(forKey: "gadgat.blocked") ?? [])
@@ -146,12 +157,21 @@ final class GadgatAccount {
         return !collections.allSatisfy { DataSync.scope(scope, allowsPublishing: $0) }
     }
 
+    /// Whether publishing for everyone needs the user to sign in again first (their
+    /// session predates it). Turns the scope on for the next sign-in.
+    func publicPublishingNeedsSignIn() async -> Bool {
+        publishesGadgets = true
+        guard let session = gadgets?.spaces.account as? OAuthSession else { return false }
+        return !OAuthClient.scopeCoversPublicGadgets(await session.state.scope)
+    }
+
     var resolver: IdentityResolver { dev?.resolver ?? IdentityResolver() }
     var client: OAuthClient {
         let publishing = grantedCollections
-        guard let dev else { return .gadgat(resolver: resolver, publishing: publishing) }
-        guard dev.browser else { return .loopback(scope: OAuthClient.gadgatScope(publishing: publishing), resolver: resolver) }
-        var client = OAuthClient.gadgat(resolver: resolver, publishing: publishing)
+        let publicGadgets = publishesGadgets
+        guard let dev else { return .gadgat(resolver: resolver, publishing: publishing, publicGadgets: publicGadgets) }
+        guard dev.browser else { return .loopback(scope: OAuthClient.gadgatScope(publishing: publishing, publicGadgets: publicGadgets), resolver: resolver) }
+        var client = OAuthClient.gadgat(resolver: resolver, publishing: publishing, publicGadgets: publicGadgets)
         client.allowHTTP = true  // the local PDS
         return client
     }
@@ -200,15 +220,21 @@ final class GadgatAccount {
     /// Signs in through the system's web sign-in sheet (also a step-up: signing in again
     /// asks for the scopes of any new publish grants).
     func signIn(_ handle: String, webAuth: WebAuthenticationSession) async throws {
+        if let dev, !dev.browser, let devPassword { return try await devLogin(handle, password: devPassword) }
         let pending = try await startLogin(handle)
         let callback = try await webAuth.authenticate(using: pending.authorizationURL, callback: .customScheme("at.gadg"),
                                                       preferredBrowserSession: nil, additionalHeaderFields: [:])
         try await finishLogin(pending, callback: callback)
     }
 
+    /// The dev network's password for the signed-in test account: signing in again (a
+    /// step-up) goes through the helper too, as there's no browser.
+    private var devPassword: String?
+
     /// On the dev network: the helper signs in and consents in place of a browser.
     func devLogin(_ handle: String, password: String) async throws {
         guard let dev else { return }
+        devPassword = password
         let pending = try await startLogin(handle)
         var request = URLRequest(url: dev.base.appendingPathComponent("authorize"))
         request.httpMethod = "POST"
@@ -260,7 +286,8 @@ final class GadgatAccount {
 
     /// Re-reads audiences, the inbox, what's shared and updates (there's no push for spaces).
     func refresh() async {
-        guard let gadgets, !refreshing else { return }
+        guard !refreshing else { return }
+        guard let gadgets else { return await refreshPublicUpdates() }
         refreshing = true
         defer { refreshing = false }
         await loadBlocklist()
@@ -274,13 +301,13 @@ final class GadgatAccount {
             }
             let installed = installedVersions()
             let installedIDs = Set(installed.keys)
-            shared = await gadgets.sharedWithMe(notices, known: installed.values.compactMap { $0.link?.space })
-                .filter { !installedIDs.contains($0.installID) && !hidden.contains($0.link.uri.description) && !blocked.contains($0.link.repo) && !blocklist.blocks($0) }
+            shared = await gadgets.sharedWithMe(notices, known: installed.values.compactMap(\.link).filter { !$0.isPublic }.map(\.space))
+                .filter { !installedIDs.contains($0.installID) && !hidden.contains($0.link.recordURI) && !blocked.contains($0.link.repo) && !blocklist.blocks($0) }
             likes = Gadgets.likes(notices)
             // What this account installed on another phone, not here yet.
             if let records = try? await gadgets.installs() {
                 for record in records where !installedIDs.contains(RemoteGadget.installID(record.link))
-                    && !shared.contains(where: { $0.link == record.link }) && !hidden.contains(record.link.uri.description) {
+                    && !shared.contains(where: { $0.link == record.link }) && !hidden.contains(record.link.recordURI) {
                     if let gadget = try? await gadgets.fetch(record.link), !blocklist.blocks(gadget), !blocked.contains(gadget.link.repo) {
                         shared.append(gadget)
                     }
@@ -301,6 +328,19 @@ final class GadgatAccount {
         } catch {
             self.error = "\(error)"
         }
+    }
+
+    /// Signed out: newer versions of installed public gadgets (anyone can read those).
+    private func refreshPublicUpdates() async {
+        refreshing = true
+        defer { refreshing = false }
+        await loadBlocklist()
+        let gadgets = PublicGadgets(resolver: resolver)
+        var updates: [String: RemoteGadget] = [:]
+        for (id, version) in installedVersions() where version.link?.isPublic == true {
+            if let newer = try? await gadgets.update(for: version), !blocklist.blocks(newer) { updates[id] = newer }
+        }
+        self.updates = updates
     }
 
     /// Who the user follows on Bluesky, for the share picker (none on the dev network).
@@ -356,9 +396,34 @@ final class GadgatAccount {
         return (link, undelivered.map(name))
     }
 
+    /// Publishes `app` for everyone: public in the user's repo, listed on gadg.at. Republishing
+    /// keeps the link. Call `publicPublishingNeedsSignIn` first.
+    func publishPublicly(_ app: MiniApp, preview: Data?) async throws -> GadgetLink {
+        guard let gadgets else { throw URLError(.userAuthenticationRequired) }
+        var meta = GadgetMeta.load(storage, app.id)
+        let previous = meta.publicVersion
+        let (link, version) = try await gadgets.publishPublicly(app, replacing: previous?.link?.rkey, preview: preview, forkedFrom: forkedFrom(app))
+        meta.published.removeAll { $0.link?.isPublic == true }
+        meta.published.append(version)
+        try meta.save(storage, app.id)
+        return link
+    }
+
+    /// Takes one of the user's published versions down (people who installed it keep
+    /// their copy; they just stop getting updates).
+    func unpublish(_ app: MiniApp, _ version: GadgetVersion) async throws {
+        guard let gadgets, let link = version.link else { throw URLError(.userAuthenticationRequired) }
+        do { try await gadgets.unpublish(link) }
+        catch let error as XRPCError where error.status == 404 {}  // already gone
+        var meta = GadgetMeta.load(storage, app.id)
+        meta.published.removeAll { $0.uri == version.uri }
+        try meta.save(storage, app.id)
+        if link.isInGroup { await refreshGroups() }
+    }
+
     /// The version a remix came from: its manifest's `forkedFrom` names an installed gadget.
     private func forkedFrom(_ app: MiniApp) -> GadgetVersion? {
-        guard let uri = app.manifest.forkedFrom, let link = SpaceRecordURI(uri).map(GadgetLink.init) else { return nil }
+        guard let uri = app.manifest.forkedFrom, let link = GadgetLink(uri: uri) else { return nil }
         return GadgetMeta.load(storage, RemoteGadget.installID(link)).installedFrom
     }
 
@@ -393,7 +458,7 @@ final class GadgatAccount {
 
     /// Takes a shared gadget out of "Shared with You" on this phone.
     func hide(_ gadget: RemoteGadget) {
-        hidden.insert(gadget.link.uri.description)
+        hidden.insert(gadget.link.recordURI)
         shared.removeAll { $0.link == gadget.link }
     }
 
@@ -404,12 +469,12 @@ final class GadgatAccount {
         GadgetMeta.load(storage, app.id).installedFrom?.link
     }
 
-    func isLiked(_ link: GadgetLink) -> Bool { liked[link.uri.description] != nil }
+    func isLiked(_ link: GadgetLink) -> Bool { liked[link.recordURI] != nil }
 
     /// Likes or unlikes someone's gadget (a notice only its author reads).
     func toggleLike(_ link: GadgetLink) async {
         guard let gadgets else { return }
-        let key = link.uri.description
+        let key = link.recordURI
         do {
             if let notice = liked[key] {
                 liked[key] = nil
@@ -598,6 +663,14 @@ final class GadgatAccount {
     }
 
     func lookup(_ link: GadgetLink) async throws -> LinkState {
+        if link.isPublic {
+            // Anyone can read a public gadget, signed in or not.
+            await loadBlocklist()
+            let gadget = try await PublicGadgets(resolver: resolver).fetch(link)
+            if blocklist.blocks(gadget) || blocked.contains(gadget.link.repo) { throw GadgetError.takenDown }
+            if handles[link.did] == nil { handles[link.did] = await resolver.verifiedHandle(link.did) }
+            return .gadget(gadget)
+        }
         guard let gadgets else { throw URLError(.userAuthenticationRequired) }
         do {
             let gadget = try await gadgets.fetch(link)
@@ -608,6 +681,12 @@ final class GadgatAccount {
         }
     }
 
+    /// A gadget's picture, before it's installed (a public one's, signed in or not).
+    func preview(_ gadget: RemoteGadget) async -> Data? {
+        if let gadgets { return await gadgets.preview(gadget) }
+        return gadget.link.isPublic ? await PublicGadgets(resolver: resolver).preview(gadget) : nil
+    }
+
     func requestAccess(_ link: GadgetLink, message: String?) async throws {
         try await gadgets?.requestAccess(link, message: message)
     }
@@ -615,10 +694,12 @@ final class GadgatAccount {
     /// Downloads, checks and saves the gadget (pinned to this version). Its storage is kept
     /// across updates: the install id comes from the link, which doesn't change.
     func install(_ remote: RemoteGadget) async throws -> MiniApp {
-        guard let gadgets else { throw URLError(.userAuthenticationRequired) }
+        guard gadgets != nil || remote.link.isPublic else { throw URLError(.userAuthenticationRequired) }
         await loadBlocklist()
         guard !blocklist.blocks(remote) else { throw GadgetError.takenDown }
-        let (app, _) = try await gadgets.download(remote)
+        let app: MiniApp
+        if let gadgets { app = try await gadgets.download(remote).app }
+        else { app = try await PublicGadgets(resolver: resolver).download(remote).app }
         let problems = app.manifest.problems().filter { !$0.hasPrefix("permissions:") }
         guard problems.isEmpty else { throw GadgetError.badRecord(problems.joined(separator: "; ")) }
         try storage.install(app)
@@ -633,7 +714,7 @@ final class GadgatAccount {
         shared.removeAll { $0.installID == app.id }
         updates[app.id] = nil
         // Remembered in the account, so the user's other phones offer it too.
-        Task { try? await gadgets.recordInstall(remote) }
+        if let gadgets { Task { try? await gadgets.recordInstall(remote) } }
         return app
     }
 }

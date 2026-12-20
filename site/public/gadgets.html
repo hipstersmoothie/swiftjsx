@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Public gadgets · gadg.at</title>
+  <meta name="description" content="Tiny apps people made on their iPhones with gadg.at and shared with everyone. Browse them, then get one in a tap.">
+  <meta name="apple-itunes-app" content="app-id=6847933126">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://gadg.at/gadgets">
+  <meta property="og:title" content="Public gadgets · gadg.at">
+  <meta property="og:description" content="Tiny apps people made on their iPhones and shared with everyone.">
+  <meta property="og:image" content="https://gadg.at/og.png">
+  <meta name="theme-color" content="#FDF6E9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1E1A2A" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='3' y='3' width='58' height='58' rx='16' fill='%23FF5C8A' stroke='%2317141F' stroke-width='4'/%3E%3Crect x='13' y='13' width='16' height='16' rx='4.5' fill='%232EC4B6' stroke='%2317141F' stroke-width='3'/%3E%3Crect x='35' y='13' width='16' height='16' rx='4.5' fill='%23FFD23F' stroke='%2317141F' stroke-width='3'/%3E%3Crect x='13' y='35' width='16' height='16' rx='4.5' fill='%23A78BFA' stroke='%2317141F' stroke-width='3'/%3E%3Crect x='35' y='35' width='16' height='16' rx='4.5' fill='rgba(255,255,255,.22)' stroke='%2317141F' stroke-width='2.8' stroke-dasharray='0 6.1' stroke-linecap='round'/%3E%3Cpath d='M43.00 38.40C43.46 41.16 44.84 42.54 47.60 43.00C44.84 43.46 43.46 44.84 43.00 47.60C42.54 44.84 41.16 43.46 38.40 43.00C41.16 42.54 42.54 41.16 43.00 38.40Z' fill='%23FFD23F' stroke='%2317141F' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/fredoka.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/gadgets.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="nav">
+      <a class="logo" href="/" aria-label="gadg.at home">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="16" fill="#FF5C8A" stroke="#17141F" stroke-width="4"/><rect x="13" y="13" width="16" height="16" rx="4.5" fill="#2EC4B6" stroke="#17141F" stroke-width="3"/><rect x="35" y="13" width="16" height="16" rx="4.5" fill="#FFD23F" stroke="#17141F" stroke-width="3"/><rect x="13" y="35" width="16" height="16" rx="4.5" fill="#A78BFA" stroke="#17141F" stroke-width="3"/><rect x="35" y="35" width="16" height="16" rx="4.5" fill="rgba(255,255,255,.22)" stroke="#17141F" stroke-width="2.8" stroke-dasharray="0 6.1" stroke-linecap="round"/><path d="M43.00 38.40C43.46 41.16 44.84 42.54 47.60 43.00C44.84 43.46 43.46 44.84 43.00 47.60C42.54 44.84 41.16 43.46 38.40 43.00C41.16 42.54 42.54 41.16 43.00 38.40Z" fill="#FFD23F" stroke="#17141F" stroke-width="1.6" stroke-linejoin="round"/></svg>
+        gadg.at
+      </a>
+      <a class="pill" href="https://apps.apple.com/app/id6847933126"><i></i>Get it on the App Store</a>
+    </header>
+
+    <main>
+      <div class="head">
+        <span class="eyebrow">✦ Made by people, for everyone</span>
+        <h1 class="display">Public gadgets</h1>
+        <p>Tiny apps people made on their iPhones with gadg.at and shared with everyone. Open one on your iPhone to get it, or remix it into your own.</p>
+      </div>
+
+      <div class="tools">
+        <label class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+          <input id="q" type="search" placeholder="Search gadgets and people" autocomplete="off" aria-label="Search gadgets and people">
+        </label>
+        <span class="status" id="status" role="status" aria-live="polite">Loading…</span>
+      </div>
+
+      <div class="grid" id="grid" aria-busy="true"></div>
+
+      <div class="note sticker" id="empty" hidden>
+        <h2 class="display">No public gadgets yet</h2>
+        <p>Make one in gadg.at, then choose <b>Everyone</b> when you share it. It shows up here for anyone to find.</p>
+        <a class="pill big" href="https://apps.apple.com/app/id6847933126"><i></i>Get gadg.at on the App Store</a>
+      </div>
+      <div class="note sticker" id="nomatch" hidden>
+        <h2 class="display">Nothing matches</h2>
+        <p id="nomatch-text"></p>
+      </div>
+      <div class="note sticker" id="failed" hidden>
+        <h2 class="display">Couldn’t reach the network</h2>
+        <p>The list of gadgets comes straight from the atproto network, and it didn’t answer this time.</p>
+        <button class="pill big" id="retry" type="button">Try Again</button>
+      </div>
+    </main>
+
+    <footer>
+      <span>© 2026 gadg.at · <a href="/">Home</a> · <a href="/privacy">Privacy</a> · <a href="/support">Support</a></span>
+      <span>Your browser reads these from each author’s own account; gadg.at keeps no copy. Spot something that shouldn’t be here? Report it from its page.</span>
+    </footer>
+  </div>
+
+  <script type="module">
+    import { allGadgets, authorName, el, shot } from '/gadgets.js'
+
+    const $ = id => document.getElementById(id)
+    const grid = $('grid'), status = $('status'), q = $('q')
+    let data = null
+
+    function skeletons() {
+      grid.replaceChildren(...Array.from({ length: 8 }, () =>
+        el('div', { class: 'card sticker skeleton', 'aria-hidden': 'true' },
+          el('div', { class: 'shot' }),
+          el('div', { class: 'body' }, el('div', { class: 'bar w' }), el('div', { class: 'bar' })))))
+    }
+
+    function card(g) {
+      const p = data.people[g.did]
+      return el('a', { class: 'card sticker', href: g.link },
+        shot(g),
+        el('div', { class: 'body' },
+          el('h2', {}, g.name),
+          g.description && el('p', {}, g.description),
+          el('div', { class: 'by' },
+            el('i', { class: 'avatar', style: p?.avatar ? { backgroundImage: `url("${encodeURI(p.avatar)}")` } : {}, 'aria-hidden': 'true' }),
+            el('span', {}, authorName(g.did, p)))))
+    }
+
+    function render() {
+      if (!data) return
+      const words = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean)
+      const shown = data.gadgets.filter(g => {
+        const p = data.people[g.did] || {}
+        const text = [g.name, g.description, p.name, p.handle].filter(Boolean).join(' ').toLowerCase()
+        return words.every(w => text.includes(w))
+      })
+      grid.replaceChildren(...shown.map(card))
+      grid.setAttribute('aria-busy', 'false')
+      const n = data.gadgets.length
+      $('empty').hidden = n > 0
+      $('nomatch').hidden = n === 0 || shown.length > 0
+      $('nomatch-text').textContent = `No gadget or person matches “${q.value.trim()}”.`
+      status.textContent = n === 0 ? '' : words.length ? `${shown.length} of ${n}` : `${n} gadget${n === 1 ? '' : 's'}`
+    }
+
+    async function load(fresh) {
+      $('failed').hidden = true
+      skeletons()
+      try {
+        data = await allGadgets({ fresh, progress: text => { status.textContent = text } })
+        render()
+      } catch (e) {
+        console.error(e)
+        grid.replaceChildren()
+        status.textContent = ''
+        $('failed').hidden = false
+      }
+    }
+
+    q.value = new URLSearchParams(location.search).get('q') || ''
+    q.addEventListener('input', () => {
+      render()
+      const url = new URL(location.href)
+      if (q.value.trim()) url.searchParams.set('q', q.value.trim()); else url.searchParams.delete('q')
+      history.replaceState(null, '', url)
+    })
+    $('retry').addEventListener('click', () => load(true))
+    load(false)
+  </script>
+</body>
+</html>

@@ -310,7 +310,7 @@ struct GadgetActions: View {
     var body: some View {
         Button(isMine ? "Edit" : "Remix", systemImage: "wand.and.stars") { after { library.edit(app) } }
         if isMine {
-            Button("Publish…", systemImage: "person.2") {
+            Button("Share…", systemImage: "paperplane") {
                 after {
                     if library.account.isSignedIn { library.publishing = app } else { library.showAccount = true }
                 }
@@ -318,9 +318,12 @@ struct GadgetActions: View {
         }
         if isInstalled, let link = library.account.link(of: app) {
             ShareLink(item: link.url) { Label("Share Link", systemImage: "square.and.arrow.up") }
-            let liked = library.account.isLiked(link)
-            Button(liked ? "Unlike" : "Like", systemImage: liked ? "heart.slash" : "heart") {
-                Task { await library.account.toggleLike(link) }
+            // A like is a notice in the author's inbox about a list's gadget; public ones have none.
+            if !link.isPublic, library.account.isSignedIn {
+                let liked = library.account.isLiked(link)
+                Button(liked ? "Unlike" : "Like", systemImage: liked ? "heart.slash" : "heart") {
+                    Task { await library.account.toggleLike(link) }
+                }
             }
             Button("Report…", systemImage: "exclamationmark.bubble") { openURL(Report.mail(name: app.manifest.name, url: link.url)) }
         }

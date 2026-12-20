@@ -12,9 +12,11 @@ import SwiftJSXHost
         #expect(link.uri.description == "at:space/did:plc:abc123/at.gadg.space/friends/did:plc:abc123/at.gadg.gadget/3lb2xyz")
         #expect(GadgetVersion(uri: link.uri.description, cid: "bafy").link == link)
         for bad in ["http://gadg.at/did:plc:a/b/c", "https://evil.example/did:plc:a/b/c", "https://gadg.at/alice/b/c",
-                    "https://gadg.at/did:plc:a/b", "https://gadg.at/did:plc:a/b/c/d"] {
+                    "https://gadg.at/did:plc:a", "https://gadg.at/did:plc:a/b/c/d"] {
             #expect(GadgetLink(url: URL(string: bad)!) == nil, "\(bad)")
         }
+        // Two parts are a public gadget now (publicLinksRoundTrip).
+        #expect(GadgetLink(url: URL(string: "https://gadg.at/did:plc:a/b")!)?.isPublic == true)
     }
 
     /// What gadg.at serves must match what the app asks for, or every login fails.
@@ -28,12 +30,55 @@ import SwiftJSXHost
         // Every scope the app asks for, sign-in or step-up, is listed verbatim (the PDS checks that).
         let listed = Set((metadata["scope"] as? String ?? "").split(separator: " ").map(String.init))
         for scope in client.scope.split(separator: " ") { #expect(listed.contains(String(scope)), "\(scope)") }
-        let everything = OAuthClient.gadgatScope(publishing: Set(OAuthClient.gadgatPublishScopes.keys).union(["com.example.other"]))
+        let everything = OAuthClient.gadgatScope(publishing: Set(OAuthClient.gadgatPublishScopes.keys).union(["com.example.other"]), publicGadgets: true)
+        #expect(everything.contains(OAuthClient.gadgatPublicGadgetScope))
+        #expect(!OAuthClient.gadgatBaseScope.contains("repo:at.gadg.gadget"), "signing in never asks to write publicly")
         for scope in everything.split(separator: " ") { #expect(listed.contains(String(scope)), "\(scope)") }
         #expect(metadata["redirect_uris"] as? [String] == [client.redirectURI])
         #expect(metadata["dpop_bound_access_tokens"] as? Bool == true)
         let association = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: site.appendingPathComponent(".well-known/apple-app-site-association"))) as? [String: Any])
         #expect(String(describing: association).contains("PP9G8NL7E7.at.gadg.app"))
+    }
+
+    @Test func publicLinksRoundTrip() throws {
+        let link = GadgetLink.public(did: "did:plc:abc123", rkey: "3lb2xyz")
+        #expect(link.isPublic && !link.isInGroup)
+        #expect(link.url.absoluteString == "https://gadg.at/did:plc:abc123/3lb2xyz")
+        #expect(link.recordURI == "at://did:plc:abc123/at.gadg.gadget/3lb2xyz")
+        #expect(GadgetLink(url: link.url) == link)
+        #expect(GadgetLink(uri: link.recordURI) == link)
+        #expect(GadgetVersion(uri: link.recordURI, cid: "bafy").link == link)
+        // gadg.at's page hands the app this, since Safari keeps gadg.at links in the browser.
+        #expect(GadgetLink(url: URL(string: "at.gadg://gadget/did:plc:abc123/3lb2xyz")!) == link)
+        // Shared links still parse as before, and aren't public.
+        let shared = try #require(GadgetLink(url: URL(string: "https://gadg.at/did:plc:abc123/friends/3lb2xyz")!))
+        #expect(!shared.isPublic && shared.audience == "friends")
+        #expect(GadgetLink(uri: shared.recordURI) == shared)
+        // Not gadgets: another collection, a handle instead of a DID, bad record keys.
+        #expect(GadgetLink(uri: "at://did:plc:abc123/app.bsky.feed.post/3lb2xyz") == nil)
+        #expect(GadgetLink(url: URL(string: "https://gadg.at/alice.test/3lb2xyz")!) == nil)
+        #expect(GadgetLink(url: URL(string: "https://gadg.at/did:plc:abc123/..")!) == nil)
+        #expect(GadgetLink(url: URL(string: "at.gadg://gadget/did:plc:abc123")!) == nil)
+    }
+
+    @Test func publicAndSharedInstallIDsNeverMeet() {
+        let pub = RemoteGadget.installID(.public(did: "did:plc:abc123", rkey: "3lb2xyz"))
+        let shared = RemoteGadget.installID(GadgetLink(did: "did:plc:abc123", audience: "friends", rkey: "3lb2xyz"))
+        #expect(pub == "gadg.abc123.3lb2xyz")
+        #expect(pub != shared)
+        #expect(pub.split(separator: ".").count == 3 && shared.split(separator: ".").count == 4)
+    }
+
+    @Test func aPublicGadgetNeverSharesData() throws {
+        let link = GadgetLink.public(did: "did:plc:abc123", rkey: "3lb2xyz")
+        let record = SpaceRecord(collection: Gadgat.gadgetCollection, rkey: link.rkey, cid: "bafyrecord", value: try JSONSerialization.data(withJSONObject: [
+            "$type": "at.gadg.gadget", "id": "x.y", "name": "Pub", "version": "1.0.0", "sdkVersion": 1, "main": "App.tsx",
+            "source": ["$type": "blob", "ref": ["$link": "bafysource"], "mimeType": "application/json", "size": 10],
+            "dataSpace": "at:space/did:plc:abc123/at.gadg.data/everyone", "createdAt": "2026-12-19T00:00:00Z",
+        ]))
+        let gadget = try RemoteGadget(link: link, record: record)
+        #expect(gadget.dataSpace == nil && gadget.dataTarget == nil)
+        #expect(gadget.version.uri == "at://did:plc:abc123/at.gadg.gadget/3lb2xyz")
     }
 
     @Test func audienceNamesBecomeSpaceKeys() {

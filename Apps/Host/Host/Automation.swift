@@ -35,6 +35,11 @@ import SwiftUI
 /// - `--request-access <link>` asks for access to a gadget link.
 /// - `--approve-requests` lets in everyone who asked.
 /// - `--install-shared` installs everything shared with the user and opens the first.
+/// - `--publish-public <example>` publishes a copy of an example for everyone (signing in
+///   again for the scope), then reads it back as anyone would, with no account.
+/// - `--share-gadget <example>` opens the share sheet on a copy of an example (UI tests drive it).
+/// - `--open-link <url>` opens a gadget link (the install sheet); `--install-link <url>`
+///   installs it. Without `--atproto-login` these run signed out (public gadgets).
 /// - `--account` opens the account screen at the end.
 @MainActor
 enum Automation {
@@ -173,7 +178,8 @@ enum Automation {
         if args.contains("--agent") { await agentRun(values(after: "--agent").joined(separator: " "), library) }
         if args.contains("--agent-eval") { await agentEval(Set(values(after: "--agent-eval")), library) }
         if args.contains("--cycle") { await cycle(Int(values(after: "--cycle").first ?? "") ?? 20, library) }
-        if args.contains(where: { ["--atproto-dev", "--publish", "--request-access", "--approve-requests", "--install-shared"].contains($0) }) {
+        if args.contains(where: { ["--atproto-dev", "--publish", "--request-access", "--approve-requests", "--install-shared",
+                                    "--publish-public", "--share-gadget", "--open-link", "--install-link"].contains($0) }) {
             await gadgat(values(after: "--atproto-dev").first.flatMap(URL.init(string:)), values: values, args: args, library)
         }
         // --opens-full-screen on|off: the setting (gadgets open as a cover, not a sheet).
@@ -507,6 +513,31 @@ enum Automation {
 
     // MARK: gadg.at
 
+    /// `--open-link` and `--install-link`, signed in or not.
+    private static func gadgatLinks(values: (String) -> [String], args: [String], _ library: Library) async throws {
+        let account = library.account
+        if let text = values("--open-link").first, let url = URL(string: text) {
+            library.openLink(url)
+            try? await Task.sleep(for: .seconds(4))
+            saveScreenshot("gadgat-open-link.png")
+            log("gadgat: opened \(text): sheet \(library.gadgetSheet != nil), account \(library.showAccount)")
+        }
+        if let text = values("--install-link").first, let url = URL(string: text), let link = GadgetLink(url: url) {
+            let start = ContinuousClock.now
+            guard case .gadget(let remote) = try await account.lookup(link) else { log("gadgat: \(text) needs access"); return }
+            let app = try await account.install(remote)
+            log("gadgat: installed \(app.manifest.name) (\(app.id)) from \(text) in \(ms(start.duration(to: .now))), signed in: \(account.isSignedIn)")
+            library.gadgetSheet = nil
+            library.reload()
+            if let running = await library.open(app) {
+                _ = await until { running.runtime.lastCommit != nil || running.runtime.error != nil }
+                try? await Task.sleep(for: .seconds(2))
+                log("gadgat: opened \(app.manifest.name), error: \(running.runtime.error ?? "none")")
+                saveScreenshot("gadgat-installed-public.png")
+            }
+        }
+    }
+
     private static func gadgat(_ dev: URL?, values: (String) -> [String], args: [String], _ library: Library) async {
         let account = library.account
         do {
@@ -514,6 +545,13 @@ enum Automation {
             if let dev {
                 try await account.useDevNetwork(dev)
                 let login = values("--atproto-login")
+                if login.isEmpty {
+                    // Signed out: what anyone can do (public gadgets). The Keychain outlives the app.
+                    await account.logout()
+                    log("gadgat: signed out on the dev network")
+                    try await gadgatLinks(values: values, args: args, library)
+                    return
+                }
                 guard login.count == 2 else { log("gadgat: --atproto-login <handle> <password>"); return }
                 try await account.devLogin(login[0], password: login[1])
             } else {
@@ -602,6 +640,40 @@ enum Automation {
                     log("gadgat: public sync.getBlob for the source on \(pds.host ?? "?"): \(status) \(String(decoding: body.prefix(120), as: UTF8.self))\(status == 200 ? "  PRIVACY FAILURE" : "")")
                 }
             }
+            if let name = values("--publish-public").first, let example = library.examples.first(where: { $0.id == "dev.swiftjsx.\(name)" }) {
+                var copy = example
+                copy.manifest.id = "local.\(name)-public"
+                try library.storage.install(copy)
+                library.reload()
+                start = .now
+                if await account.publicPublishingNeedsSignIn(), let handle = account.handle {
+                    let login = values("--atproto-login")
+                    try await account.devLogin(handle, password: login.count == 2 ? login[1] : "")
+                    log("gadgat: signed in again for public gadgets in \(ms(start.duration(to: .now)))")
+                }
+                start = .now
+                let link = try await account.publishPublicly(copy, preview: nil)
+                log("gadgat: published \(copy.manifest.name) for everyone in \(ms(start.duration(to: .now))): \(link.url.absoluteString)")
+                // Again: a new version at the same link.
+                let again = try await account.publishPublicly(copy, preview: nil)
+                log("gadgat: republished at the same link: \(again == link)")
+                // As anyone: no account.
+                let anyone = PublicGadgets(resolver: account.resolver)
+                let remote = try await anyone.fetch(link)
+                let (app, _) = try await anyone.download(remote)
+                log("gadgat: read back signed out: \(remote.manifest.name), \(app.sources.count) files, install id \(remote.installID), version \(remote.version.uri)")
+                let listed = try await anyone.gadgets(by: link.did)
+                log("gadgat: \(listed.count) public gadget(s) by \(account.name(link.did)): \(listed.map(\.manifest.name))")
+            }
+            if let name = values("--share-gadget").first, let example = library.examples.first(where: { $0.id == "dev.swiftjsx.\(name)" }) {
+                var copy = example
+                copy.manifest.id = "local.\(name)-share"
+                if !library.mine.contains(where: { $0.id == copy.id }) { try library.storage.install(copy) }
+                library.reload()
+                library.publishing = library.mine.first { $0.id == copy.id } ?? copy
+                log("gadgat: share sheet for \(copy.manifest.name)")
+            }
+            try await gadgatLinks(values: values, args: args, library)
             if let text = values("--request-access").first, let url = URL(string: text) {
                 library.openLink(url)
                 if case .needsAccess(let link)? = try? await account.lookup(GadgetLink(url: url)!) {
