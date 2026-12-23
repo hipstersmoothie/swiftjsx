@@ -29,6 +29,8 @@ public final class Toolbox {
     nonisolated public static let docsBeforeEditing = 8
     public private(set) var docsThisRequest = 0
     private var editedThisRequest = false
+    /// Whether set_manifest has said that an app with data gets a widget (once is enough).
+    private var suggestedWidget = false
 
     /// Called when the person sends a message.
     public func beginRequest() {
@@ -107,16 +109,17 @@ public final class Toolbox {
             ToolSpec(name: "use_template",
                      description: "Replaces the app's files with a starter template to fill in: \(Templates.all.map { "\($0.name) (\($0.summary))" }.joined(separator: "; ")).",
                      parameters: ["type": "object", "properties": ["name": ["type": "string", "enum": .array(Templates.all.map { .string($0.name) })]], "required": ["name"]]),
-            ToolSpec(name: "check", description: "Every current problem: build errors, all type errors, the runtime error, and warnings from the app's console.",
+            ToolSpec(name: "check", description: "Every current problem: build errors, all type errors, the runtime error, and warnings from the app's console. (Your edits already report this: no need after them.)",
                      parameters: ["type": "object", "properties": [:], "required": []]),
             ToolSpec(name: "view_tree",
                      description: "What the preview shows now, as an outline of views with their text, props and frames.",
                      parameters: ["type": "object", "properties": [:], "required": []]),
             ToolSpec(name: "use_preview",
-                     description: "Uses the preview the way the person would, to try a flow or reproduce what they reported, then returns the view tree: tap a view (a Button, a row, anything with onPress or onTapGesture, or a Text inside one), type into a TextField (replaces its text), set a Toggle, Slider, Stepper or Picker, close a Sheet, or go back a screen. Ids are the #numbers in view_tree. Use it instead of writing test code. It changes the person's real data, as tapping would: take out what you add while trying.",
+                     description: "Uses the preview the way the person would, to try a flow or reproduce what they reported, then returns the view tree: tap a view (a Button, a row, anything with onPress or onTapGesture, or a Text inside one), type into a TextField (replaces its text), set a Toggle, Slider, Stepper or Picker, close a Sheet, or go back a screen. Say which view with label (the words on it) or id (its # in view_tree): don't guess ids. Use it instead of writing test code. It changes the person's real data, as tapping would: take out what you add while trying.",
                      parameters: ["type": "object", "properties": [
                         "action": ["type": "string", "enum": ["tap", "type", "set", "close", "back"]],
-                        "id": ["type": "integer", "description": "The view's # from view_tree (for back: any view on the screen, or leave it out)"],
+                        "label": ["type": "string", "description": "The words on the view: a button's title, a row's text, a field's placeholder or label (a symbol's name if it has no words)"],
+                        "id": ["type": "integer", "description": "Or the view's # from view_tree, when two say the same (back and close need neither)"],
                         "text": ["type": "string", "description": "For type: the field's new text"],
                         "value": ["type": "string", "description": "For set: \"true\"/\"false\" for a Toggle, a number for a Slider or Stepper, a Picker's value"],
                      ], "required": ["action"]]),
@@ -161,6 +164,8 @@ public final class Toolbox {
     public func run(_ calls: [ToolCall]) async -> [ChatMessage] {
         var results: [ChatMessage?] = Array(repeating: nil, count: calls.count)
         var pending: [(index: Int, call: ToolCall, edits: [Edit], note: String)] = []
+        // Edits just reported on, with nothing done since: a check would say it all again.
+        var justReported = false
 
         func flush() async {
             guard !pending.isEmpty else { return }
@@ -175,6 +180,7 @@ public final class Toolbox {
                 results[item.index] = .toolResult(item.call, isLast ? item.note + "\n\n" + summary : item.note + " (results below, with your last edit)")
             }
             pending = []
+            justReported = true
         }
 
         for (index, call) in calls.enumerated() {
@@ -195,6 +201,11 @@ public final class Toolbox {
                 continue
             }
             await flush()
+            if call.name == "check", justReported {
+                results[index] = .toolResult(call, "Your edits' result above is the check: it has every problem there is now.")
+                continue
+            }
+            justReported = justReported && call.name == "docs"
             results[index] = await perform(call, args)
         }
         await flush()
@@ -284,7 +295,13 @@ public final class Toolbox {
             if let unknown = args["permissions"]?.array?.compactMap(\.string).filter({ GuestCapability(rawValue: $0) == nil }), !unknown.isEmpty {
                 return .failure(Message(text: "Unknown permissions: \(unknown.joined(separator: ", ")). Use notifications, location or clipboard."))
             }
-            return .success(([edit], changes.isEmpty ? "Nothing to change." : "Changed the manifest (\(changes.joined(separator: ", ")))."))
+            var next = ""
+            // Said where the data is decided: in the instructions alone, small models forget it.
+            if !suggestedWidget, args["data"]?.object?.isEmpty == false, args["widgets"] == nil, session.app.manifest.widgets.isEmpty {
+                suggestedWidget = true
+                next = " If this is a new app: it keeps data, so once it works, give it a Home Screen widget too (docs \"widgets\": their data drawn, and a button for what they do most)."
+            }
+            return .success(([edit], changes.isEmpty ? "Nothing to change." : "Changed the manifest (\(changes.joined(separator: ", "))).\(next)"))
         case "use_template":
             guard let name = args["name"]?.string, let template = Templates.named(name) else {
                 return .failure(Message(text: "No such template. Templates: \(Templates.all.map(\.name).joined(separator: ", "))"))
@@ -476,8 +493,12 @@ public final class Toolbox {
         guard let first = problems.first else {
             return "\(status). The preview is updated." + contrastNote()
         }
-        let more = problems.count > 1 ? "\n\n(\(problems.count - 1) more problem\(problems.count == 2 ? "" : "s"): fix this one first, or call check to see all.)" : ""
-        return "\(status). The first problem:\n\n\(first)\(more)"
+        if problems.count == 1 { return "\(status):\n\n\(first)" }
+        // The first in full, and the rest in a line each: a file's are fixed in one write. (A
+        // broken import makes dozens: past a few, the first ones are what matters.)
+        let rest = problems.dropFirst().prefix(5).map { "- " + ($0.split(separator: "\n").first.map(String.init) ?? "") }
+        let left = problems.count - 1 - rest.count
+        return "\(status). The first:\n\n\(first)\n\nAnd:\n\(rest.joined(separator: "\n"))" + (left > 0 ? "\n…and \(left) more" : "")
     }
 
     /// Text that's hard to read in the preview, if any.
@@ -544,6 +565,9 @@ public final class Toolbox {
 
     static func hint(for message: String) -> String? {
         let m = message.lowercased()
+        if message.firstMatch(of: /^Type 'string' is not assignable to type '(?:Fill|ColorValue|Color|CanvasStyle)\b/) != nil {
+            return "A color kept in an array, an object or a variable is a plain string unless you say otherwise: type it where it's declared, `const COLORS: ColorValue[] = […]` or `{ color: ColorValue }` (import { type ColorValue } from \"swiftjsx\")."
+        }
         if m.contains("cannot find module") || m.contains("can't resolve") || m.contains("could not resolve") {
             return "Apps can import react, swiftjsx, the preinstalled libraries (zustand, @tanstack/react-query, date-fns, valibot, immer, nanoid, jotai) and their own files by relative path (\"./store\"). Nothing else is installed."
         }

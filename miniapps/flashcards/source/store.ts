@@ -103,6 +103,13 @@ export function useFlashcards<T>(select?: (store: Store) => T): T | Store {
   return select ? select(store) : store;
 }
 
+/** The same outside a component (the widget's buttons). */
+useFlashcards.getState = (): Store => ({
+  decks: decks(collection("deck").items, collection("card").items),
+  streak: streak(collection("streak").get("streak")),
+  ...actions,
+});
+
 export const useDeck = (id: string) => useFlashcards((state) => state.decks.find((d) => d.id === id));
 
 // First launch: the sample decks.

@@ -14,6 +14,10 @@ enum Brand {
     static let purple = Color(hex: 0xA78BFA)
     static let lime = Color(hex: 0xB8E24A)
 
+    /// Links, switches and selections on the page and on cards: the pink, deep enough to read
+    /// as text by day, lighter at night.
+    static let accent = Color(light: 0xCF2A63, dark: 0xFF85A8)
+
     /// The page (`--bg`).
     static let background = Color(light: 0xFDF6E9, dark: 0x1E1A2A)
     /// A sticker's face (`--card`).
@@ -56,6 +60,42 @@ extension Color {
 
     /// White on dark colors, ink on light ones (yellow, lime): what a glyph on it is drawn in.
     var glyph: Color { luminance > 0.42 ? Brand.onColor : .white }
+}
+
+extension Color {
+    /// A manifest color: a color name or "#rrggbb". The names the site uses come in
+    /// gadg.at's own shades.
+    init(manifest name: String) {
+        let named: [String: Color] = [
+            "red": .red, "orange": Brand.orange, "yellow": Brand.yellow, "green": .green, "mint": .mint, "teal": Brand.teal,
+            "cyan": .cyan, "blue": Brand.blue, "indigo": .indigo, "purple": Brand.purple, "pink": Brand.pink, "brown": .brown,
+            "gray": .gray, "black": .black, "lime": Brand.lime,
+        ]
+        if let color = named[name.lowercased()] {
+            self = color
+        } else if name.hasPrefix("#"), name.count == 7, let value = UInt32(name.dropFirst(), radix: 16) {
+            self = Color(hex: value)
+        } else {
+            self = Brand.blue
+        }
+    }
+}
+
+/// Reporting a shared gadget: an email to support@gadg.at with its link (gadg.at's
+/// takedown list is how a report becomes a takedown, site/README.md).
+enum Report {
+    static let address = "support@gadg.at"
+
+    static func mail(name: String, url: URL) -> URL {
+        var parts = URLComponents()
+        parts.scheme = "mailto"
+        parts.path = address
+        parts.queryItems = [
+            URLQueryItem(name: "subject", value: "Report: \(name)"),
+            URLQueryItem(name: "body", value: "Gadget: \(url.absoluteString)\n\nWhat's wrong with it:\n"),
+        ]
+        return parts.url ?? URL(string: "mailto:\(address)")!
+    }
 }
 
 // MARK: The sparkle
@@ -105,7 +145,8 @@ struct BrandMark: View {
                     .overlay(Sparkle().stroke(Brand.onColor, style: StrokeStyle(lineWidth: 22 * s, lineJoin: .round)))
                     .frame(width: 184 * s, height: 184 * s)
                     .offset(x: 588 * s, y: 588 * s)
-                shape.strokeBorder(Brand.onColor, lineWidth: max(1.5, side * 4 / 58))
+                // Like a sticker's: ink by day, cream at night (ink would vanish into the plum).
+                shape.strokeBorder(Brand.ink, lineWidth: max(1.5, side * 4 / 58))
             }
             .frame(width: side, height: side)
         }
@@ -205,8 +246,10 @@ struct PillLabel: View {
             Text(title)
             if trailing, let systemImage { Image(systemName: systemImage) }
         }
-        .font(.system(.headline, design: .rounded, weight: .semibold))
-        .foregroundStyle(color.glyph)
+        .font(.system(.headline, design: .rounded, weight: .bold))
+        // Ink on every color, as on the site (white on the pink is hard to read).
+        .foregroundStyle(color == Brand.card ? Brand.ink : Brand.onColor)
+        .multilineTextAlignment(.center)
         .padding(.horizontal, 22).padding(.vertical, 14)
         .frame(maxWidth: .infinity)
         .sticker(cornerRadius: 999, fill: color, lift: 4)
@@ -242,6 +285,32 @@ struct DotGrid: View {
     }
 }
 
+extension View {
+    /// A system form or list on gadg.at's page: its cards on the dots, rounded type, pink controls.
+    func brandForm() -> some View {
+        scrollContentBackground(.hidden)
+            .background { DotGrid() }
+            .fontDesign(.rounded)
+            .tint(Brand.accent)
+    }
+}
+
+/// Content centered in the space it has, that scrolls when it doesn't fit (large text, small phones).
+struct CenteredScroll<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        GeometryReader { area in
+            ScrollView {
+                content
+                    .frame(maxWidth: .infinity, minHeight: area.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.hidden)
+        }
+    }
+}
+
 /// A section's title in the library: rounded, bold, ink, with something on its right.
 struct SectionTitle<Trailing: View>: View {
     let title: String
@@ -271,4 +340,9 @@ extension SectionTitle {
         self.title = title
         self.trailing = trailing()
     }
+}
+
+/// An error in words for people: the system's own for its (offline, timed out), ours as they describe themselves.
+func readable(_ error: Error) -> String {
+    error is URLError || (error as NSError).domain == NSURLErrorDomain ? error.localizedDescription : "\(error)"
 }

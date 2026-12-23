@@ -37,15 +37,17 @@ final class Editor: Identifiable {
     private(set) var proposedName: String?
     /// What the person might ask for next (the helper's ideas).
     private(set) var ideas: [String] = []
-    /// The title: the app's name, or the helper's while it's still "New App".
+    /// The title: the app's name, or the helper's while it's still the blank one.
     var title: String {
         let name = session.app.manifest.name
-        return name == MiniApp.blank().manifest.name ? (proposedName ?? name) : name
+        return name == MiniApp.blank().manifest.name ? (proposedName ?? "New Gadget") : name
     }
 
     /// The atmosphere group it's being made for, if any: the agent knows, and Save offers
     /// to publish it there.
     let group: AtmosphereGroup?
+    /// Waiting in the message box when it opens, to send or change ("Give it a widget…").
+    @ObservationIgnored var starting: String?
 
     /// The app and conversation as they were opened, to tell whether Close loses anything.
     @ObservationIgnored private let opened: (app: MiniApp, entries: Int, fromDraft: Bool)
@@ -70,9 +72,7 @@ final class Editor: Identifiable {
         messages = [Message(role: .agent, text: agent != nil
             ? (isNew ? (group.map { "What would you like to make for \($0.name)?" } ?? "What would you like to make?")
                      : "What would you like to change in \(app.manifest.name)?")
-            : script.isEmpty
-                ? "To make changes, set up an agent: Account (your picture at the top of the library), then Agent Settings. Without one there are no edits for this app."
-                : "To describe your own app, set up an agent: Account (your picture at the top of the library), then Agent Settings. Until then, these turns are scripted.")]
+            : "Here's how it works. Tap the message below to send it, and watch a tip calculator get made.")]
     }
 
     /// What the agent is told about the group it's making an app for. The group's own words
@@ -228,6 +228,9 @@ final class Editor: Identifiable {
         }
     }
 
+    /// From the demo to the real thing: closes this, and connects an AI.
+    func setUp() { library?.setUpAfterDemo() }
+
     /// Closes without saving: the unsaved edits and conversation go.
     func close() {
         agent?.cancel()
@@ -242,7 +245,7 @@ struct CreateView: View {
     @State private var showDetails = false
     @State private var detail = Detail.problems
     /// How much of the screen the preview takes; the handle under it drags it.
-    @State private var previewShare: CGFloat = 0.5
+    @State private var previewShare: CGFloat = 0.54
     @State private var fullScreen = false
     /// The phone's screen, which the preview is a scaled copy of.
     private var screenSize: CGSize {
@@ -275,6 +278,9 @@ struct CreateView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { composer }
+        .background { DotGrid() }
+        .fontDesign(.rounded)
+        .tint(Brand.accent)
         .sheet(isPresented: $showDetails) { DetailSheet(session: session, title: editor.title, detail: $detail) }
         .sheet(isPresented: $shining) {
             ShineSheet { request in
@@ -298,7 +304,10 @@ struct CreateView: View {
         }
     }
 
-    private var canSave: Bool { session.running != nil && editor.agent?.isRunning != true }
+    private var canSave: Bool { session.running != nil && editor.agent?.isRunning != true && !isBlank }
+
+    /// Still the empty starting point: nothing made yet.
+    private var isBlank: Bool { session.app.sources == MiniApp.blank().sources }
 
     /// Like the top of a conversation in Messages: back on the left, the gadget as the
     /// contact in the middle (its details behind it), and Save on the right.
@@ -316,9 +325,9 @@ struct CreateView: View {
                     Button(editor.agent?.isRunning == true ? "Stop and Discard" : "Discard Changes", role: .destructive) { editor.close() }
                 } message: {
                     Text(editor.agent?.isRunning == true
-                         ? "The agent is still working. Closing stops it, and the changes and conversation are lost."
+                         ? "It's still being built. Closing stops that, and the changes and conversation are lost."
                          : canSave ? "The changes and conversation are lost unless you save."
-                         : "It doesn't build yet, so it can't be saved. Closing loses the changes and conversation.")
+                         : "It isn't working yet, so it can't be saved. Closing loses the changes and conversation.")
                 }
                 Spacer()
                 Button("Save") { editor.save() }
@@ -337,6 +346,8 @@ struct CreateView: View {
         }
         .padding(.horizontal, 14)
         .padding(.bottom, 4)
+        // Three things share one line: bigger text than this runs them into each other.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
     // MARK: Preview
@@ -345,16 +356,16 @@ struct CreateView: View {
     /// so nothing is cut off, and still live to tap. The button opens it full size.
     private func preview(screen: CGSize) -> some View {
         GeometryReader { area in
-            let scale = min(1, (area.size.height - 8) / screen.height, (area.size.width - 24) / screen.width)
+            let scale = min(1, (area.size.height - 12) / screen.height, (area.size.width - 24) / screen.width)
             let corner = 50.0
             ZStack {
                 if let runtime = session.runtime, !fullScreen {
                     MiniPhone.Screen(runtime: runtime)
                         .id(ObjectIdentifier(runtime))
                 } else if session.isBusy {
-                    ProgressView("Building…").controlSize(.large)
+                    ProgressView("Getting it ready…").controlSize(.large)
                 } else if !fullScreen {
-                    ContentUnavailableView("Nothing to show yet", systemImage: "hammer", description: Text("The app appears here once it builds."))
+                    ContentUnavailableView("Nothing to show yet", systemImage: "sparkles", description: Text("Your gadget appears here as soon as it works."))
                 }
             }
             .frame(width: screen.width, height: screen.height)
@@ -364,10 +375,15 @@ struct CreateView: View {
                 Capsule().fill(.primary.opacity(0.85)).frame(width: 140, height: 5).padding(.bottom, 8).allowsHitTesting(false)
             }
             .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(Color(.systemGray4), lineWidth: 1.5 / scale))
+            .overlay(RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(Brand.ink, lineWidth: 2.5 / scale))
+            // The site's phone: outlined in ink, on a hard pink shadow.
+            .background {
+                RoundedRectangle(cornerRadius: corner, style: .continuous).fill(Brand.pink)
+                    .overlay(RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(Brand.ink, lineWidth: 2.5 / scale))
+                    .offset(x: 6 / scale, y: 6 / scale)
+            }
             .scaleEffect(scale)
             .frame(width: screen.width * scale, height: screen.height * scale)
-            .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
             .overlay(alignment: .bottomTrailing) {
                 VStack(spacing: 10) {
                     if session.isBusy && session.runtime != nil { ProgressView() }
@@ -378,7 +394,7 @@ struct CreateView: View {
                             .modifier(BarButton(circle: true))
                     }
                 }
-                .offset(x: 56)
+                .offset(x: 64)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -387,7 +403,7 @@ struct CreateView: View {
     /// The grabber between the preview and the conversation.
     private func handle(height: CGFloat) -> some View {
         Capsule()
-            .fill(Color(.systemGray3))
+            .fill(Brand.ink.opacity(0.25))
             .frame(width: 36, height: 5)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 7)
@@ -424,11 +440,11 @@ struct CreateView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     VStack(spacing: 1) {
-                        Text(editor.agent?.model.name ?? "Scripted demo").fontWeight(.medium)
+                        Text(editor.agent?.model.name ?? "Demo").fontWeight(.medium)
                         Text("Today \(editor.startedAt.formatted(date: .omitted, time: .shortened))")
                     }
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Brand.muted)
                     .padding(.top, 4)
                     .padding(.bottom, 10)
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
@@ -439,7 +455,7 @@ struct CreateView: View {
                     if let agent = editor.agent, !agent.isRunning, agent.usage.total > 0 {
                         Text(usageLine(agent))
                             .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Brand.muted)
                             .frame(maxWidth: .infinity, alignment: .trailing)
                             .padding(.top, 4)
                     }
@@ -489,7 +505,7 @@ struct CreateView: View {
     /// Messages' rhythm: bubbles in a run sit close; a change of speaker gets room.
     private func spacing(before item: ChatItem, after previous: ChatItem?) -> CGFloat {
         guard let previous else { return 0 }
-        if let mine = item.mine, let was = previous.mine { return mine == was ? 2 : 10 }
+        if let mine = item.mine, let was = previous.mine { return mine == was ? 4 : 10 }
         return 8
     }
 
@@ -522,6 +538,11 @@ struct CreateView: View {
                         sent += 1
                         editor.send(retry)
                     }
+                } else if isNew(agent), draft.isEmpty {
+                    ChipRow(chips: Self.starters, symbol: "lightbulb", label: "Idea") { idea in
+                        draft = idea
+                        composing = true
+                    }
                 } else if !agent.isRunning, draft.isEmpty, canShine || !editor.ideas.isEmpty {
                     ChipRow(chips: editor.ideas, symbol: "sparkles", label: "Idea", shine: canShine ? { shining = true } : nil) { idea in draft = idea }
                 }
@@ -530,19 +551,41 @@ struct CreateView: View {
                 scriptedComposer
             }
         }
+        .onAppear {
+            guard let starting = editor.starting, draft.isEmpty else { return }
+            editor.starting = nil
+            draft = starting
+            composing = true
+        }
         .padding(.top, 8)
         .padding(.bottom, 8)
-        .background(.bar)
+        .background {
+            Brand.background.ignoresSafeArea()
+                .overlay(alignment: .top) { Rectangle().fill(Brand.ink.opacity(0.12)).frame(height: 1) }
+        }
     }
 
+    /// Nothing asked for yet.
+    private func isNew(_ agent: Agent) -> Bool { agent.turns.isEmpty && !agent.isRunning && isBlank }
+
+    /// Things to ask for, for someone who doesn't know what to make yet: a tap fills them in.
+    private static let starters = [
+        "A habit tracker with streaks",
+        "Split the bill with friends",
+        "A party game for four people",
+        "Count down the days to my trip",
+        "A quiz to learn Spanish words",
+        "Track when I water my plants",
+        "A workout timer with sounds",
+    ]
+
     /// There's an app to restyle (not the blank one it starts from) and it works.
-    private var canShine: Bool { session.app.sources != MiniApp.blank().sources && session.runtime != nil && session.problems.isEmpty }
+    private var canShine: Bool { !isBlank && session.runtime != nil && session.problems.isEmpty }
 
     private func messageField(_ agent: Agent) -> some View {
         let empty = draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        let isNew = agent.turns.isEmpty && editor.messages.count <= 1
         return HStack(alignment: .bottom, spacing: 0) {
-            TextField(agent.question != nil ? "Your answer" : isNew ? "Describe your app" : "Describe a change",
+            TextField(agent.question != nil ? "Your answer" : isNew(agent) ? "Describe your gadget" : "Describe a change",
                       text: $draft, axis: .vertical)
                 .lineLimit(1...6)
                 .focused($composing)
@@ -571,10 +614,10 @@ struct CreateView: View {
                 // Asking a question, it can be stopped too, until an answer's typed.
                 if agent.isRunning && (agent.question == nil || empty) {
                     Button("Stop", systemImage: "stop.circle.fill") { agent.cancel() }
-                        .foregroundStyle(Color(.systemGray))
+                        .foregroundStyle(Brand.onColor, Brand.yellow)
                 } else {
                     Button("Send", systemImage: "arrow.up.circle.fill") { submit(agent) }
-                        .foregroundStyle(empty ? Color(.systemGray3) : .blue)
+                        .foregroundStyle(empty ? Brand.card : Brand.onColor, empty ? Brand.muted.opacity(0.5) : Brand.pink)
                         .disabled(empty)
                 }
             }
@@ -584,8 +627,8 @@ struct CreateView: View {
             .padding(.bottom, 3)
             .contentTransition(.symbolEffect(.replace))
         }
-        .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 19, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).strokeBorder(Color(.systemGray4), lineWidth: 1))
+        .background(Brand.card, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).strokeBorder(Brand.ink, lineWidth: 2))
         .padding(.horizontal, 12)
     }
 
@@ -612,11 +655,14 @@ struct CreateView: View {
                         .padding(.trailing, 12)
                 }
             } else {
-                Text(editor.script.isEmpty ? "No scripted edits for this app." : "That's the whole script. Save the app to add it to your library.")
+                Text("That's how it goes. Save this one, or connect an AI and make your own.")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.horizontal)
+                    .foregroundStyle(Brand.muted)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 24)
+                Button { editor.setUp() } label: { PillLabel(title: "Make Your Own", systemImage: "sparkles") }
+                    .buttonStyle(.sticker)
+                    .padding(.horizontal, 24)
             }
         }
         .disabled(session.isBusy || editor.isPlaying)
@@ -656,13 +702,15 @@ private struct DetailSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
+        .fontDesign(.rounded)
+        .tint(Brand.accent)
         .presentationDetents([.medium, .large])
     }
 
     private var problems: some View {
         Group {
             if session.problems.isEmpty {
-                ContentUnavailableView("No problems", systemImage: "checkmark.circle", description: Text("It builds, type-checks and runs."))
+                ContentUnavailableView("No problems", systemImage: "checkmark.circle", description: Text("Your gadget works."))
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
@@ -776,9 +824,9 @@ private struct BarButton: ViewModifier {
             .buttonBorderShape(circle ? .circle : .capsule)
             .controlSize(.large)
         if #available(iOS 26, *) {
-            if prominent { sized.buttonStyle(.glassProminent) } else { sized.buttonStyle(.glass) }
+            if prominent { sized.foregroundStyle(Brand.onColor).buttonStyle(.glassProminent).tint(Brand.pink) } else { sized.tint(Brand.ink).buttonStyle(.glass) }
         } else {
-            if prominent { sized.buttonStyle(.borderedProminent) } else { sized.buttonStyle(.bordered) }
+            if prominent { sized.foregroundStyle(Brand.onColor).buttonStyle(.borderedProminent).tint(Brand.pink) } else { sized.tint(Brand.ink).buttonStyle(.bordered) }
         }
     }
 }
@@ -834,7 +882,7 @@ private struct FullScreenPreview: View {
             if let runtime = session.runtime {
                 ReactView(runtime: runtime).id(ObjectIdentifier(runtime))
             } else {
-                ProgressView("Building…")
+                ProgressView("Getting it ready…")
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {

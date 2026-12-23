@@ -12,7 +12,8 @@ extension JSONValue {
         case .null: NSNull()
         case .bool(let b): NSNumber(value: b)
         case .number(let n): NSNumber(value: n)
-        case .string(let s): s
+        case .string(let s):
+            s.hasPrefix(Self.dateMark) ? (try? Self.dateFormat.parse(String(s.dropFirst(Self.dateMark.count)))) ?? s : s
         case .array(let a): a.map(\.propValue)
         case .object(let o): o.mapValues(\.propValue)
         }

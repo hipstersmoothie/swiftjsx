@@ -54,8 +54,12 @@ open Host.xcodeproj                   # set your team to run on a device
 - **First launch:** three pages (make it, use it, share it), then signing in, or Not Now.
   `--welcome <page>` shows them.
 - **Account (your picture once you're signed in):** sign-in, requests, groups, and the
-  agent's settings.
-- **Agent settings (in Account):**
+  AI model.
+- **Connect an AI** (`AgentSetup.swift`): making a gadget without a key opens it. OpenRouter or
+  Claude in a few steps (open the site, paste the key, which a free request checks:
+  `KeyCheck.swift`), another provider, or a scripted demo first (`ScriptStep.demo`).
+  `--setup [provider] [--connected]` shows it, `--demo` plays the demo.
+- **AI Model (in Account):**
   - Providers: OpenRouter (its public model catalog, with prices), Anthropic (the Claude presets), OpenAI, or any OpenAI-compatible server by base URL.
   - Keys go in the Keychain, one per provider.
 - **Create (+):** a conversation like Messages, with the live app as a shrunk phone above it (the corner button opens it full screen). The gadget's name at the top opens Problems / View Tree / Files.
@@ -66,7 +70,7 @@ open Host.xcodeproj                   # set your team to run on a device
   - With a model and key set up, you describe the app and the agent builds it. The chat shows its replies, what it did, the build status after each edit, and choices when it asks you something.
   - Stop cancels the agent; Undo, on the last request's line in the chat (like Undo Send), puts the app back to how it was before it.
   - Under the chat: tokens and cost for this session and for the app.
-  - Without a key, the composer plays the scripted tip splitter (`ScriptStep.tipSplitter`). Turn 3 leaves a type error on purpose, and turn 4 fixes it.
+  - `--demo-agent` plays the scripted tip splitter (`ScriptStep.tipSplitter`), with a type error on purpose in turn 3 that turn 4 fixes; `--new` with it opens the create screen.
   - Save adds the app to the library.
 
 Everything except the SwiftUI lives in `SwiftJSXHost` and `SwiftJSXAgent`, covered by
@@ -164,15 +168,23 @@ the team's wildcard profile).
 ## Widgets
 
 Gadgets' widgets are rendered by the app ahead of time and drawn by the widget extension
-(`Widgets/`, one configurable "Gadget" widget) with no JavaScript; see VISION.md §7. They
+(`Widgets/`, one configurable widget, "Any Gadget") with no JavaScript; see VISION.md §7. They
 meet in the App Group `group.gadgat.app` (`widgets/index.json`, a timeline file per
 widget and size, and `extension.json`, the extension's own memory).
+
+iOS lists kinds of widget, not gadgets, so there's one entry and it asks which gadget as it's
+added (`promptsForUserConfiguration`); people add one for each gadget they want. The list has
+all of the person's gadgets: one that designed no widget shows its icon (`WidgetShelf.Item.tile`,
+`Shared/GadgetTile.swift`), and so does a size none of a gadget's widgets come in. ⋯ > Add Widget
+(`AddWidgetSheet`, or `--add-widget <gadget id>`) shows how.
 
 - Simulator builds always have the App Group (the simulator doesn't check provisioning).
 - Device builds have it once the App IDs do: build with
   `GADGAT_ENTITLEMENTS=Host.entitlements GADGAT_WIDGET_ENTITLEMENTS=Widgets/Widgets.entitlements GADGAT_SHARE_ENTITLEMENTS=Share/Share.entitlements`.
   Until then the widget draws a bundled sample (the Todos widget) with its memory in red.
 - `--widgets` logs how long the timelines took and what the extension reported.
+- `WidgetUITests/testEachWidgetAsksForItsGadget` adds two widgets with a different gadget each
+  (`TEST_RUNNER_GADGAT_WIDGET_GADGET=<name>`).
 - `HostUITests/WidgetUITests` adds the widget to the simulator's Home Screen through
   SpringBoard (`TEST_RUNNER_GADGAT_WIDGET_TEST=1`; it edits the Home Screen), and taps a
   todo's circle in it: the count drops from 3 to 2 about 5 s after the tap, with the app

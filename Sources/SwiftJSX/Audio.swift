@@ -3,13 +3,15 @@ import Foundation
 #if canImport(Speech)
 import Speech
 #endif
+import SwiftJSXNodeAPI
 
 /// Sound for one runtime: effects, notes and files on a pool of voices, one
 /// music track, and the microphone (a live level and pitch, recording, and
 /// speech recognition).
 ///
 /// Sounds follow the silent switch and mix with other apps' audio (an
-/// ambient session) until the microphone is on.
+/// ambient session) until the microphone is on, or one is to go on with the
+/// phone locked (`background: true`).
 @MainActor
 final class AudioDriver {
     /// Why a guest may not load `url` (nil: it may).
@@ -29,7 +31,7 @@ final class AudioDriver {
     private var clips: [String: Clip] = [:]
     private var clipOrder: [String] = []
     private var loading: [String: Task<Clip, Error>] = [:]
-    private var configObserver: NSObjectProtocol?
+    private var observers: [NSObjectProtocol] = []
     private var closed = false
 
     private final class Voice {
@@ -38,6 +40,12 @@ final class AudioDriver {
         var started = Date.distantPast
         /// Stopped on purpose (stop, or taken for a new sound): ends as "stopped".
         var cut = false
+        /// What a looping sound repeats: it starts again after a call or a new route.
+        var loop: AVAudioPCMBuffer?
+        /// Told how the sound ended.
+        var done: ((String) -> Void)?
+        /// Goes on when the phone is locked (`background: true`).
+        var background = false
     }
 
     /// A decoded sound: stereo at `Synth.rate`.
@@ -61,7 +69,8 @@ final class AudioDriver {
         input?.stop()
         input = nil
         engine.stop()
-        if let configObserver { NotificationCenter.default.removeObserver(configObserver) }
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers = []
         for task in loading.values { task.cancel() }
     }
 
@@ -102,6 +111,8 @@ final class AudioDriver {
     private func cut(_ voice: Voice) {
         guard voice.id != nil else { return }
         voice.cut = true
+        voice.loop = nil
+        voice.background = false
         voice.player.stop()
     }
 
@@ -110,7 +121,8 @@ final class AudioDriver {
     }
 
     private func start(id: Int, clip: Clip, options: [String: Any], done: @escaping (String) -> Void) {
-        guard !closed, ensureEngine() else { return done("stopped") }
+        let background = options["background"] as? Bool ?? false
+        guard !closed, ensureEngine(background: background) else { return done("stopped") }
         let pitch = (options["pitch"] as? NSNumber)?.doubleValue ?? 1
         guard let buffer = buffer(clip, pitch: min(max(pitch, 0.25), 4)) else { return done("stopped") }
         let voice = freeVoice()
@@ -118,16 +130,50 @@ final class AudioDriver {
         voice.id = id
         voice.cut = false
         voice.started = Date()
+        voice.background = background
         voice.player.volume = Float((options["volume"] as? NSNumber)?.doubleValue ?? 1)
         voice.player.pan = Float(min(max((options["pan"] as? NSNumber)?.doubleValue ?? 0, -1), 1))
         let loop = options["loop"] as? Bool ?? false
-        let done = UncheckedSendable(done)
-        voice.player.scheduleBuffer(buffer, at: nil, options: loop ? [.loops] : [], completionCallbackType: .dataPlayedBack) { [weak self] _ in
+        voice.loop = loop ? buffer : nil
+        voice.done = done
+        schedule(buffer, on: voice, id: id)
+        // Nothing to play on right now (a call): a loop goes on after it; anything else is over.
+        if !startPlayer(voice.player), !loop { cut(voice) }
+    }
+
+    private func schedule(_ buffer: AVAudioPCMBuffer, on voice: Voice, id: Int) {
+        let done = UncheckedSendable(voice.done)
+        voice.player.scheduleBuffer(buffer, at: nil, options: voice.loop == nil ? [] : [.loops], completionCallbackType: .dataPlayedBack) { [weak self] _ in
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { done.value(self?.ended(id) ?? "stopped") }
+                MainActor.assumeIsolated {
+                    guard let self else { done.value?("stopped"); return }
+                    // A loop that a call or a new route stopped isn't over: `resumeLoops` goes on with it.
+                    if let voice = self.voices.first(where: { $0.id == id }), voice.loop != nil, !voice.cut { return }
+                    done.value?(self.ended(id))
+                }
             }
         }
-        voice.player.play()
+    }
+
+    /// Plays `player`, starting the engine over once if it had stopped underneath.
+    @discardableResult
+    private func startPlayer(_ player: AVAudioPlayerNode) -> Bool {
+        if engine.isRunning, swiftjsx_audio_play(player) { return true }
+        engine.stop()
+        guard ensureEngine() else { return false }
+        resumeLoops(except: player)
+        return swiftjsx_audio_play(player)
+    }
+
+    /// What was looping, again: the engine stopped, and with it every player.
+    private func resumeLoops(except player: AVAudioPlayerNode? = nil) {
+        for voice in voices where voice.player !== player {
+            guard let id = voice.id, let loop = voice.loop else { continue }
+            voice.player.stop()
+            schedule(loop, on: voice, id: id)
+            _ = swiftjsx_audio_play(voice.player)
+        }
+        music?.resume(except: player)
     }
 
     /// How sound `id` ended, freeing its voice.
@@ -135,6 +181,9 @@ final class AudioDriver {
         guard let voice = voices.first(where: { $0.id == id }) else { return "stopped" }
         // A voice taken for a new sound already has the new id.
         voice.id = nil
+        voice.done = nil
+        voice.loop = nil
+        voice.background = false
         defer { voice.cut = false }
         return voice.cut ? "stopped" : "finished"
     }
@@ -160,21 +209,12 @@ final class AudioDriver {
         return buffer
     }
 
+    /// The engine, running. `background`: for a sound that goes on when the phone is locked.
     @discardableResult
-    private func ensureEngine() -> Bool {
+    private func ensureEngine(background: Bool = false) -> Bool {
+        observe()
+        prepareSession(background: background)
         if engine.isRunning { return true }
-        #if os(iOS)
-        if input == nil {
-            try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
-            try? AVAudioSession.sharedInstance().setActive(true)
-        }
-        #endif
-        if configObserver == nil {
-            // A route change (headphones, a call) stops the engine: start it again.
-            configObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.restartAfterChange() }
-            }
-        }
         _ = engine.mainMixerNode
         engine.prepare()
         do {
@@ -186,11 +226,43 @@ final class AudioDriver {
         }
     }
 
+    /// Sounds follow the silent switch and stop when the phone is locked, unless one that's
+    /// playing asked not to (`background: true`: white noise, a meditation). The
+    /// microphone sets its own session.
+    private func prepareSession(background: Bool = false) {
+        #if os(iOS)
+        guard input == nil else { return }
+        let session = AVAudioSession.sharedInstance()
+        let keepsPlaying = background || music?.background == true || voices.contains { $0.id != nil && $0.background }
+        let category: AVAudioSession.Category = keepsPlaying ? .playback : .ambient
+        if session.category != category { try? session.setCategory(category, options: [.mixWithOthers]) }
+        try? session.setActive(true)
+        #endif
+    }
+
+    private func observe() {
+        guard observers.isEmpty else { return }
+        // A route change (headphones) stops the engine: start it again.
+        observers.append(NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.restartAfterChange() }
+        })
+        #if os(iOS)
+        // So does a call or an alarm: go on once it's over.
+        observers.append(NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+            let kind = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init(rawValue:))
+            guard kind == .ended else { return }
+            MainActor.assumeIsolated { self?.restartAfterChange() }
+        })
+        #endif
+    }
+
+    /// Starts the engine again, with what was looping. Sounds that were just playing end.
     private func restartAfterChange() {
         guard !closed else { return }
         for voice in voices { voice.player.stop() }
         if input != nil { installTap() }
-        if engine.isRunning == false { try? engine.start() }
+        guard ensureEngine() else { return }
+        resumeLoops()
     }
 
     /// A sound by source: an effect or ambient name, an http(s) URL (the
@@ -301,25 +373,28 @@ final class AudioDriver {
 
     /// One looping track at a time: a URL (streamed, any length) or a
     /// built-in (an ambient bed, an effect). Fades in over `fade` seconds.
-    func playMusic(_ source: String, volume: Float, loop: Bool, fade: Double) async throws {
+    func playMusic(_ source: String, volume: Float, loop: Bool, fade: Double, background: Bool = false) async throws {
         music?.stop(fade: fade)
         music = nil
         if let url = URL(string: source), ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
             if let refusal = refusal(url) { throw AudioError(message: refusal) }
-            ensureSession()
+            observe()
+            prepareSession(background: background)
             let track = Music.streamed(url, loop: loop)
+            track.background = background
             music = track
             track.fade(to: volume, over: fade)
         } else {
             let clip = try await clip(source)
-            guard ensureEngine(), let buffer = buffer(clip, pitch: 1) else { throw AudioError(message: "Audio isn't available") }
+            guard ensureEngine(background: background), let buffer = buffer(clip, pitch: 1) else { throw AudioError(message: "Audio isn't available") }
             let player = AVAudioPlayerNode()
             engine.attach(player)
             engine.connect(player, to: engine.mainMixerNode, format: format)
             player.volume = 0
             player.scheduleBuffer(buffer, at: nil, options: loop ? [.loops] : [], completionHandler: nil)
-            player.play()
-            let track = Music.node(player, engine: engine)
+            startPlayer(player)
+            let track = Music.node(player, engine: engine, loop: loop ? buffer : nil)
+            track.background = background
             music = track
             track.fade(to: volume, over: fade)
         }
@@ -334,15 +409,6 @@ final class AudioDriver {
         music?.fade(to: volume, over: fade)
     }
 
-    private func ensureSession() {
-        #if os(iOS)
-        if input == nil {
-            try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
-            try? AVAudioSession.sharedInstance().setActive(true)
-        }
-        #endif
-    }
-
     @MainActor
     final class Music {
         private var player: AVPlayer?
@@ -350,6 +416,18 @@ final class AudioDriver {
         private var node: AVAudioPlayerNode?
         private weak var engine: AVAudioEngine?
         private var ramp: Task<Void, Never>?
+        private var loop: AVAudioPCMBuffer?
+        /// Goes on when the phone is locked.
+        var background = false
+
+        /// Goes on after a call or a new route.
+        func resume(except: AVAudioPlayerNode? = nil) {
+            player?.play()
+            guard let node, node !== except, let loop else { return }
+            node.stop()
+            node.scheduleBuffer(loop, at: nil, options: [.loops], completionHandler: nil)
+            _ = swiftjsx_audio_play(node)
+        }
 
         static func streamed(_ url: URL, loop: Bool) -> Music {
             let music = Music()
@@ -366,8 +444,9 @@ final class AudioDriver {
             return music
         }
 
-        static func node(_ node: AVAudioPlayerNode, engine: AVAudioEngine) -> Music {
+        static func node(_ node: AVAudioPlayerNode, engine: AVAudioEngine, loop: AVAudioPCMBuffer?) -> Music {
             let music = Music()
+            music.loop = loop
             music.node = node
             music.engine = engine
             return music
@@ -509,7 +588,7 @@ final class AudioDriver {
         let format = node.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0 else { return }
         input.format = format
-        node.installTap(onBus: 0, bufferSize: 2048, format: format) { [input] buffer, _ in input.process(buffer) }
+        _ = swiftjsx_audio_install_tap(node, 2048, format) { [input] buffer, _ in input.process(buffer) }
     }
 
     private func stopInputIfIdle() {

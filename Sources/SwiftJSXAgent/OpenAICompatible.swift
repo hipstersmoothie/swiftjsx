@@ -117,13 +117,27 @@ public struct OpenAICompatibleProvider: ModelProvider {
     static func usage(_ u: JSON) -> Usage {
         let prompt = u["prompt_tokens"]?.int ?? 0
         let cached = u["prompt_tokens_details"]?["cached_tokens"]?.int ?? 0
-        return Usage(input: max(0, prompt - cached), output: u["completion_tokens"]?.int ?? 0, cacheRead: cached,
-                     reportedCost: u["cost"]?.number)
+        let written = u["prompt_tokens_details"]?["cache_write_tokens"]?.int ?? 0
+        return Usage(input: max(0, prompt - cached - written), output: u["completion_tokens"]?.int ?? 0, cacheRead: cached,
+                     cacheWrite: written, reportedCost: u["cost"]?.number)
+    }
+
+    /// Whether prompt caching has to be asked for: Claude through OpenRouter. (The others there,
+    /// and the other servers, cache on their own.) Without it every step of a request pays the
+    /// whole conversation's full price again.
+    static func marksCache(_ model: ModelPreset, providerID: String) -> Bool {
+        providerID == "openrouter" && model.id.drop(while: { $0 == "~" }).hasPrefix("anthropic/")
     }
 
     /// The request body (internal for tests).
     static func body(_ request: ModelRequest, providerID: String) -> JSON {
-        var messages: [JSON] = [["role": "system", "content": .string(request.system)]]
+        // As for Anthropic itself: the stable prefix (tools and system prompt) is cached on its
+        // own, and the conversation so far at its last block (`cache_control` on the body).
+        let marksCache = marksCache(request.model, providerID: providerID)
+        let system: JSON = marksCache
+            ? [["type": "text", "text": .string(request.system), "cache_control": ["type": "ephemeral"]]]
+            : .string(request.system)
+        var messages: [JSON] = [["role": "system", "content": system]]
         // Images from tool results go in a user message after the run of tool messages.
         var pendingImages: [(String, Data)] = []
         func flushImages() {
@@ -171,6 +185,7 @@ public struct OpenAICompatibleProvider: ModelProvider {
         // OpenAI's newer models take max_completion_tokens; everyone else max_tokens.
         body[providerID == "openai" ? "max_completion_tokens" : "max_tokens"] = .number(Double(request.model.maxOutputTokens))
         if providerID == "openrouter" { body["usage"] = ["include": true] }
+        if marksCache { body["cache_control"] = ["type": "ephemeral"] }
         if !request.tools.isEmpty {
             body["tools"] = .array(request.tools.map { tool in
                 ["type": "function", "function": ["name": .string(tool.name), "description": .string(tool.description), "parameters": tool.parameters]]

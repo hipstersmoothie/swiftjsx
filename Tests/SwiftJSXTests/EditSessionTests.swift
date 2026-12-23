@@ -18,7 +18,7 @@ import SwiftJSXHost
         let first = await session.start()
         #expect(first.errors.isEmpty, "\(first.summary)")
         let runtime = try #require(session.runtime)
-        #expect(await eventually { runtime.texts().contains("Describe the app you want.") })
+        #expect(await eventually { runtime.texts().contains("Your gadget shows up here.") })
 
         let steps = ScriptStep.tipSplitter
         // 1. A first version (and a name and icon: no relaunch for those).
@@ -127,5 +127,18 @@ import SwiftJSXHost
         #expect(report.errors.first?.file == "App.tsx")
         // The last good version keeps running.
         #expect(session.runtime?.error == nil)
+    }
+
+    /// The demo people watch before they've connected an AI: every turn of it works.
+    @Test func theDemoWorksAtEveryStep() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("demo-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let session = EditSession(app: .blank(), storage: HostStorage(root: root))
+        defer { session.close() }
+        _ = await session.start()
+        for step in ScriptStep.demo {
+            _ = await session.apply(step.edits)
+            #expect(session.problems.isEmpty, "\(step.prompt): \(session.problems)")
+        }
     }
 }

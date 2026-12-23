@@ -440,7 +440,16 @@ export default function App() {
         let nothing = await use(["action": "tap", "id": .number(Double(try #require(runtime.find("Text")).id))])
         #expect(nothing.isError && nothing.text.contains("no onPress"), "\(nothing.text)")
         let gone = await use(["action": "tap", "id": 99_999])
-        #expect(gone.isError && gone.text.contains("view_tree"))
+        #expect(gone.isError && gone.text.contains("\"Open the sheet\""), "it says what there is: \(gone.text)")
+
+        // By the words on it, so the agent needn't read the tree for an id.
+        let byLabel = await use(["action": "tap", "label": "open the sheet"])
+        #expect(byLabel.text.hasPrefix("Tapped Button"), "\(byLabel.text)")
+        _ = await use(["action": "close"])
+        let typed = await use(["action": "type", "label": "Name", "text": "Grace"])
+        #expect(typed.text.contains("name Grace on"), "\(typed.text)")
+        let missing = await use(["action": "tap", "label": "Start"])
+        #expect(missing.isError && missing.text.contains("\"More\""), "\(missing.text)")
     }
 
     /// Dark text on a dark button is pointed out after the build ("the button is hard to read").
@@ -555,7 +564,7 @@ export default function App() {
         #expect(session.app.sources == before.sources)
         #expect(session.app.manifest.name == before.manifest.name)
         let runtime = try #require(session.runtime)
-        #expect(await eventually { runtime.texts().contains("Describe the app you want.") }, "\(runtime.texts())")
+        #expect(await eventually { runtime.texts().contains("Your gadget shows up here.") }, "\(runtime.texts())")
         await agent.send("what now?")
         #expect(await agent.undo())
         #expect(await agent.undo() == false)

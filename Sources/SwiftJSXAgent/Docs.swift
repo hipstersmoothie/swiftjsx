@@ -26,11 +26,43 @@ public enum Docs {
         if let page = topics[q.lowercased()] { return page }
         let declarations = declaration(of: q)
         if !declarations.isEmpty { return declarations.joined(separator: "\n\n") }
-        // Close topic names, then exports containing the word.
-        if let topic = topics.keys.first(where: { $0.contains(q.lowercased()) || q.lowercased().contains($0) }) { return topics[topic]! }
-        let similar = exportNames.filter { $0.lowercased().contains(q.lowercased()) }.prefix(20)
+        // What it's called elsewhere ("useLocation", "vibration"), close topic names, then
+        // exports sharing a word with it.
+        let words = Self.words(q)
+        for word in words { if let topic = aliases[word], let page = topics[topic] { return page } }
+        let near = topics.keys.sorted().filter { topic in words.contains { $0 == topic || $0 + "s" == topic || $0 == topic + "s" } }
+        if let topic = near.first { return topics[topic]! }
+        let similar = exportNames.filter { name in
+            name.lowercased().contains(q.lowercased()) || words.contains { $0.count > 3 && name.lowercased().contains($0) }
+        }.prefix(20)
         return "Nothing called \"\(q)\". Topics: \(topicNames.joined(separator: ", "))."
             + (similar.isEmpty ? "" : " Exports with that in the name: \(similar.joined(separator: ", ")).")
+    }
+
+    /// Words for what a topic is about that aren't its name or an export's.
+    static let aliases: [String: String] = [
+        "geolocation": "location", "gps": "location", "coordinates": "location", "sunset": "location",
+        "photo": "device", "photos": "device", "camera": "device", "contacts": "device", "health": "device",
+        "sound": "audio", "sounds": "audio", "music": "audio", "microphone": "audio", "speech": "audio", "beep": "audio",
+        "haptic": "notifications", "haptics": "notifications", "vibration": "notifications", "reminder": "notifications", "reminders": "notifications",
+        "timer": "time", "timers": "time", "date": "time", "dates": "time",
+        "lockscreen": "activities", "island": "activities", "siri": "actions", "shortcuts": "actions",
+        "sharing": "gadgat", "homescreen": "gadgat", "invite": "gadgat", "family": "gadgat",
+        "sheet": "presentation", "sheets": "presentation", "alert": "presentation", "form": "design", "theme": "design", "themes": "design", "colors": "layout",
+        "database": "data", "sync": "data", "particles": "motion", "confetti": "motion", "fetch": "network", "api": "network",
+    ]
+
+    /// The words in a query: "useLocation" and "lock screen" → ["location"], ["lock", "screen", "lockscreen"].
+    static func words(_ query: String) -> [String] {
+        var words: [String] = []
+        for c in query {
+            if !c.isLetter && !c.isNumber { words.append("") }
+            else if c.isUppercase, words.last?.last?.isUppercase != true { words.append(String(c)) }
+            else if words.isEmpty { words.append(String(c)) }
+            else { words[words.count - 1].append(c) }
+        }
+        let lower = words.map { $0.lowercased() }.filter { !$0.isEmpty && $0 != "use" }
+        return lower + (lower.count > 1 ? [lower.joined()] : [])
     }
 
     /// Every name SwiftJSX exports (components, hooks, functions, types).

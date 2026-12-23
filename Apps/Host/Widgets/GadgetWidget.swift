@@ -3,8 +3,8 @@ import SwiftJSX
 import SwiftUI
 import WidgetKit
 
-// The widget extension: one configurable widget ("Gadget") that shows any
-// gadget's widget. It never runs JavaScript: the host app renders timelines
+// The widget extension: one configurable widget ("Any Gadget") that shows any
+// gadget's widget, or its icon if it has none. It never runs JavaScript: the host app renders timelines
 // ahead of time into the App Group (WidgetPublisher) and this draws the trees
 // with the engine's StaticTreeView. That keeps it well inside a widget
 // extension's memory limit, whatever JavaScriptCore would cost.
@@ -13,48 +13,75 @@ let appGroup = "group.gadgat.app"
 let shelf = WidgetShelf(appGroup: appGroup)
 
 struct GadgetWidgetEntity: AppEntity {
-    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Gadget Widget"
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Gadget"
     static let defaultQuery = GadgetWidgetQuery()
     let id: String
     let title: String
-    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(title)") }
+    /// Which of its widgets, and the sizes it comes in.
+    let detail: String
+    let symbol: String
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(title)", subtitle: "\(detail)", image: .init(systemName: symbol))
+    }
 
     init(_ item: WidgetShelf.Item) {
         id = item.id
-        title = "\(item.appName): \(item.title)"
+        title = item.appName
+        let sizes = item.families.count == 3 ? "Every size" : item.families.map(\.capitalized).joined(separator: ", ")
+        detail = item.isTile ? "Its icon · \(sizes)" : item.title == item.appName ? sizes : "\(item.title) · \(sizes)"
+        symbol = item.symbol ?? "app"
     }
 
     /// One whose gadget is gone.
     init(goneID: String) {
         id = goneID
         title = "Gone"
+        detail = "Deleted from gadg.at"
+        symbol = "questionmark.square.dashed"
     }
 }
 
-struct GadgetWidgetQuery: EntityQuery {
+struct GadgetWidgetQuery: EntityStringQuery {
     func entities(for identifiers: [String]) async throws -> [GadgetWidgetEntity] {
         // Every one asked for, found or not: one left out would leave its widget with nothing
         // chosen, and it has to keep knowing which gadget it's for.
-        let found = Dictionary(all().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        return identifiers.map { found[$0] ?? GadgetWidgetEntity(goneID: $0) }
+        identifiers.map { id in
+            guard case .item(let item) = shelf?.choice(id) else { return GadgetWidgetEntity(goneID: id) }
+            return GadgetWidgetEntity(item)
+        }
     }
 
-    func suggestedEntities() async throws -> [GadgetWidgetEntity] { all() }
+    /// The person's gadgets, then the examples.
+    func suggestedEntities() async throws -> IntentItemCollection<GadgetWidgetEntity> { sections(shelf?.items() ?? []) }
 
-    /// What a widget starts with. iOS keeps it in the widget when it's added, so it doesn't
-    /// change as gadgets come and go.
-    func defaultResult() async -> GadgetWidgetEntity? { all().first }
+    func entities(matching string: String) async throws -> IntentItemCollection<GadgetWidgetEntity> {
+        sections((shelf?.items() ?? []).filter {
+            $0.appName.localizedStandardContains(string) || $0.title.localizedStandardContains(string)
+        })
+    }
 
-    private func all() -> [GadgetWidgetEntity] {
-        (shelf?.items() ?? []).map(GadgetWidgetEntity.init)
+    /// None: iOS asks which as it's added (`promptsForUserConfiguration`). A default here (the
+    /// first gadget, or the one its Add Widget was opened from) isn't always kept in the widget:
+    /// iOS asks for it again later, and the widget would change gadgets as the answer does.
+    func defaultResult() async -> GadgetWidgetEntity? { nil }
+
+    private func sections(_ items: [WidgetShelf.Item]) -> IntentItemCollection<GadgetWidgetEntity> {
+        var groups: [(title: String, items: [WidgetShelf.Item])] = []
+        for item in items {
+            let title = item.group ?? "My Gadgets"
+            if let i = groups.firstIndex(where: { $0.title == title }) { groups[i].items.append(item) } else { groups.append((title, [item])) }
+        }
+        return IntentItemCollection(sections: groups.map { group in
+            IntentItemSection("\(group.title)", items: group.items.map { IntentItem(GadgetWidgetEntity($0)) })
+        })
     }
 }
 
 struct SelectGadgetWidget: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Gadget"
-    static let description = IntentDescription("Show a widget from one of your gadgets.")
+    static let description = IntentDescription("Choose which of your gadgets it shows.")
 
-    @Parameter(title: "Widget")
+    @Parameter(title: "Gadget")
     var widget: GadgetWidgetEntity?
 }
 
@@ -68,6 +95,9 @@ struct GadgetEntry: TimelineEntry {
     /// The pictures both name.
     var images: [String: String]?
     var appID: String?
+    /// Its icon instead, for a gadget with no widget of its own (in this size).
+    var tile: WidgetShelf.Item?
+    var family = "small"
     /// Which of the gadget's widgets (for its buttons' intents).
     var widget: String?
     var message = ""
@@ -100,27 +130,27 @@ struct Provider: AppIntentTimelineProvider {
 
     private func entries(for configuration: SelectGadgetWidget, in context: Context) -> [GadgetEntry] {
         guard let shelf else { return [GadgetEntry(date: Date(), tree: sampleTree, message: "No App Group in this build.", isSample: true)] }
-        let item: WidgetShelf.Item
+        let family = Self.familyName(context.family)
+        let chosen: WidgetShelf.Item
         switch shelf.choice(configuration.widget?.id) {
-        case .item(let chosen):
-            item = chosen
+        case .item(let item):
+            chosen = item
         case .notChosen:
             let items = shelf.items()
-            if items.isEmpty { return [GadgetEntry(date: Date(), message: "None of your gadgets has a widget yet.")] }
-            // In the widget gallery, one of them as an example; on the Home Screen, only what's chosen.
-            guard context.isPreview, let example = items.first(where: { $0.families.contains(Self.familyName(context.family)) }) else {
+            if items.isEmpty { return [GadgetEntry(date: Date(), message: "Make a gadget in gadg.at, then choose it here.")] }
+            // In the widget gallery, one of them as an example (a designed one, if there is one);
+            // on the Home Screen, only what's chosen.
+            guard context.isPreview, let example = Self.shown(inGallery: items, family: family) else {
                 return [GadgetEntry(date: Date(), message: "Touch and hold, then Edit Widget to choose a gadget.")]
             }
-            item = example
+            chosen = example
         case .gone:
             return [GadgetEntry(date: Date(), message: "This widget's gadget is gone. Touch and hold, then Edit Widget to choose another.")]
         }
-        let family = Self.familyName(context.family)
-        guard item.families.contains(family) else {
-            return [GadgetEntry(date: Date(), appID: item.appID, message: "\(item.appName): \(item.title) doesn't come in this size.")]
-        }
-        guard let timeline = shelf.timeline(appID: item.appID, widget: item.widget, family: family), !timeline.entries.isEmpty else {
-            return [GadgetEntry(date: Date(), appID: item.appID, message: "Open \(item.appName) once to draw this widget.")]
+        let item = shelf.fitting(chosen, family: family)
+        // Its icon, too, while a widget hasn't been drawn yet.
+        guard !item.isTile, let timeline = shelf.timeline(appID: item.appID, widget: item.widget, family: family), !timeline.entries.isEmpty else {
+            return [GadgetEntry(date: Date(), appID: item.appID, tile: item, family: family)]
         }
         // The first entry from now on (an earlier one shows until the next).
         let now = Date()
@@ -133,6 +163,14 @@ struct Provider: AppIntentTimelineProvider {
             list.removeFirst(current)
         }
         return list
+    }
+
+    /// The person's own designed widget if they have one, or else one of ours: a different one
+    /// in each size, so paging through the gallery shows what widgets can be.
+    static func shown(inGallery items: [WidgetShelf.Item], family: String) -> WidgetShelf.Item? {
+        let designed = items.filter { !$0.isTile && $0.families.contains(family) }
+        let ours = ["small": "dev.swiftjsx.fitness", "medium": "dev.swiftjsx.habits", "large": "dev.swiftjsx.weather"][family]
+        return designed.first { $0.group == nil } ?? designed.first { $0.appID == ours } ?? designed.first ?? items.first
     }
 
     static func familyName(_ family: WidgetFamily) -> String {
@@ -171,6 +209,8 @@ struct GadgetWidgetView: View {
                     .overlay(alignment: .bottomTrailing) {
                         if entry.isSample { Text(ExtensionReport.summary()).font(.system(size: 9).monospacedDigit()).foregroundStyle(.red) }
                     }
+            } else if let tile = entry.tile {
+                GadgetTile(name: tile.appName, symbol: tile.symbol, color: tile.color, family: entry.family)
             } else {
                 VStack(spacing: 6) {
                     Image(systemName: "square.grid.2x2.fill").font(.title2).foregroundStyle(.tint)
@@ -183,6 +223,8 @@ struct GadgetWidgetView: View {
         .containerBackground(for: .widget) {
             if let background = entry.background {
                 StaticTreeView(background, images: entry.images)
+            } else if let tile = entry.tile {
+                Rectangle().fill(Color(manifest: tile.color ?? "blue"))
             } else {
                 Rectangle().fill(.background)
             }
@@ -196,8 +238,10 @@ struct GadgetWidget: Widget {
         AppIntentConfiguration(kind: "GadgetWidget", intent: SelectGadgetWidget.self, provider: Provider()) { entry in
             GadgetWidgetView(entry: entry)
         }
-        .configurationDisplayName("Gadget")
-        .description("A widget from one of your gadgets.")
+        // iOS lists one entry per kind of widget, not one per gadget: it asks which when it's added.
+        .promptsForUserConfiguration()
+        .configurationDisplayName("Any Gadget")
+        .description("Shows the gadget you choose. Add one for each gadget you want.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .contentMarginsDisabled()
     }

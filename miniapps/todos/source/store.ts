@@ -13,6 +13,8 @@ export type Todo = {
   title: string;
   notes: string;
   done: boolean;
+  /** When it was marked done (ms), or null. */
+  doneAt: number | null;
   flagged: boolean;
   /** Start of the day it's due (ms), or null. */
   due: number | null;
@@ -42,6 +44,7 @@ function toTodo(item: Item<TodoRecord>): Todo {
     title: v.title,
     notes: v.notes ?? "",
     done: v.done,
+    doneAt: v.done && v.doneAt ? new Date(v.doneAt).getTime() : null,
     flagged: v.flagged,
     due: v.due ? startOfDay(new Date(v.due)).getTime() : null,
     createdAt: new Date(v.createdAt).getTime(),
@@ -49,8 +52,8 @@ function toTodo(item: Item<TodoRecord>): Todo {
 }
 
 function toRecord(todo: Omit<Todo, "id">): TodoRecord {
-  const { due, createdAt, ...rest } = todo;
-  return { ...rest, createdAt: new Date(createdAt).toISOString(), ...(due === null ? {} : { due: new Date(due).toISOString() }) };
+  const { due, doneAt, createdAt, ...rest } = todo;
+  return { ...rest, createdAt: new Date(createdAt).toISOString(), ...(due === null ? {} : { due: new Date(due).toISOString() }), ...(doneAt === null ? {} : { doneAt: new Date(doneAt).toISOString() }) };
 }
 
 const toList = (item: Item<GadgetData["list"]>): TodoList => ({ id: item.id, ...item.value, color: item.value.color as Color });
@@ -97,7 +100,7 @@ function seed() {
   const now = Date.now();
   starters.forEach(([listId, title, extra], i) => {
     // Older first, so the list shows them in this order (newest first).
-    const todo = { listId, title, notes: "", done: false, flagged: false, due: null, createdAt: now - i * 1000, ...extra };
+    const todo = { listId, title, notes: "", done: false, doneAt: null, flagged: false, due: null, createdAt: now - i * 1000, ...extra };
     collection("todo").put(`starter-${i + 1}`, toRecord(todo));
   });
 }
@@ -114,6 +117,7 @@ export function addTodo(title: string, scope: Scope, today: number): string {
       title,
       notes: "",
       done: false,
+      doneAt: null,
       flagged: scope.kind === "flagged",
       due: scope.kind === "today" ? today : null,
       createdAt: Date.now(),
@@ -124,7 +128,8 @@ export function addTodo(title: string, scope: Scope, today: number): string {
 export function updateTodo(id: string, changes: Partial<Omit<Todo, "id">>) {
   const todos = collection("todo");
   const item = todos.get(id);
-  if (item) todos.put(id, toRecord({ ...toTodo(item), ...changes }));
+  const when = changes.done === undefined ? {} : { doneAt: changes.done ? Date.now() : null };
+  if (item) todos.put(id, toRecord({ ...toTodo(item), ...when, ...changes }));
 }
 
 export function deleteTodos(ids: string[]) {

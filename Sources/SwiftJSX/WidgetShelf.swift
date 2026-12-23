@@ -67,9 +67,22 @@ public struct WidgetShelf: Sendable {
         public var families: [String]
         public var symbol: String?
         public var color: String?
+        /// Where the widget's settings list it, if not with the person's own ("Made with gadg.at").
+        public var group: String?
         public var id: String { "\(appID)/\(widget)" }
 
-        public init(appID: String, appName: String, widget: String, title: String, families: [String], symbol: String?, color: String?) {
+        /// Not one the gadget designed: its icon and name, for a gadget with no widgets.
+        /// (Not an identifier, so no gadget's widget can have this id.)
+        public static let tile = "@icon"
+        public var isTile: Bool { widget == Self.tile }
+
+        /// A gadget's icon as a widget, in every size.
+        public static func tile(appID: String, appName: String, symbol: String?, color: String?) -> Item {
+            Item(appID: appID, appName: appName, widget: tile, title: appName, families: ["small", "medium", "large"], symbol: symbol, color: color)
+        }
+
+        public init(appID: String, appName: String, widget: String, title: String, families: [String], symbol: String?, color: String?, group: String? = nil) {
+            self.group = group
             self.appID = appID
             self.appName = appName
             self.widget = widget
@@ -95,8 +108,10 @@ public struct WidgetShelf: Sendable {
     }
 
     /// What a widget on the Home Screen shows, by the `Item.id` chosen for it. Only ever the
-    /// one chosen: with none, or one that's gone, it says so. Standing in with another (the
-    /// first in the list, say) would give a widget away to whichever gadget was made last.
+    /// one chosen: with none, or one whose gadget is gone, it says so. Standing in with another
+    /// gadget (the first in the list, say) would give a widget away to whichever was made last.
+    /// A gadget whose widgets changed keeps its place with one it has now: its icon gives way
+    /// to the first widget designed for it.
     public enum Choice: Sendable, Hashable {
         case item(Item)
         case notChosen
@@ -105,7 +120,17 @@ public struct WidgetShelf: Sendable {
 
     public func choice(_ id: String?) -> Choice {
         guard let id else { return .notChosen }
-        return items().first { $0.id == id }.map(Choice.item) ?? .gone
+        let items = items()
+        let appID = id.split(separator: "/").first.map(String.init)
+        return (items.first { $0.id == id } ?? items.first { $0.appID == appID }).map(Choice.item) ?? .gone
+    }
+
+    /// What `item`'s gadget shows in a widget of this size: `item`, or when it doesn't come in
+    /// the size, another of the gadget's widgets that does, or its icon.
+    public func fitting(_ item: Item, family: String) -> Item {
+        if item.families.contains(family) { return item }
+        return items().first { $0.appID == item.appID && $0.families.contains(family) }
+            ?? .tile(appID: item.appID, appName: item.appName, symbol: item.symbol, color: item.color)
     }
 
     /// A Shortcuts action a gadget offers, for Control Center's settings

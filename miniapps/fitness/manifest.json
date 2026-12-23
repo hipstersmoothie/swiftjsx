@@ -10,5 +10,17 @@
   },
   "main": "App.tsx",
   "permissions": [],
-  "network": []
+  "network": [],
+  "widgets": [
+    {
+      "id": "activity",
+      "title": "Activity",
+      "description": "Your rings, and the week's steps",
+      "families": [
+        "small",
+        "medium",
+        "large"
+      ]
+    }
+  ]
 }

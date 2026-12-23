@@ -17,6 +17,8 @@ final class WidgetPublisher {
     let shelf = WidgetShelf(appGroup: WidgetPublisher.appGroup)
     private let storage: HostStorage
     private var queue: Task<Void, Never>?
+    /// The bundled examples: listed after the person's gadgets, and only for the widgets they designed.
+    var examples: Set<String> = []
     private(set) var lastRun: (apps: Int, timelines: Int, seconds: Double, errors: [String])?
 
     init(storage: HostStorage) {
@@ -33,10 +35,16 @@ final class WidgetPublisher {
     func refresh(apps: [MiniApp], only: Set<String>? = nil) {
         guard let shelf else { return }
         let withWidgets = apps.filter { !$0.manifest.widgets.isEmpty }
-        let items = withWidgets.flatMap { app in
-            app.manifest.widgets.map {
+        let items = apps.flatMap { app in
+            let icon = app.manifest.icon
+            let isExample = examples.contains(app.id)
+            // Every gadget can be a widget: with none of its own, its icon is one.
+            if app.manifest.widgets.isEmpty {
+                return isExample ? [] : [WidgetShelf.Item.tile(appID: app.id, appName: app.manifest.name, symbol: icon.symbol, color: icon.color)]
+            }
+            return app.manifest.widgets.map {
                 WidgetShelf.Item(appID: app.id, appName: app.manifest.name, widget: $0.id, title: $0.title,
-                                 families: $0.families, symbol: app.manifest.icon.symbol, color: app.manifest.icon.color)
+                                 families: $0.families, symbol: icon.symbol, color: icon.color, group: isExample ? "Made with gadg.at" : nil)
             }
         }
         try? shelf.setItems(items)
@@ -199,7 +207,7 @@ final class WidgetPublisher {
     /// 15 min to an hour; iOS picks the time, and may wait longer).
     /// `backgroundDue`: when a gadget's background handler is next due, if any.
     func scheduleRefresh(backgroundDue: Date? = nil) {
-        let widgetsDue = shelf.flatMap { $0.items().isEmpty ? nil : $0.nextRefresh(after: Date()) }
+        let widgetsDue = shelf.flatMap { $0.items().allSatisfy(\.isTile) ? nil : $0.nextRefresh(after: Date()) }
         guard let earliest = [widgetsDue, backgroundDue].compactMap({ $0 }).min() else { return }
         let request = BGAppRefreshTaskRequest(identifier: Self.refreshTask)
         request.earliestBeginDate = earliest

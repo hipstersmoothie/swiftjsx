@@ -21,9 +21,9 @@ export default function App() {
 }
 ```
 
-- `await notifications.requestPermission()` is true when allowed. `notifications.schedule({ title, body, seconds | at: Date })` returns its id (or null); `cancel(id)`.
+- `await notifications.requestPermission()` is true when allowed. `notifications.schedule({ title, body, seconds | at: Date })` returns its id (or null); `cancel(id)`. Every day at a time: `{ title, body, at: date, repeats: true }`. Give it an `id` of your own (`id: "water-" + plant.id`) and scheduling it again replaces it, so reminders never pile up when the data changes; `cancel(id)` when the thing is gone. For reminders whose words change, schedule the next few (up to 64 can wait) each time the app opens. A notification at the right moment is also how a timer reaches someone whose phone is locked.
 - `haptic("light" | "medium" | "heavy" | "success" | "warning" | "error" | "selection")`.
 - `speech.speak(text)` reads aloud; `useKeepAwake()` keeps the screen on (timers, recipes).
 - Clipboard (`permissions: ["clipboard"]` to read): `navigator.clipboard.writeText(text)`, `readText()`.
-- Location (`permissions: ["location"]`): `useGeolocation()`.
+- Location: docs "location".
 - `openURL("https://…")` opens a web page.

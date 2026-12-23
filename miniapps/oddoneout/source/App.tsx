@@ -8,7 +8,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
   ScrollView, VStack, HStack, ZStack, Text, Image, Button, ShareLink, ProgressView, Spacer, Circle, TextField, LazyVGrid,
-  MeshGradient, ParticleView, Sheet, Navigator, Screen, ToolbarItem,
+  Rectangle, ParticleView, Sheet, Navigator, Screen, ToolbarItem,
   useRoom, useSharedState, useRoomMessages, usePersistentState, withAnimation, celebrate, haptic, playHaptics, playSound, playNotes,
   type Room,
 } from "swiftjsx";
@@ -22,8 +22,7 @@ export default function App() {
   }, [profile.name]);
   return (
     <ZStack preferredColorScheme="dark">
-      <MeshGradient columns={3} rows={3} animated speed={0.4}
-        colors={["#1e1b4b", "#4c1d95", "#0f172a", "#701a75", "#312e81", "#4c1d95", "#0f172a", "#831843", "#1e1b4b"]} ignoresSafeArea />
+      <Rectangle fill={{ gradient: ["#3a1d63", "#28164a", "#1a1033"] }} ignoresSafeArea />
       {profile.name ? <Game key={attempt} profile={profile} setProfile={setProfile} onRetry={() => setAttempt(attempt + 1)} /> : <ProgressView />}
     </ZStack>
   );

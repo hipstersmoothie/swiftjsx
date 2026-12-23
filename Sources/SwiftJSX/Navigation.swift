@@ -58,8 +58,10 @@ struct ScreenHost: View {
 
     var body: some View {
         let items = node.children.filter { $0.type == "ToolbarItem" }
-        VStack(spacing: 0) {
-            ForEach(node.children.filter { $0.type != "ToolbarItem" && !$0.isAttachment }) { NodeView(node: $0) }
+        ScreenTop {
+            VStack(spacing: 0) {
+                ForEach(node.children.filter { $0.type != "ToolbarItem" && !$0.isAttachment }) { NodeView(node: $0) }
+            }
         }
         .modifier(SearchableModifier(node: node))
         .modifier(ToolbarStyle(node: node))
@@ -70,6 +72,22 @@ struct ScreenHost: View {
         .navigationBarTitleDisplayMode(titleDisplayMode(node.string("titleDisplayMode")))
         #endif
         .toolbar { ScreenToolbar(items: items) }
+    }
+}
+
+/// Where a screen's content goes. When it's taller than the screen (a board and a keyboard
+/// on a small phone), it starts at the top and runs off the bottom: centered, as a VStack
+/// would be, it slid up under the title.
+struct ScreenTop: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let content = subviews.first else { return .zero }
+        var size = content.sizeThatFits(proposal)
+        if let height = proposal.height, height > 0, height.isFinite { size.height = min(size.height, height) }
+        return size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: CGPoint(x: bounds.midX, y: bounds.minY), anchor: .top, proposal: proposal)
     }
 }
 

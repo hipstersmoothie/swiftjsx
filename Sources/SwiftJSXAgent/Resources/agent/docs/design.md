@@ -40,9 +40,10 @@ export default function App() {
 }
 ```
 
-- `<Stage theme scene level>`: the whole screen, with a moving backdrop to the edges, a column for its children in the safe area (`spacing`, `alignment`, `padding`), and the text color and theme for everything inside.
+- `<Stage theme scene level>`: the whole screen, with a backdrop to the edges, a column for its children in the safe area (`spacing`, `alignment`, `padding`), and the text color and theme for everything inside.
 - `theme`: "ocean", "sunset", "forest", "midnight", "ember", "candy", "mono" (light text on deep colors), "lavender", "lemon", "mint" (dark text on pale ones). Change one with a spread: `theme={{ ...themes.ocean, highlight: "#f472b6" }}`. `useTheme()` inside a Stage (or `themes.ocean` anywhere) gives its colors for your own views: `text`, `secondary`, `accent` (the main button) and `ink` (on it), `highlight` (the one thing to notice), `glass` and `row` (see-through cards and list rows), `number`, `shape`, `soft`.
-- `scene`: "waves" (water as high as `level`), "hills" (a sun as high as `level`), "stars", "bubbles", "rain", "snow" (more with `level`), "glow" (drifting colors, the default), "plain". `level` is 0…1 and springs when it changes: let it show how far along the person is. `still` stops the motion (changes of `level` still spring).
+- `scene`: "waves" (water as high as `level`), "hills" (a sun as high as `level`), "stars", "bubbles", "rain", "snow" (more with `level`), "glow" (still, with a soft light from above, the default), "plain". `level` is 0…1 and springs when it changes: let it show how far along the person is. `still` stops the motion (changes of `level` still spring).
+- **Backgrounds stay in one color.** A theme is three shades of one color, top to bottom. For your own, do the same: `{ gradient: ["#0a2747", "#0e4272", "#14609b"] }`, or one flat color. Blue into purple into orange, colors that change from left to right, and `MeshGradient` behind text all look muddy.
 - `BigNumber` (`value` a number or text like "$420", `label`, `size`), `Tally` (a row of SF Symbols that fill in), `RoundButton` (`quiet` for the small ones beside it), `Pill` (a status, or a second action with `onPress`).
 - `<Backdrop theme scene level />` alone goes behind anything. As a widget's `background` it's the same picture as the app's: `background: ({ date }) => <Backdrop theme="ocean" scene="waves" level={…} />`. In the widget use `<BigNumber theme="ocean" size={56} …>` and `<RoundButton theme="ocean" size={42} intent={{ action: "add" }} …>`. The `daily-goal` template has all of it.
 
@@ -87,7 +88,7 @@ export default function App() {
 ```
 
 - `colorScheme` on the `Navigator` is the theme's `scheme` ("dark", or "light" for lavender, lemon and mint): it makes titles, placeholders and separators readable. A pushed screen gets its own ZStack and Backdrop.
-- `listRowBackground={theme.row}` on each Section (or row) is dark or pale enough to read on; "clear" for a row that's a big number. `TextField`s in rows: `textFieldStyle="plain"`.
+- `listRowBackground={theme.row}` on each Section (or row) is dark or pale enough to read on; "clear" for a row that's a big number.
 - Behind lists use the calm scenes: "stars", "glow", "snow", "bubbles" or "plain". "waves" and "hills" are for a screen with a hero.
 - `theme.row` and `theme.glass` also suit your own cards in a ScrollView.
 

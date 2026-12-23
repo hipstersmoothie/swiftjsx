@@ -985,7 +985,7 @@ export const TextField = host<
   Modifiers & TextInputProps & {
     onSubmit?: () => void;
     secure?: boolean;
-    /** "roundedBorder" (default), "plain" (e.g. in a Form), or "automatic". */
+    /** "roundedBorder" (default, but "plain" in a List or Form, where the row is the box), "plain" or "automatic". */
     textFieldStyle?: "roundedBorder" | "plain" | "automatic";
     /** "vertical": grows to more lines as you type (between minLines and maxLines). */
     axis?: "horizontal" | "vertical";
@@ -1120,8 +1120,19 @@ export const Marker = host<{ latitude: number; longitude: number; title?: string
 /** Any views on a `<MapView>`, centered on the coordinate. */
 export const MapAnnotation = host<WithChildren & { latitude: number; longitude: number; title?: string }>("MapAnnotation");
 
-/** A button that opens the share sheet for `url` or `text`; children are its label (default: "Share"). */
-export const ShareLink = host<Modifiers & WithChildren & { url?: string; text?: string; subject?: string; message?: string }>("ShareLink");
+/** A button that opens the share sheet for `url` or `text`. Its label is `title` (and `systemImage`), or its children (default: "Share"). */
+export const ShareLink = host<
+  Modifiers & WithChildren & {
+    url?: string;
+    text?: string;
+    subject?: string;
+    message?: string;
+    title?: string;
+    systemImage?: string;
+    buttonStyle?: "automatic" | "bordered" | "borderedProminent" | "borderless" | "plain";
+    tint?: ColorValue;
+  }
+>("ShareLink");
 
 // MARK: Lazy containers. SwiftUI only builds the views that are on screen, but
 // React still renders every child; for thousands of rows use <VirtualList>.

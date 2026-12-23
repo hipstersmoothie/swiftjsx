@@ -138,5 +138,17 @@
       "title": "Drank Water Today",
       "symbol": "drop.fill"
     }
+  ],
+  "widgets": [
+    {
+      "id": "today",
+      "title": "Today",
+      "description": "Check in with a tap, and see the last four months",
+      "families": [
+        "small",
+        "medium",
+        "large"
+      ]
+    }
   ]
 }

@@ -26,5 +26,8 @@ export function FitnessApp() {
   );
 }
 
+// Its Home Screen widget (manifest.json "widgets").
+export { widgets } from "./Widgets";
+
 // The mini-app's root component (the host renders it).
 export default FitnessApp;

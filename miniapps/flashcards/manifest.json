@@ -95,5 +95,16 @@
         }
       }
     }
-  }
+  },
+  "widgets": [
+    {
+      "id": "study",
+      "title": "Study",
+      "description": "Turn a card over and answer it",
+      "families": [
+        "small",
+        "medium"
+      ]
+    }
+  ]
 }

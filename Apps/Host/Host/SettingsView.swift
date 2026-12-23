@@ -34,7 +34,7 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            Form { Group {
                 Section {
                     Picker("Provider", selection: $provider) {
                         ForEach(ProviderConfig.builtIn + [.custom(baseURL: URL(string: customURL) ?? ProviderConfig.openAI.baseURL)]) { p in
@@ -55,7 +55,7 @@ struct SettingsView: View {
 
                 if provider.needsKey || provider.id == "custom" {
                     if let guide = KeyGuide.for(provider.id), !APIKeys.has(provider.id) {
-                        Section("Get a key") {
+                        Section("Get a Key") {
                             ForEach(Array(guide.steps.enumerated()), id: \.offset) { index, step in
                                 Label(step, systemImage: "\(index + 1).circle")
                             }
@@ -88,16 +88,16 @@ struct SettingsView: View {
                     } header: {
                         Text("Key")
                     } footer: {
-                        Text("Stored in this phone's Keychain. Requests go straight from the phone to \(provider.name); the agent's usage is billed to this key.")
+                        Text("Stored in this phone's Keychain. Requests go straight from the phone to \(provider.name); what you make is billed to this key.")
                     }
                 }
 
                 models
                 helperSection
                 usage
-                about
-            }
-            .navigationTitle("Settings")
+            }.listRowBackground(Brand.card) }
+            .brandForm()
+            .navigationTitle("AI Model")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
@@ -108,22 +108,7 @@ struct SettingsView: View {
             }
             .task(id: provider.id) { await loadCatalog() }
         }
-    }
-
-    /// The privacy policy and support pages (App Review wants the policy in the app).
-    private var about: some View {
-        Section {
-            Button("Privacy Policy") { keyPage = URL(string: "https://gadg.at/privacy") }
-            Button("Support") { keyPage = URL(string: "https://gadg.at/support") }
-            LabeledContent("Version", value: Self.version)
-        } header: {
-            Text("About")
-        }
-    }
-
-    static var version: String {
-        let info = Bundle.main.infoDictionary ?? [:]
-        return "\(info["CFBundleShortVersionString"] as? String ?? "?") (\(info["CFBundleVersion"] as? String ?? "?"))"
+        .fontDesign(.rounded)
     }
 
     /// What the agent has cost so far, per app, most expensive first (UsageLog, this phone only).
@@ -204,7 +189,7 @@ struct SettingsView: View {
             } header: {
                 Text("Model")
             } footer: {
-                Text("Prices are per million tokens, in and out. Models without tool calls use a text protocol and do worse.")
+                Text("Prices are per million tokens, in and out. Models marked “text tools” do worse.")
             }
         default:
             Section("Model") {
@@ -237,10 +222,7 @@ struct SettingsView: View {
                     Text(details(model)).font(.caption).foregroundStyle(.secondary)
                 }
                 if let label = model.ratingLabel {
-                    Text(label)
-                        .font(.caption2.weight(.semibold))
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(model.rating == "great" ? Color.green.opacity(0.18) : Color.blue.opacity(0.15), in: .capsule)
+                    Badge(text: label, color: model.rating == "great" ? Brand.lime : Brand.yellow)
                 }
                 Spacer()
                 if chosen?.id == model.id && chosen?.provider.id == model.provider.id {
@@ -303,13 +285,13 @@ struct KeyGuide {
         case "openrouter":
             KeyGuide(site: "OpenRouter", url: URL(string: "https://openrouter.ai/settings/keys")!, steps: [
                 "Sign in to OpenRouter (Apple or Google works).",
-                "Add a few dollars of credit: apps cost about a cent each with cheap models.",
+                "Add a few dollars of credit. That goes a long way: gadgets start at about a cent.",
                 "Create a key, copy it, and come back here to paste it.",
             ])
         case "anthropic":
             KeyGuide(site: "the Claude Console", url: URL(string: "https://platform.claude.com/settings/keys")!, steps: [
                 "Sign in to the Claude Console.",
-                "Add credit under Billing: an app costs about 8 cents with Claude Opus.",
+                "Add a few dollars of credit under Billing.",
                 "Create a key, copy it, and come back here to paste it.",
             ])
         case "gemini":
@@ -337,4 +319,23 @@ struct SafariView: UIViewControllerRepresentable {
 
 extension URL: @retroactive Identifiable {
     public var id: String { absoluteString }
+}
+
+/// The privacy policy, support and version (App Review wants the policy in the app).
+struct AboutSection: View {
+    @State private var page: URL?
+
+    var body: some View {
+        Section("About") {
+            Button { page = URL(string: "https://gadg.at/privacy") } label: { Label("Privacy Policy", systemImage: "hand.raised") }.foregroundStyle(.primary)
+            Button { page = URL(string: "https://gadg.at/support") } label: { Label("Support", systemImage: "questionmark.bubble") }.foregroundStyle(.primary)
+            LabeledContent { Text(Self.version) } label: { Label("Version", systemImage: "info.circle") }
+        }
+        .sheet(item: $page) { SafariView(url: $0).ignoresSafeArea() }
+    }
+
+    static var version: String {
+        let info = Bundle.main.infoDictionary ?? [:]
+        return "\(info["CFBundleShortVersionString"] as? String ?? "?") (\(info["CFBundleVersion"] as? String ?? "?"))"
+    }
 }

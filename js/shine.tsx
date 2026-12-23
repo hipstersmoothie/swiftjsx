@@ -12,7 +12,7 @@
 
 import { createContext, useContext, useEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import {
-  Button, Canvas, Circle, HStack, Image, MeshGradient, Text, VStack, WidgetButton, ZStack,
+  Button, Canvas, Circle, HStack, Image, Rectangle, Text, VStack, WidgetButton, ZStack,
   type CanvasContext, type ColorValue, type Fill, type Modifiers,
 } from "./components";
 import { useSharedValue, withSequence, withSpring, withTiming } from "./worklets";
@@ -23,7 +23,7 @@ import { useSharedValue, withSequence, withSpring, withTiming } from "./worklets
 export type Theme = {
   /** "dark": light text on a deep background; "light": dark text on a pale one. */
   scheme: "dark" | "light";
-  /** The background, top to bottom (three colors). */
+  /** The background, top to bottom: three shades of one color, or of neighbors. */
   background: readonly [ColorValue, ColorValue, ColorValue];
   /** What a scene draws (waves, hills), top to bottom. Text stays readable on it. */
   shape: readonly [ColorValue, ColorValue];
@@ -49,47 +49,50 @@ export type ThemeName = "ocean" | "sunset" | "forest" | "midnight" | "ember" | "
 const dark = { scheme: "dark", text: "#ffffff", secondary: "#ffffff/85", glass: "#ffffff/18", row: "#000000/40" } as const;
 const light = { scheme: "light", glass: "#ffffff/55", row: "#ffffff/65" } as const;
 
-/** The built-in themes. Change one with a spread: `{ ...themes.ocean, highlight: "#f472b6" }`. */
+/**
+ * The built-in themes. Each keeps to one family of color, so its background is a quiet
+ * fade and not a mix of hues. Change one with a spread: `{ ...themes.ocean, highlight: "#f472b6" }`.
+ */
 export const themes: Record<ThemeName, Theme> = {
   ocean: {
-    ...dark, background: ["#4338ca", "#1e3a8a", "#075985"], shape: ["#1c86c4", "#075985"], soft: "#7dd3fc",
-    number: ["#ffffff", "#bae6fd"], accent: "#ffffff", ink: "#0c4a6e", highlight: "#ffd23f",
+    ...dark, background: ["#0a2747", "#0e4272", "#14609b"], shape: ["#186aa4", "#0b3a66"], soft: "#8fd0f5",
+    number: ["#ffffff", "#dff2fd"], accent: "#ffffff", ink: "#0b3a66", highlight: "#ffd23f",
   },
   sunset: {
-    ...dark, background: ["#4c1d95", "#9d174d", "#c2410c"], shape: ["#9f1239", "#4c0519"], soft: "#fdba74",
-    number: ["#ffffff", "#fed7aa"], accent: "#fff7ed", ink: "#9d174d", highlight: "#fde047",
+    ...dark, background: ["#4a1d3f", "#8a2c4c", "#b3443b"], shape: ["#7d2440", "#3d1230"], soft: "#ffb58a",
+    number: ["#ffffff", "#ffe9dc"], accent: "#fff4ea", ink: "#8a2c4c", highlight: "#ffd166",
   },
   forest: {
-    ...dark, background: ["#115e59", "#14532d", "#052e16"], shape: ["#15803d", "#14532d"], soft: "#86efac",
-    number: ["#ffffff", "#bbf7d0"], accent: "#f7fee7", ink: "#14532d", highlight: "#fde047",
+    ...dark, background: ["#0d2a22", "#143f32", "#1f5c46"], shape: ["#2a7457", "#0f3328"], soft: "#9fdcbd",
+    number: ["#ffffff", "#e2f6ea"], accent: "#f3faee", ink: "#143f32", highlight: "#ffd95a",
   },
   midnight: {
-    ...dark, background: ["#0f172a", "#1e1b4b", "#3730a3"], shape: ["#312e81", "#1e1b4b"], soft: "#a5b4fc",
-    number: ["#ffffff", "#c7d2fe"], accent: "#fde68a", ink: "#1e1b4b", highlight: "#fde68a",
+    ...dark, background: ["#090d1c", "#111832", "#1d2850"], shape: ["#2a3868", "#0f1630"], soft: "#aab8ee",
+    number: ["#ffffff", "#e3e8fb"], accent: "#fde68a", ink: "#111832", highlight: "#fde68a",
   },
   ember: {
-    ...dark, background: ["#1c1917", "#7f1d1d", "#9a3412"], shape: ["#b91c1c", "#450a0a"], soft: "#fdba74",
-    number: ["#ffffff", "#fed7aa"], accent: "#ffedd5", ink: "#7f1d1d", highlight: "#fbbf24",
+    ...dark, background: ["#1f0f0b", "#4a1a10", "#86301a"], shape: ["#9c3a1f", "#32110b"], soft: "#ffb27a",
+    number: ["#ffffff", "#ffe8d6"], accent: "#ffedd9", ink: "#6b2414", highlight: "#ffb938",
   },
   candy: {
-    ...dark, background: ["#be185d", "#a21caf", "#6d28d9"], shape: ["#9333ea", "#581c87"], soft: "#f9a8d4",
-    number: ["#ffffff", "#fbcfe8"], accent: "#ffffff", ink: "#a21caf", highlight: "#fde047",
+    ...dark, background: ["#8f1650", "#b32365", "#c23571"], shape: ["#a01c5a", "#6f0f3d"], soft: "#ffb3d3",
+    number: ["#ffffff", "#ffe4f0"], accent: "#ffffff", ink: "#a01c5a", highlight: "#ffe066",
   },
   lavender: {
-    ...light, background: ["#f5f3ff", "#ddd6fe", "#c4b5fd"], shape: ["#c4b5fd", "#a78bfa"], soft: "#ffffff", text: "#2e1065", secondary: "#2e1065/90",
-    number: ["#4c1d95", "#6d28d9"], accent: "#5b21b6", ink: "#ffffff", highlight: "#db2777",
+    ...light, background: ["#f8f6ff", "#efeaff", "#dfd6ff"], shape: ["#cbbdfb", "#b3a0f5"], soft: "#ffffff", text: "#2a1758", secondary: "#2a1758/90",
+    number: ["#2a1758", "#3f2a8c"], accent: "#5b3fc4", ink: "#ffffff", highlight: "#c92a78",
   },
   lemon: {
-    ...light, background: ["#fefce8", "#fef08a", "#fcd34d"], shape: ["#fbbf24", "#f59e0b"], soft: "#ffffff", text: "#451a03", secondary: "#451a03/90",
-    number: ["#451a03", "#7c2d12"], accent: "#451a03", ink: "#fef3c7", highlight: "#dc2626",
+    ...light, background: ["#fffbea", "#fff3c4", "#ffe694"], shape: ["#ffd84f", "#fcc419"], soft: "#ffffff", text: "#43230a", secondary: "#43230a/90",
+    number: ["#43230a", "#5c3210"], accent: "#43230a", ink: "#fff3c4", highlight: "#d3321d",
   },
   mint: {
-    ...light, background: ["#f0fdfa", "#a7f3d0", "#6ee7b7"], shape: ["#5eead4", "#2dd4bf"], soft: "#ffffff", text: "#022c22", secondary: "#022c22/90",
-    number: ["#064e3b", "#115e59"], accent: "#064e3b", ink: "#ecfdf5", highlight: "#e11d48",
+    ...light, background: ["#f3fbf8", "#def5ec", "#c0ead9"], shape: ["#93dcc2", "#66c9a8"], soft: "#ffffff", text: "#0a332a", secondary: "#0a332a/90",
+    number: ["#0a332a", "#0f5a48"], accent: "#0f5a48", ink: "#f3fbf8", highlight: "#d92e5b",
   },
   mono: {
-    ...dark, background: ["#27272a", "#18181b", "#09090b"], shape: ["#3f3f46", "#18181b"], soft: "#d4d4d8",
-    number: ["#ffffff", "#d4d4d8"], accent: "#fafafa", ink: "#18181b", highlight: "#facc15",
+    ...dark, background: ["#1f1f22", "#17171a", "#0e0e10"], shape: ["#34343a", "#1a1a1d"], soft: "#c9c9d0",
+    number: ["#ffffff", "#e8e8ec"], accent: "#fafafa", ink: "#17171a", highlight: "#facc15",
   },
 };
 
@@ -105,12 +108,12 @@ export function useTheme(): Theme {
 // MARK: Backdrops
 
 /**
- * - "glow": the theme's colors, slowly drifting.
+ * - "glow": the background with a soft light from above.
  * - "waves": water filled up to `level`, which rises with a splash.
  * - "hills": layered hills under a sun as high as `level`.
  * - "stars": a twinkling sky; more stars with a higher `level`.
  * - "bubbles", "rain", "snow": drifting by, more with a higher `level`.
- * - "plain": just the gradient.
+ * - "plain": just the background.
  */
 export type Scene = "glow" | "waves" | "hills" | "stars" | "bubbles" | "rain" | "snow" | "plain";
 
@@ -235,14 +238,16 @@ export function Backdrop({ theme, scene = "glow", level = 0.4, still = false, ..
     shown.set(withSpring(to, { duration: 0.9, bounce: 0.35 }));
     swell.set(withSequence(withTiming(22, { duration: 0.18 }), withSpring(9, { duration: 1.6, bounce: 0.5 })));
   }, [to, shown, swell]);
-  const [top, middle, bottom] = colors.background;
   return (
     <ZStack ignoresSafeArea accessibilityHidden {...props}>
-      <MeshGradient
-        colors={[top, top, middle, middle, top, bottom, bottom, middle, bottom]}
-        animated={scene === "glow" && !still}
-        ignoresSafeArea
-      />
+      <Rectangle fill={{ gradient: colors.background }} ignoresSafeArea />
+      {scene === "glow" ? (
+        <Rectangle
+          fill={{ gradient: [colors.scheme === "dark" ? colors.shape[0] : colors.soft, "clear"], type: "radial", center: "top", endRadius: 420 }}
+          opacity={colors.scheme === "dark" ? 0.55 : 0.7}
+          ignoresSafeArea
+        />
+      ) : null}
       {scene === "glow" || scene === "plain" ? null : (
         <Canvas
           continuous={!still}
@@ -303,7 +308,7 @@ export function BigNumber({ value, label, size = 140, theme, ...props }: Modifie
         contentTransition="numericText"
         animation="spring"
         foregroundStyle={{ gradient: colors.number }}
-        shadow={{ radius: size / 8, y: size / 18, color: colors.scheme === "dark" ? "#000000/25" : "#000000/10" }}
+        shadow={{ radius: size / 14, y: size / 40, color: colors.scheme === "dark" ? "#000000/18" : "#000000/6" }}
       >
         {String(value)}
       </Text>

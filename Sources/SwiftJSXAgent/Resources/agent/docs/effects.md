@@ -16,7 +16,7 @@ export default function App() {
   }));
   return (
     <ZStack>
-      <MeshGradient columns={3} rows={3} animated colors={["#1e1b4b", "#7c3aed", "#db2777"]} ignoresSafeArea />
+      <MeshGradient columns={3} rows={3} animated colors={["#1e1b4b", "#2a2566", "#373080"]} ignoresSafeArea />
       <VStack animatedStyle={card} perspective={1.3} frame={{ width: 250, height: 350 }} cornerRadius={22}
         background={{ gradient: ["#c7d2fe", "#f5d0fe"], start: "topLeading", end: "bottomTrailing" }}
         shadow={{ radius: 20, y: 10, color: "black/40" }}
@@ -54,7 +54,7 @@ export default function App() {
   - In a Home Screen widget they're a still picture of one moment (docs "widgets").
   - To turn an effect off, set its intensity or amount to 0 rather than removing it; removing a type rebuilds the view.
 - You can't write your own shader code; use the built-in effects above, which run on the GPU.
-- `<MeshGradient columns rows colors points animated speed>` blends colors between grid points. `animated` gives a living background. It fills the space it's offered.
+- `<MeshGradient columns rows colors points animated speed>` blends colors between grid points. Keep to close shades of one color: different hues mix to mud. `animated` makes it drift. It fills the space it's offered.
 - `playHaptics(preset | events)` plays a pattern:
   - Presets: "heartbeat", "drumroll", "rumble", "dice", "levelUp", "sparkle".
   - Your own: `[{ time, type: "tap" | "buzz", duration, intensity, sharpness }]`, in seconds and 0–1.

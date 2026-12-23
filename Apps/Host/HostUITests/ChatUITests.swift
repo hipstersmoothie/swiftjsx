@@ -5,10 +5,15 @@ import XCTest
 @MainActor final class ChatUITests: XCTestCase {
     func testAScriptedTurnAndTheDetails() throws {
         let app = XCUIApplication()
+        app.launchArguments = ["-gadgat.welcomed", "YES"]
         app.launch()
         let new = app.buttons["New Gadget"].firstMatch
         XCTAssertTrue(new.waitForExistence(timeout: 15), app.debugDescription)
         new.tap()
+        // No AI connected yet: the way to connect one, or a demo first.
+        let demo = app.buttons["Watch a Demo First"].firstMatch
+        XCTAssertTrue(demo.waitForExistence(timeout: 10), app.debugDescription)
+        demo.tap()
 
         let send = app.buttons["Send: Make me a tip calculator."].firstMatch
         XCTAssertTrue(send.waitForExistence(timeout: 20), app.debugDescription)

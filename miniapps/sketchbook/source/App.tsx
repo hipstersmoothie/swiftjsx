@@ -5,7 +5,7 @@
 import { useState } from "react";
 import {
   Navigator, Screen, ToolbarItem, ScrollView, VStack, HStack, ZStack, Text, Image, Button, Spacer, LazyVGrid, Rectangle,
-  Sheet, ConfirmationDialog, ParticleView, MeshGradient, useNavigation, withAnimation, haptic, playHaptics,
+  Sheet, ConfirmationDialog, ParticleView, useNavigation, withAnimation, haptic, playHaptics,
 } from "swiftjsx";
 import { useSketches, prompt, PAPERS, type Sketch } from "./store";
 import { Editor } from "./Editor";
@@ -116,8 +116,7 @@ function Shelf() {
 function PromptCard({ text, onDraw, onSkip }: { text: string; onDraw: () => void; onSkip: () => void }) {
   return (
     <ZStack frame={{ maxWidth: "infinity", height: 190 }} cornerRadius={26}>
-      <MeshGradient columns={3} rows={3} animated speed={0.6}
-        colors={["#fb923c", "#f472b6", "#facc15", "#f97316", "#fda4af", "#fb7185", "#fbbf24", "#f472b6", "#c084fc"]} />
+      <Rectangle fill="#d9480f" />
       <ParticleView emoji="✏️" birthRate={0.5} size={18} origin="top" />
       <VStack alignment="leading" spacing={10} padding={20} frame={{ maxWidth: "infinity", alignment: "leading" }}>
         <HStack>
@@ -126,12 +125,12 @@ function PromptCard({ text, onDraw, onSkip }: { text: string; onDraw: () => void
           <Button systemImage="dice" title="" tint="white" onPress={onSkip} />
         </HStack>
         <Text key={text} font={{ size: 26, weight: "bold", design: "serif" }} foregroundStyle="white"
-          textEffect={{ type: "typewriter", duration: 1.2 }} lineLimit={2}>{text}</Text>
+          textEffect={{ type: "typewriter", duration: 1.2 }} lineLimit={2} minimumScaleFactor={0.7}>{text}</Text>
         <Spacer />
         <Button onPress={onDraw} pressedScale={0.95}>
           <HStack spacing={6} padding={{ horizontal: 16, vertical: 9 }} background="white" cornerRadius="capsule">
-            <Image systemName="paintbrush.pointed.fill" foregroundStyle="orange" />
-            <Text font="subheadline" fontWeight="bold" foregroundStyle="orange">Draw it</Text>
+            <Image systemName="paintbrush.pointed.fill" foregroundStyle="#d9480f" />
+            <Text font="subheadline" fontWeight="bold" foregroundStyle="#d9480f">Draw it</Text>
           </HStack>
         </Button>
       </VStack>

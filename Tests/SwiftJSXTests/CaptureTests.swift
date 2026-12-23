@@ -36,6 +36,15 @@ struct CaptureTests {
         #expect(distinctColors(image) > 2, "the image is blank")
     }
 
+    /// `<Button systemImage="chevron.left">` with no title drew nothing.
+    @Test func aButtonThatsOnlyASymbolShows() async throws {
+        let runtime = try fixture("IconButton")
+        defer { runtime.close() }
+        #expect(await eventually { runtime.find("Button") != nil })
+        let image = try #require(runtime.renderImage(size: CGSize(width: 40, height: 40), scale: 2))
+        #expect(distinctColors(image) > 1, "the button is blank")
+    }
+
     /// Releasing an ImageRenderer that drew views with appear effects inside
     /// list, scroll or text field views used to crash SwiftUI ("no current
     /// update to enqueue action to"): an agent's screenshot of a guest could

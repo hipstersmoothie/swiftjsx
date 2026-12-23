@@ -5,13 +5,14 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Navigator, Screen, ToolbarItem, ScrollView, VStack, HStack, ZStack, Text, Image, Button, Slider, Spacer,
-  RoundedRectangle, Circle, MeshGradient, ParticleView, Menu,
+  RoundedRectangle, Circle, Rectangle, ParticleView, Menu,
   playNotes, playNote, useMusic, usePersistentState, haptic, toast, celebrate, type Note, type ColorValue,
 } from "swiftjsx";
 import { STEPS, TRACKS, PRESETS, INSTRUMENTS, VIBES, WHITE, BLACK, type Beat, type Track } from "./patterns";
 
-const CELL = 18;
-const KEY_W = 42;
+const CELL = 24;
+// Eight of them fit the card on the smallest phone.
+const KEY_W = 36;
 const KEY_GAP = 3;
 
 export default function App() {
@@ -25,7 +26,8 @@ export default function App() {
   const [lastNote, setLastNote] = useState("A4");
   const [pressed, setPressed] = useState<string | null>(null);
 
-  useMusic(vibe, { volume: playing ? 0.35 : 0.2 });
+  // It goes on with the phone locked, and the beat with it.
+  useMusic(vibe, { volume: playing ? 0.35 : 0.2, background: true });
 
   // The sequencer reads the latest beat through a ref, so editing doesn't restart the clock.
   const latest = useRef(beat);
@@ -101,8 +103,7 @@ export default function App() {
     <Navigator>
       <Screen title="Beat Pad" preferredColorScheme="dark">
         <ZStack>
-          <MeshGradient columns={3} rows={3} animated speed={playing ? 1.6 : 0.5}
-            colors={["#0f0a1f", "#2e1065", "#0f172a", "#4c1d95", "#831843", "#1e1b4b", "#0f0a1f", "#312e81", "#0f0a1f"]} ignoresSafeArea />
+          <Rectangle fill={{ gradient: ["#231544", "#160e2c", "#0f0a1f"] }} ignoresSafeArea />
           <ParticleView preset="sparkles" burst={kicks} count={24} origin={[0.5, 0.22]} colors={["#f0abfc", "#fde68a", "#a5f3fc"]} ignoresSafeArea />
           <ScrollView>
             <VStack spacing={16} padding={16}>
@@ -186,6 +187,7 @@ export default function App() {
               <Card>
                 <VStack spacing={10} alignment="leading">
                   <Text font="caption" fontWeight="bold" foregroundStyle="white/60" textCase="uppercase">Room tone</Text>
+                  <Text font="caption" foregroundStyle="white/60">Keeps playing when your phone is locked</Text>
                   <HStack spacing={8}>
                     {VIBES.map((v) => (
                       <Button key={v.label} onPress={() => { setVibe(v.id); haptic("selection"); }} pressedScale={0.92}>
@@ -264,7 +266,7 @@ function StepRow({ values, color, step, onPress }: {
         const now = i === step;
         return (
           <HStack key={i} spacing={0} padding={{ trailing: i % 4 === 3 ? 6 : 2 }}>
-            <ZStack frame={{ width: CELL, height: CELL + 6 }} onTapGesture={() => onPress(i)} contentShape="rectangle">
+            <ZStack frame={{ maxWidth: "infinity", height: CELL }} onTapGesture={() => onPress(i)} contentShape="rectangle">
               <RoundedRectangle cornerRadius={5}
                 fill={on ? color : i % 4 === 0 ? "white/18" : "white/9"}
                 stroke={now ? "white" : undefined} lineWidth={now ? 2 : 0}

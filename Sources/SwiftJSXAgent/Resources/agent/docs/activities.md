@@ -40,4 +40,5 @@ runningLiveActivities();                         // [{ id, activity, props }] (a
 
 - It's drawn ahead of time from its props, like a widget: no state, effects or animations. A countdown is `<Text date={ms} dateStyle="timer" />`, which ticks on its own; anything else changes only when you update it.
 - Props are JSON (numbers for times). Keep the drawing small: it has to fit in 4 KB, or start fails and says so.
+- On a locked phone the app is paused within seconds: its timers stop, so it can't call `updateLiveActivity` at the next round. What has to be right while it's locked goes in the props at the start: count down with `dateStyle="timer"` to the time that matters (the end of the whole workout, not only of this round) and update when the app is open again (`useEffect` on the state, and compute the round from the start time, never by counting ticks). Only a sound the person hears keeps it running (docs "audio", `background: true`). Don't promise more than that.
 - Keep one activity per thing (store its id) and end it when the thing is over.

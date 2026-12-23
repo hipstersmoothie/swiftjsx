@@ -6,6 +6,7 @@
 #include <CoreFoundation/CoreFoundation.h>
 #include <JavaScriptCore/JavaScriptCore.h>
 #include <stdbool.h>
+#include "SwiftJSXAudioGuard.h"
 
 #ifdef __cplusplus
 extern "C" {

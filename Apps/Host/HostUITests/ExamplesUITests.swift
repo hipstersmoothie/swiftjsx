@@ -9,6 +9,7 @@ import XCTest
     override func setUp() {
         continueAfterFailure = true
         app = XCUIApplication()
+        app.launchArguments = ["-gadgat.welcomed", "YES"]
         app.launch()
     }
 
@@ -94,6 +95,24 @@ import XCTest
         XCTAssertTrue(playing.waitForExistence(timeout: 5), "didn't start playing: \(app.debugDescription)")
         sleep(2)
         shot("beatpad-playing")
+    }
+
+    /// Rain with gadg.at in the background: what App Review is told to try for the audio
+    /// background mode (AppStore.md). A simulator running a test never puts the app to sleep,
+    /// so this only shows it survives; on a phone, listen.
+    func testBeatPadsRainKeepsPlayingInTheBackground() throws {
+        open("dev.swiftjsx.beatpad")
+        let dry = app.buttons["Dry"].firstMatch, rain = app.buttons["Rain"].firstMatch
+        XCTAssertTrue(rain.waitForExistence(timeout: 20), app.debugDescription)
+        for _ in 0..<4 where !rain.isHittable { app.swipeUp() }
+        rain.tap()
+        sleep(1)
+        shot("beatpad-rain")
+        XCUIDevice.shared.press(.home)
+        XCTAssertFalse(app.wait(for: .runningBackgroundSuspended, timeout: 8), "asleep: the rain stopped")
+        app.activate()
+        XCTAssertTrue(dry.waitForExistence(timeout: 5))
+        if ProcessInfo.processInfo.environment["GADGAT_KEEP_RAIN"] == nil { dry.tap() }
     }
 
     // MARK: -

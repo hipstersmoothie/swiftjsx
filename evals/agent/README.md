@@ -5,7 +5,7 @@ Eighteen app prompts (`prompts.json`) that the agent builds from a blank app. Th
 the type checker and `Agent`. It runs on a Mac with a real model:
 
 ```sh
-ANTHROPIC_API_KEY=… swift run AgentEval --model claude-opus-5-5 --budget 5
+ANTHROPIC_API_KEY=… swift run AgentEval --model claude-opus-5-6 --budget 5
 OPENROUTER_API_KEY=… swift run AgentEval --openrouter deepseek/deepseek-v4.1-flash --only todo,dice
 ```
 
@@ -33,6 +33,38 @@ An app **passes** when all of these hold:
 
 The checks are loose on purpose: they catch broken or missing apps, not ugly ones.
 Results, with each app's files and transcript, go to `results/` (not committed).
+
+## Chats, 2026-12-23
+
+`chats.json` has ten longer conversations: a first request, then the follow-ups a person
+would send ("add a widget", "it looks boring"). `--prompts` picks the file. Each app's
+files, screenshots and `chat.md` (what was said, every tool call, what it cost) go in
+`results/`. Read `chat.md`: that's where the friction shows. The run stops at `--budget`
+dollars, and before an OpenRouter balance's last `--keep` (0.25).
+
+```sh
+OPENROUTER_API_KEY=… swift run AgentEval --prompts evals/agent/chats.json \
+  --openrouter anthropic/claude-haiku-5.5 --only plants,mood --budget 0.10
+```
+
+| | Passed | Cost per chat |
+|---|---|---|
+| Claude Haiku 5.5 (OpenRouter) | 10/10 | about $0.01 |
+| Claude Opus 5.5 | 2/2 (ski-trip, word-game) | $0.20, $0.60 |
+| Claude Opus 5.6 | 2/2 (reading-list, packing) | $0.40, $0.40 |
+| DeepSeek V4.1 Flash | 1/2 (mood ran out of budget) | $0.07 |
+
+Opus ran only four chats, to save money, and the runs weren't all on the same harness:
+fixes went in between them. What the chats led to: `use_preview` finds views by their
+words, plain text fields in lists, readable labels on pale buttons, tall screens that start
+at the top, `ShareLink` with a title and style, sound that carries on with the phone locked, and
+docs on location and on what a locked phone can do.
+
+A second pass, on backgrounds (Haiku 4 chats, then 3, all passed, about $0.09): the rule
+"backgrounds stay in one color" was only in docs "design", which golden-hour never opened, so
+it drew purple into orange under a black title. In the reference, which every request has, it
+took: both re-runs used the sunset theme. It also showed that a `Button` with only a
+`systemImage` drew nothing (fixed in the kit).
 
 ## Results, 2026-12-15: 3D, 2.5D and device APIs
 

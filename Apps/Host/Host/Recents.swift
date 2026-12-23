@@ -77,6 +77,18 @@ final class Recents {
 
     static func name(_ id: String) -> String { "shot-\(id)" }
 
+    /// Where an example goes in the gallery: a mix of useful and fun first, the ones that
+    /// mostly show off a part of the kit last. One that isn't listed comes in between, by name.
+    static func rank(_ id: String) -> Int {
+        let name = String(id.split(separator: ".").last ?? "")
+        if let first = first.firstIndex(of: name) { return first }
+        return last.contains(name) ? 200 : 100
+    }
+
+    private static let first = ["habits", "duskroll", "weather", "beatpad", "recipes", "game2048", "sketchbook", "scribbleputt",
+                                "water", "lens", "flashcards", "starfall", "fitness", "sproutling", "oddoneout", "bookclub"]
+    private static let last: Set = ["settings", "social", "shop", "chat", "kanban", "calculator", "bluesky"]
+
     /// What an example is, for people (its manifest's description is for developers: the
     /// APIs it shows off). Nil for anything that isn't an example.
     static func blurb(_ app: MiniApp) -> String? {
@@ -84,7 +96,7 @@ final class Recents {
     }
 
     private static let blurbs: [String: String] = [
-        "dev.swiftjsx.beatpad": "A 16-step drum machine with a keyboard and rainy-night ambience.",
+        "dev.swiftjsx.beatpad": "A drum machine with a keyboard and rainy nights.",
         "dev.swiftjsx.bluesky": "Bluesky's feeds, threads and profiles.",
         "dev.swiftjsx.bookclub": "Whose pick it is, what you're reading, and who's coming.",
         "dev.swiftjsx.calculator": "Exact decimals, and a scientific mode.",
@@ -145,7 +157,7 @@ struct IconArt: View {
     var body: some View {
         let color = Color(manifest: icon.color ?? "blue")
         GeometryReader { geo in
-            Rectangle().fill(color.gradient)
+            Rectangle().fill(color)
                 .overlay {
                     Image(systemName: icon.symbol ?? "app")
                         .font(.system(size: min(geo.size.width, geo.size.height) * 0.36, weight: .semibold))

@@ -27,13 +27,13 @@ struct AccountView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            Form { Group {
                 if account.isSignedIn { signedIn } else { signedOut }
                 if let agent {
                     Section {
                         Button(action: agent.open) {
                             HStack {
-                                Label("Agent Settings", systemImage: "gearshape")
+                                Label("AI Model", systemImage: "sparkles")
                                 Spacer()
                                 Text(agent.detail).foregroundStyle(.secondary).lineLimit(1)
                                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
@@ -42,7 +42,7 @@ struct AccountView: View {
                         .foregroundStyle(.primary)
                         .accessibilityIdentifier("agentSettings")
                     } footer: {
-                        Text("The model that builds your gadgets, and its key.")
+                        Text("What builds your gadgets, what it costs, and your key.")
                     }
                 }
                 if let opensGadgetsFullScreen {
@@ -55,7 +55,9 @@ struct AccountView: View {
                         Text("Gadgets fill the screen instead of opening in a card you swipe down. Any gadget can also go all the way full screen, with no bar, from its ⋯ menu.")
                     }
                 }
-            }
+                AboutSection()
+            }.listRowBackground(Brand.card) }
+            .brandForm()
             .navigationTitle("Account")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -71,7 +73,7 @@ struct AccountView: View {
     @ViewBuilder private var signedOut: some View {
         if welcome {
             Section {
-                Text("Sign in with your atproto account to keep your gadgets' data in your own account, use it on all your devices, and share gadgets with friends.")
+                Text("Sign in with your Bluesky account to keep your gadgets' data in your own account, use it on all your devices, and share gadgets with friends.")
                 Text("You can do this later: until then, everything stays on this phone.").foregroundStyle(.secondary)
             }
         }
@@ -92,16 +94,16 @@ struct AccountView: View {
             .disabled(handle.isEmpty || signingIn)
             .accessibilityIdentifier("signIn")
         } header: {
-            Text("Your atproto handle")
+            Text("Your Bluesky handle")
         } footer: {
-            Text("A Bluesky account works. Your gadgets and their data are kept in your own account's private storage, shared only with the people you pick.")
+            Text("Your gadgets and their data are kept in your own account's private storage, shared only with the people you pick. Any atproto account works.")
         }
         Section {
             Link("Create a Bluesky Account", destination: URL(string: "https://bsky.app")!)
         } header: {
             Text("No account yet?")
         } footer: {
-            Text("Any atproto account works; Bluesky's is free. Come back and sign in with its handle.")
+            Text("It's free. Come back and sign in with its handle.")
         }
         if let error = account.error {
             Section { Text(error).foregroundStyle(.red).font(.footnote) }
@@ -119,7 +121,7 @@ struct AccountView: View {
             } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
                 return
             } catch {
-                account.error = "\(error)"
+                account.error = readable(error)
             }
         }
     }
@@ -138,7 +140,7 @@ struct AccountView: View {
                     Text("\(account.name(request.author)) wants to be on “\(request.space.skey.capitalized)”").font(.subheadline)
                     if let message = request.message { Text(message).font(.footnote).foregroundStyle(.secondary) }
                     HStack {
-                        Button("Let In") { Task { await account.approve(request) } }.buttonStyle(.borderedProminent)
+                        Button("Let In") { Task { await account.approve(request) } }.buttonStyle(.borderedProminent).foregroundStyle(Brand.onColor).tint(Brand.teal)
                         Button("Ignore") { account.dismiss(request) }.buttonStyle(.bordered)
                         Spacer()
                         Menu {
@@ -282,7 +284,7 @@ struct GadgetSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            Form { Group {
                 if !account.isSignedIn && !isPublic {
                     Section { Text("Sign in to open gadgets shared with you.") }
                 } else if let state {
@@ -294,7 +296,8 @@ struct GadgetSheet: View {
                     ProgressView()
                 }
                 if let error { Section { Text(error).foregroundStyle(.red).font(.footnote) } }
-            }
+            }.listRowBackground(Brand.card) }
+            .brandForm()
             .navigationTitle("Gadget")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }

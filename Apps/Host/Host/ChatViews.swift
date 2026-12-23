@@ -2,8 +2,8 @@ import SwiftJSXAgent
 import SwiftJSXHost
 import SwiftUI
 
-// The create screen's conversation, drawn like Messages: blue bubbles for the person,
-// gray for the agent, tails on the last bubble of a run, a typing indicator while it
+// The create screen's conversation, laid out like Messages in gadg.at's look: pink bubbles
+// for the person, cards for the agent, outlined in ink, tails on the last bubble of a run, a typing indicator while it
 // works, and its tool use folded into one quiet line per turn.
 
 /// One thing in the conversation, made from the editor's messages and the agent's transcript.
@@ -71,7 +71,7 @@ enum ChatItem: Identifiable, Equatable {
         if running {
             // While it works, the typing indicator says what it's doing.
             let streaming = transcript.last.map { if case .reply(let text) = $0.kind { !text.isEmpty } else { false } } ?? false
-            if !streaming { items.append(.typing(activity: status.map { $0.isError ? "Fixing a problem…" : "Checking…" } ?? steps.last?.text)) }
+            if !streaming { items.append(.typing(activity: status.map { $0.isError ? "Fixing a problem…" : "Checking…" } ?? steps.last.map { WorkSummary.doing($0.text) })) }
         } else {
             flush()
         }
@@ -106,8 +106,8 @@ struct BubbleShape: Shape {
         hook.addCurve(to: CGPoint(x: w + 5, y: h), control1: CGPoint(x: w - 8, y: h - 6), control2: CGPoint(x: w - 1, y: h - 1))
         hook.addCurve(to: CGPoint(x: w - 17, y: h - 4), control1: CGPoint(x: w - 5, y: h + 1), control2: CGPoint(x: w - 11, y: h - 1))
         hook.closeSubpath()
-        path.addPath(hook)
-        return path
+        // One outline around both, so it can be drawn in ink.
+        return path.union(hook)
     }
 }
 
@@ -118,6 +118,7 @@ extension View {
         background {
             BubbleShape(tail: tail)
                 .fill(style)
+                .stroke(Brand.ink, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
                 .scaleEffect(x: mine ? 1 : -1, y: 1)
         }
     }
@@ -136,11 +137,11 @@ struct ChatBubble: View {
             } else {
                 Text(Self.markdown(text))
                     .font(.body)
-                    .foregroundStyle(mine ? Color.white : Color.primary)
-                    .tint(mine ? .white : .blue)
+                    .foregroundStyle(mine ? Brand.onColor : Brand.ink)
+                    .tint(mine ? Brand.onColor : Brand.accent)
                     .padding(.horizontal, 13)
                     .padding(.vertical, 8)
-                    .bubble(mine ? AnyShapeStyle(Color.blue.gradient) : AnyShapeStyle(Color(.systemGray5)), mine: mine, tail: tail)
+                    .bubble(mine ? Brand.pink : Brand.card, mine: mine, tail: tail)
                     .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 18, style: .continuous))
                     .contextMenu {
                         Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = text }
@@ -164,7 +165,7 @@ struct ChatBubble: View {
     }
 }
 
-/// The agent is working: three dots in a gray bubble, and what it's doing under it.
+/// The agent is working: three dots in a bubble, and what it's doing under it.
 struct TypingBubble: View {
     let activity: String?
 
@@ -176,7 +177,7 @@ struct TypingBubble: View {
                     ForEach(0..<3) { i in
                         let phase = (sin((t * 2 * .pi / 1.2) - Double(i) * 0.9) + 1) / 2
                         Circle()
-                            .fill(Color(.systemGray))
+                            .fill(Brand.muted)
                             .frame(width: 9, height: 9)
                             .opacity(0.35 + 0.65 * phase)
                             .offset(y: -2 * phase)
@@ -184,12 +185,12 @@ struct TypingBubble: View {
                 }
                 .padding(.horizontal, 15)
                 .padding(.vertical, 13)
-                .bubble(Color(.systemGray5), mine: false, tail: true)
+                .bubble(Brand.card, mine: false, tail: true)
             }
             if let activity {
                 Text(activity)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Brand.muted)
                     .padding(.leading, 6)
                     .id(activity)
                     .transition(.opacity)
@@ -202,13 +203,15 @@ struct TypingBubble: View {
     }
 }
 
-/// What the agent did in a turn, in one line ("Edited App.tsx and split.ts · Runs"); tap for the steps.
+/// What the agent did in a turn, in one line anyone can read ("Made changes · Works"); tap
+/// for the steps, file by file.
 struct WorkSummary: View {
     let steps: [ChatStep]
     let status: ChatStep?
     /// Undoes this turn (only the last turn has it, like Undo Send).
     var undo: (() -> Void)?
     @State private var expanded = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(spacing: 6) {
@@ -216,13 +219,13 @@ struct WorkSummary: View {
                 withAnimation(.snappy) { expanded.toggle() }
             } label: {
                 HStack(spacing: 5) {
-                    if !steps.isEmpty || status == nil { Text(Self.summary(steps)) }
+                    if status == nil || !steps.isEmpty && !typeSize.isAccessibilitySize { Text(Self.summary(steps)) }
                     if let status {
-                        if !steps.isEmpty { Text("·") }
-                        Label(status.isError ? "Problem" : "Runs",
+                        if !steps.isEmpty, !typeSize.isAccessibilitySize { Text("·") }
+                        Label(status.isError ? "Not working yet" : "Works",
                               systemImage: status.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
                             .labelStyle(.titleAndIcon)
-                            .foregroundStyle(status.isError ? AnyShapeStyle(.orange) : AnyShapeStyle(.green))
+                            .foregroundStyle(status.isError ? AnyShapeStyle(.orange) : AnyShapeStyle(Self.works))
                     }
                     if !steps.isEmpty || status?.isError == true {
                         Image(systemName: "chevron.right")
@@ -230,20 +233,26 @@ struct WorkSummary: View {
                             .rotationEffect(.degrees(expanded ? 90 : 0))
                     }
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(Brand.muted)
                 .lineLimit(1)
+                .frame(minHeight: 28)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .allowsHitTesting(!steps.isEmpty || status?.isError == true)
+            // Room for Undo at its right, however big the text.
+            .padding(.trailing, undo != nil && typeSize.isAccessibilitySize ? 84 : 0)
             .frame(maxWidth: .infinity)
             // Like Undo Send: the last turn can be taken back right where it happened.
             .overlay(alignment: .trailing) {
                 if let undo {
                     Button("Undo", action: undo)
-                        .font(.caption.weight(.semibold))
+                        .font(.caption.weight(.bold))
                         .buttonStyle(.borderless)
-                        .padding(.trailing, 4)
+                        .tint(Brand.accent)
+                        .frame(minWidth: 44, minHeight: 28)
+                        .contentShape(Rectangle())
                         .transition(.opacity)
                 }
             }
@@ -261,7 +270,8 @@ struct WorkSummary: View {
                 .font(.caption)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(10)
-                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(Brand.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Brand.ink.opacity(0.25), lineWidth: 1))
                 .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
             }
         }
@@ -269,31 +279,25 @@ struct WorkSummary: View {
         .padding(.vertical, 2)
     }
 
+    /// A green that reads as small text by day.
+    private static let works = Color(light: 0x1B7F3B, dark: 0x5FD483)
+
+    /// The steps in a few plain words. File names are for the expanded list.
     static func summary(_ steps: [ChatStep]) -> String {
-        var written = unique(steps.compactMap { $0.text.hasPrefix("Wrote ") ? String($0.text.dropFirst(6)) : nil })
-        let deleted = unique(steps.compactMap { $0.text.hasPrefix("Deleted ") ? String($0.text.dropFirst(8)) : nil })
-        if steps.contains(where: { $0.text.hasPrefix("Changed the app's settings") }) { written.append("settings") }
-        var parts: [String] = []
-        if !written.isEmpty { parts.append("Edited " + list(written)) }
-        if !deleted.isEmpty { parts.append((parts.isEmpty ? "Deleted " : "deleted ") + list(deleted)) }
-        if parts.isEmpty {
-            return steps.count == 1 ? steps[0].text : steps.isEmpty ? "Built" : "\(steps.count) steps"
+        if steps.isEmpty { return "Updated" }
+        if steps.contains(where: { step in ["Wrote ", "Deleted ", "Changed the app's settings"].contains { step.text.hasPrefix($0) } }) {
+            return "Made changes"
         }
-        return parts.joined(separator: ", ")
+        return "Had a look"
     }
 
-    private static func unique(_ names: [String]) -> [String] {
-        var seen = Set<String>()
-        return names.map { $0.replacingOccurrences(of: " (failed)", with: "") }.filter { seen.insert($0).inserted }
-    }
-
-    private static func list(_ names: [String]) -> String {
-        switch names.count {
-        case 1: names[0]
-        case 2: "\(names[0]) and \(names[1])"
-        case 3: "\(names[0]), \(names[1]) and \(names[2])"
-        default: "\(names[0]), \(names[1]) and \(names.count - 2) more"
-        }
+    /// What it's doing now, from the last step it finished.
+    static func doing(_ step: String) -> String {
+        let doing: [(String, String)] = [
+            ("Wrote ", "Writing your gadget…"), ("Changed the app's settings", "Setting it up…"), ("Read the docs", "Looking something up…"),
+            ("Took a screenshot", "Checking how it looks…"), ("Read ", "Reading what's there…"), ("Deleted ", "Tidying up…"),
+        ]
+        return doing.first { step.hasPrefix($0.0) }?.1 ?? "Trying it out…"
     }
 }
 
@@ -304,7 +308,7 @@ struct SystemLine: View {
     var body: some View {
         Text(text)
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Brand.muted)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 24)
@@ -333,6 +337,7 @@ struct ChipRow: View {
                             .padding(.vertical, 7)
                             .foregroundStyle(.white)
                             .background(Look.all[0].gradient, in: Capsule())
+                            .overlay(Capsule().strokeBorder(Brand.ink, lineWidth: 1.5))
                             .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
@@ -346,8 +351,10 @@ struct ChipRow: View {
                         .font(.subheadline)
                         .padding(.horizontal, 13)
                         .padding(.vertical, 7)
-                        .foregroundStyle(.blue)
-                        .background(Capsule().strokeBorder(Color.blue.opacity(0.5), lineWidth: 1))
+                        .fontWeight(.medium)
+                        .foregroundStyle(Brand.ink)
+                        .background(Brand.card, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Brand.ink, lineWidth: 1.5))
                         .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
@@ -360,7 +367,7 @@ struct ChipRow: View {
     }
 }
 
-/// The gadget as a contact: its icon in a circle and its name, like the top of a conversation in Messages.
+/// The gadget as a contact: its icon and its name, like the top of a conversation in Messages.
 struct ChatHeader: View {
     let icon: MiniAppManifest.Icon
     let name: String
@@ -368,14 +375,8 @@ struct ChatHeader: View {
 
     var body: some View {
         VStack(spacing: -6) {
-            Circle()
-                .fill(Color(manifest: icon.color ?? "blue").gradient)
+            AppIcon(icon: icon)
                 .frame(width: 46, height: 46)
-                .overlay {
-                    Image(systemName: icon.symbol ?? "app")
-                        .font(.system(size: 21, weight: .semibold))
-                        .foregroundStyle(.white)
-                }
                 .overlay(alignment: .topTrailing) {
                     if problems > 0 {
                         Text("\(problems)")
@@ -400,7 +401,7 @@ struct ChatHeader: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(name + (problems > 0 ? ", \(problems) problems" : ""))
-        .accessibilityHint("Shows problems, the view tree and the files")
+        .accessibilityHint("Shows its problems and its code")
     }
 }
 

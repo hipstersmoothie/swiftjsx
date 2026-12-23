@@ -84,10 +84,10 @@ enum Automation {
             guard let i = args.firstIndex(of: flag) else { return [] }
             return Array(args[(i + 1)...].prefix { !$0.hasPrefix("--") })
         }
-        guard args.contains(where: { ["--open", "--create-demo", "--cycle", "--agent-demo", "--agent", "--agent-eval", "--settings",
+        guard args.contains(where: { ["--open", "--create-demo", "--new", "--demo", "--setup", "--cycle", "--agent-demo", "--agent", "--agent-eval", "--settings",
                                       "--atproto-dev", "--publish", "--request-access", "--approve-requests", "--install-shared", "--widgets", "--show-groups", "--publish-group",
                                       "--background-refresh", "--run-action", "--spotlight", "--gallery", "--live-activity", "--share", "--share-sheet", "--toggle", "--background", "--example-shots", "--show", "--welcome", "--account",
-                                      "--opens-full-screen", "--forget-full-screen", "--demo-agent", "--demo-agent-slow", "--home-screen"].contains($0) }) else { return }
+                                      "--opens-full-screen", "--forget-full-screen", "--demo-agent", "--demo-agent-slow", "--home-screen", "--add-widget"].contains($0) }) else { return }
         try? FileManager.default.removeItem(at: logURL)
         // A locked phone suspends the app mid-run.
         UIApplication.shared.isIdleTimerDisabled = true
@@ -166,6 +166,11 @@ enum Automation {
             log("home screen: \(id)'s page link, \(url?.absoluteString.count ?? 0) characters, made in \(ContinuousClock.now - start)")
             if homeScreen.dropFirst().first == "open", let url { HomeScreen.openInSafari(url) }
         }
+        // The Add Widget sheet: --add-widget <gadget id>.
+        if let id = values(after: "--add-widget").first, let app = library.allApps.first(where: { $0.id == id }) {
+            await library.widgets.finish()
+            library.addingWidget = app
+        }
         if let words = values(after: "--spotlight").first {
             try? await Task.sleep(for: .seconds(3))  // the library indexes after launch
             let found = await spotlight(words)
@@ -213,6 +218,10 @@ enum Automation {
                 }
             }
         }
+        // --new: the create screen, waiting for the person (with --demo-agent). --demo: the scripted demo. --setup: connecting an AI.
+        if args.contains("--new") { library.create() }
+        if args.contains("--demo") { library.createDemo() }
+        if args.contains("--setup") { library.settingUp = .create }
         if args.contains("--welcome") { library.showWelcome = true }
         if args.contains("--settings") { library.showSettings = true }
         if args.contains("--account") { library.showAccount = true }
@@ -338,7 +347,7 @@ enum Automation {
 
     private static func createDemo(_ library: Library) async {
         let before = footprint()
-        library.create()
+        library.createDemo()
         guard let editor = library.editor else { return }
         let opened = ContinuousClock.now
         _ = await until(timeout: .seconds(30)) { editor.session.runtime?.lastCommit != nil }

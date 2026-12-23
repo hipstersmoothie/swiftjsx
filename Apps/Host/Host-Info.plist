@@ -22,9 +22,16 @@
 		<string>at.gadg.app.widgets.refresh</string>
 		<string>at.gadg.app.build.*</string>
 	</array>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>
+		<!-- A gadget's sound that goes on with the phone locked (`background: true`). -->
+		<string>audio</string>
 	</array>
 </dict>
 </plist>

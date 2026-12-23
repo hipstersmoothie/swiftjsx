@@ -61,6 +61,11 @@
         "done": {
           "type": "boolean"
         },
+        "doneAt": {
+          "type": "string",
+          "format": "datetime",
+          "description": "When it was marked done."
+        },
         "flagged": {
           "type": "boolean"
         },

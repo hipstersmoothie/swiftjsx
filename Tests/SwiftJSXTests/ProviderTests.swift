@@ -182,7 +182,7 @@ func sampleRequest(_ model: ModelPreset) -> ModelRequest {
         #expect(sent.headers["anthropic-version"] == AnthropicProvider.apiVersion)
         #expect(sent.headers["anthropic-beta"] == AnthropicProvider.fallbackBeta)
         let body = sent.body
-        #expect(body["model"]?.string == "claude-opus-5-5")
+        #expect(body["model"]?.string == "claude-opus-5-6")
         #expect(body["fallbacks"]?.string == "default")
         #expect(body["output_config"]?["effort"]?.string == "medium")
         #expect(body["cache_control"]?["type"]?.string == "ephemeral")
@@ -228,5 +228,25 @@ func sampleRequest(_ model: ModelPreset) -> ModelRequest {
         await #expect(throws: ProviderError.missingKey("Anthropic")) {
             try await keyless.send(sampleRequest(.claudeHaiku)) { _ in }
         }
+    }
+
+    /// A pasted key is checked with a free request, and what came back is put plainly.
+    @Test func checksKeys() throws {
+        let anthropic = try #require(KeyCheck.request("k", for: .anthropic))
+        #expect(anthropic.url?.absoluteString == "https://api.anthropic.com/v1/models")
+        #expect(anthropic.value(forHTTPHeaderField: "x-api-key") == "k" && anthropic.value(forHTTPHeaderField: "anthropic-version") != nil)
+        #expect(try #require(KeyCheck.request("k", for: .openRouter)).url?.absoluteString == "https://openrouter.ai/api/v1/key")
+        #expect(KeyCheck.request("k", for: .custom(baseURL: URL(string: "http://localhost:11434/v1")!)) == nil)
+        #expect(KeyCheck.interpret(status: 200, data: Data(), provider: .openRouter) == .works)
+        #expect(KeyCheck.interpret(status: 401, data: Data(), provider: .anthropic) == .rejected)
+        #expect(KeyCheck.interpret(status: 400, data: Data(), provider: .gemini) == .rejected)
+        if case .unknown = KeyCheck.interpret(status: 503, data: Data(), provider: .openAI) {} else { Issue.record("a server error isn't a bad key") }
+        #expect(KeyCheck.hasCredit(Data(#"{"data":{"total_credits":10,"total_usage":1.5}}"#.utf8)))
+        #expect(!KeyCheck.hasCredit(Data(#"{"data":{"total_credits":0,"total_usage":0}}"#.utf8)))
+    }
+
+    @Test func claudeThroughOpenRouter() {
+        #expect(ModelPreset.claudeOpus.onOpenRouter.id == "anthropic/claude-opus-5.6")
+        #expect(ModelPreset.claudeHaiku.onOpenRouter.id == "anthropic/claude-haiku-5.5")
     }
 }

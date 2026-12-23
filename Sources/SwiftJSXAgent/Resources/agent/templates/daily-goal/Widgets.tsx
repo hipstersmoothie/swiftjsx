@@ -1,5 +1,5 @@
 import { startOfTomorrow } from "date-fns";
-import { Backdrop, BigNumber, HStack, RoundButton, RoundedRectangle, Spacer, Text, VStack, defineWidgets, themes, type WidgetProps } from "swiftjsx";
+import { Backdrop, BigNumber, HStack, RoundButton, RoundedRectangle, Spacer, Text, VStack, ZStack, defineWidgets, themes, type WidgetProps } from "swiftjsx";
 import { GOAL, addGlasses, inARow, look, useDays } from "./days";
 
 const { highlight, text } = themes[look.theme];
@@ -30,13 +30,22 @@ function Week({ date }: WidgetProps) {
         <Text font="headline" fontWeight="heavy">This week</Text>
         <Text font="caption" bold shadow={lift}>{streak > 0 ? inARow(streak) : `${GOAL} a day`}</Text>
         <Spacer />
-        <BigNumber theme={look.theme} size={54} value={glasses} />
+        <HStack spacing={12}>
+          <BigNumber theme={look.theme} size={54} value={glasses} />
+          <RoundButton theme={look.theme} size={38} systemImage="plus" label="Add a glass" intent={{ action: "add" }} />
+        </HStack>
       </VStack>
       <HStack alignment="bottom" spacing={8} frame={{ maxWidth: "infinity", maxHeight: "infinity", alignment: "bottomTrailing" }}>
         {week.map((day, i) => (
           <VStack key={day.id} spacing={4}>
-            <RoundedRectangle cornerRadius={7} fill={i === 6 ? highlight : text} opacity={i === 6 ? 1 : 0.85}
-              frame={{ width: 18, height: 8 + Math.min(day.glasses / GOAL, 1.1) * 78 }} />
+            {/* The goal, and how far up it the day got. */}
+            <ZStack alignment="bottom" frame={{ width: 18, height: 88 }}>
+              <RoundedRectangle cornerRadius={7} fill="white/16" />
+              {day.glasses > 0 ? (
+                <RoundedRectangle cornerRadius={7} fill={i === 6 ? highlight : text}
+                  frame={{ width: 18, height: 14 + Math.min(day.glasses / GOAL, 1) * 74 }} />
+              ) : null}
+            </ZStack>
             <Text font="caption2" bold shadow={lift}>{day.letter}</Text>
           </VStack>
         ))}

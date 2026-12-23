@@ -28,10 +28,10 @@ extension MiniApp {
             export default function App() {
               return (
                 <Navigator>
-                  <Screen title="New App">
+                  <Screen title="New Gadget">
                     <VStack spacing={12} padding={24}>
                       <Image systemName="sparkles" font="largeTitle" foregroundStyle="indigo" />
-                      <Text font="title3" textAlignment="center">Describe the app you want.</Text>
+                      <Text font="title3" textAlignment="center">Your gadget shows up here.</Text>
                     </VStack>
                   </Screen>
                 </Navigator>
@@ -224,4 +224,18 @@ extension ScriptStep {
 
         """
     }
+}
+
+extension ScriptStep {
+    /// The tip splitter as a demo for people: four turns, in plain words, and none of them
+    /// leaves a mistake (the third and its fix are one).
+    public static let demo: [ScriptStep] = {
+        let steps = tipSplitter
+        return [
+            steps[0],
+            ScriptStep(prompt: steps[1].prompt, reply: "Done. Pick how many people, and see what each one owes.", edits: steps[1].edits),
+            ScriptStep(prompt: steps[2].prompt, reply: "There's a Round Up switch now.", edits: steps[2].edits + steps[3].edits),
+            steps[4],
+        ]
+    }()
 }

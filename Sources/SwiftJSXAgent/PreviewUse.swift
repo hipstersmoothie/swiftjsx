@@ -13,14 +13,20 @@ enum PreviewUse {
     static func perform(_ args: [String: JSON], on runtime: JSXRuntime) -> Result<String, Message> {
         let tree = runtime.viewTree()
         let action = args["action"]?.string ?? "tap"
-        let id = args["id"]?.number.map { Int($0) }
+        var id = args["id"]?.number.map { Int($0) }
+        if id == nil, let label = args["label"]?.string, !label.isEmpty, action != "back", action != "close" {
+            guard let match = labelled(label, for: action, in: tree) else {
+                return .failure(Message(text: "Nothing to \(action) says \"\(label)\". \(usable(in: tree))"))
+            }
+            id = match.id
+        }
         let path = id.flatMap { find($0, in: tree) }
-        if id != nil, path == nil, action != "back" {
-            return .failure(Message(text: "There's no view #\(id!) now: call view_tree for the current ids."))
+        if let id, path == nil, action != "back" {
+            return .failure(Message(text: "There's no view #\(id) now. \(usable(in: tree))"))
         }
         switch action {
         case "tap":
-            guard let path else { return .failure(Message(text: "tap needs the view's \"id\" (its # in view_tree).")) }
+            guard let path else { return .failure(Message(text: "tap needs the view's \"label\" or \"id\". \(usable(in: tree))")) }
             // The view itself, or what it's in (a Text in a Button, a row's HStack).
             for node in path.reversed() {
                 for event in ["onPress", "onTapGesture"] where node.props[event] == .bool(true) {
@@ -33,9 +39,9 @@ enum PreviewUse {
             if target.props["onChange"] == .bool(true) {
                 return .failure(Message(text: "\(describe(target)) isn't tapped: use action \"type\" or \"set\" for it."))
             }
-            return .failure(Message(text: "Nothing happens when \(describe(target)) is tapped: it and the views it's in have no onPress or onTapGesture."))
+            return .failure(Message(text: "Nothing happens when \(describe(target)) is tapped: it and the views it's in have no onPress or onTapGesture. \(usable(in: tree))"))
         case "type", "set":
-            guard let target = path?.last else { return .failure(Message(text: "\(action) needs the view's \"id\" (its # in view_tree).")) }
+            guard let target = path?.last else { return .failure(Message(text: "\(action) needs the view's \"label\" or \"id\". \(usable(in: tree))")) }
             guard target.props["onChange"] == .bool(true) else {
                 return .failure(Message(text: "\(describe(target)) has no onChange, so nothing would hear it."))
             }
@@ -75,6 +81,43 @@ enum PreviewUse {
         default:
             return .failure(Message(text: "action is tap, type, set, close or back."))
         }
+    }
+
+    /// What a person would call a view: its words (or, for a control with only a symbol, that).
+    static func names(_ node: ViewTreeNode) -> [String] {
+        var names = ["title", "label", "accessibilityLabel", "placeholder"].compactMap { key -> String? in
+            if case .string(let text)? = node.props[key] { text } else { nil }
+        }
+        if node.type != "Section", node.type != "Screen" { names += all(node).compactMap(\.text) }
+        if names.isEmpty {
+            names = all(node).flatMap { n in ["systemImage", "systemName"].compactMap { if case .string(let s)? = n.props[$0] { s } else { nil } } }
+        }
+        return names
+    }
+
+    /// The views `action` works on: what's tappable, or what takes a value.
+    static func targets(for action: String, in tree: ViewTreeNode) -> [ViewTreeNode] {
+        all(tree).filter { node in
+            action == "tap" ? node.props["onPress"] == .bool(true) || node.props["onTapGesture"] == .bool(true)
+                : node.props["onChange"] == .bool(true) && ["TextField", "TextEditor", "SecureField"].contains(node.type) == (action == "type")
+        }
+    }
+
+    /// The view that says `label`: exactly, else as part of what it says. In what's on top
+    /// (a sheet comes after what it covers).
+    static func labelled(_ label: String, for action: String, in tree: ViewTreeNode) -> ViewTreeNode? {
+        let wanted = label.lowercased().trimmingCharacters(in: .whitespaces)
+        let found = targets(for: action, in: tree)
+        return found.last { names($0).contains { $0.lowercased() == wanted } }
+            ?? found.last { names($0).contains { $0.lowercased().contains(wanted) } }
+    }
+
+    /// What can be used now, so a wrong guess doesn't cost a view_tree.
+    static func usable(in tree: ViewTreeNode) -> String {
+        let nodes = all(tree).filter { $0.props["onPress"] == .bool(true) || $0.props["onTapGesture"] == .bool(true) || $0.props["onChange"] == .bool(true) }
+        guard !nodes.isEmpty else { return "There's nothing on screen to use." }
+        let list = nodes.prefix(20).map { "\($0.type) #\($0.id)" + (names($0).first.map { " \"\($0.prefix(30))\"" } ?? "") }
+        return "You can use: \(list.joined(separator: ", "))" + (nodes.count > 20 ? ", … (\(nodes.count - 20) more in view_tree)." : ".")
     }
 
     /// The views from the root to `id`.

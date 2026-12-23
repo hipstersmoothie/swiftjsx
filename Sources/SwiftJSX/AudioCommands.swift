@@ -93,7 +93,8 @@ extension JSXRuntime {
             Task {
                 do {
                     try await audio.playMusic(args["source"] as? String ?? "", volume: Float(number("volume", 1)),
-                                              loop: args["loop"] as? Bool ?? true, fade: number("fade", 1))
+                                              loop: args["loop"] as? Bool ?? true, fade: number("fade", 1),
+                                              background: args["background"] as? Bool ?? false)
                     done(NSNull())
                 } catch { denied(AudioDriver.message(error)) }
             }

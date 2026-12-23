@@ -72,7 +72,7 @@ enum HomeScreen {
     }
 }
 
-/// A gadget's icon edge to edge: `AppIcon`'s face (its color, the light from above, its glyph)
+/// A gadget's icon edge to edge: `AppIcon`'s face (its glyph on its color)
 /// without the corners, for iOS to round.
 struct HomeScreenIconArt: View {
     let icon: MiniAppManifest.Icon
@@ -81,15 +81,11 @@ struct HomeScreenIconArt: View {
         GeometryReader { geo in
             let side = min(geo.size.width, geo.size.height)
             let color = Color(manifest: icon.color ?? "blue")
-            Rectangle().fill(color.gradient)
-                .overlay {
-                    LinearGradient(colors: [.white.opacity(0.3), .white.opacity(0)], startPoint: .top, endPoint: .center)
-                }
+            Rectangle().fill(color)
                 .overlay {
                     Image(systemName: icon.symbol ?? "app")
                         .font(.system(size: side * 0.44, weight: .semibold))
                         .foregroundStyle(color.glyph)
-                        .shadow(color: .black.opacity(color.glyph == .white ? 0.15 : 0), radius: 1, y: 1)
                 }
         }
         .environment(\.colorScheme, .light)
@@ -129,18 +125,16 @@ struct AddToHomeScreenSheet: View {
                         dismiss()
                         HomeScreen.openInSafari(url)
                     } label: {
-                        Label("Continue in Safari", systemImage: "safari")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity, minHeight: 34)
+                        PillLabel(title: "Continue in Safari", systemImage: "safari")
                     }
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.roundedRectangle(radius: 16))
-                    .tint(Brand.blue)
+                    .buttonStyle(.sticker)
                     .accessibilityIdentifier("continueInSafari")
                 }
                 .padding(.horizontal, 22)
                 .padding(.vertical, 12)
             }
+            .background { DotGrid() }
+            .fontDesign(.rounded)
             .navigationTitle("Add to Home Screen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
@@ -164,28 +158,30 @@ struct AddToHomeScreenSheet: View {
         .padding(.vertical, 26)
         .frame(maxWidth: .infinity)
         .background(
-            LinearGradient(colors: [Color(hex: 0x3B2F6B), Color(hex: 0x1F6F8B)], startPoint: .topLeading, endPoint: .bottomTrailing),
+            Color(hex: 0x3B2F6B),
             in: RoundedRectangle(cornerRadius: 26, style: .continuous)
         )
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(app.manifest.name)'s icon")
     }
 
-    private struct Step: View {
-        let number: Int
-        let text: LocalizedStringKey
+}
 
-        var body: some View {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text("\(number)")
-                    .font(.system(.subheadline, design: .rounded, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 26, height: 26)
-                    .background(Brand.blue, in: Circle())
-                    .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
-                Text(text)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+/// A numbered step of a how-to.
+struct Step: View {
+    let number: Int
+    let text: LocalizedStringKey
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text("\(number)")
+                .font(.system(.subheadline, design: .rounded, weight: .bold))
+                .foregroundStyle(Brand.onColor)
+                .frame(width: 28, height: 28)
+                .sticker(cornerRadius: 9, fill: [Brand.yellow, Brand.teal, Brand.pink][(number - 1) % 3], lift: 2, line: 2)
+                .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
+            Text(text)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

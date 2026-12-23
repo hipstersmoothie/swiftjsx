@@ -8,6 +8,8 @@ import SwiftJSXHost
 public struct EvalPrompt: Decodable, Sendable {
     public let id: String
     public let prompt: String
+    /// What the person says next, one request each, in the same chat (evals/agent/chats.json).
+    public var then: [String]?
     public let expect: Expect
 
     public struct Expect: Decodable, Sendable {

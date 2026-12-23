@@ -38,6 +38,8 @@ export type PlayOptions = {
   pan?: number;
   /** Repeat until `stop()`. */
   loop?: boolean;
+  /** Goes on when the phone is locked or the person leaves gadg.at, and plays with the silent switch on (white noise, a meditation). Off by default. */
+  background?: boolean;
 };
 
 /** A sound that's playing. */
@@ -201,7 +203,7 @@ for (const [fn, name] of [[playSound, "playSound"], [playNotes, "playNotes"], [p
  * "brown"…), or an https URL (streamed, any length). Fades in and out.
  */
 export const music = {
-  play(source: SoundSource, options: { volume?: number; loop?: boolean; fade?: number } = {}): Promise<void> {
+  play(source: SoundSource, options: { volume?: number; loop?: boolean; fade?: number; background?: boolean } = {}): Promise<void> {
     return nativeCall("musicPlay", { ...options, source }) as Promise<void>;
   },
   stop(options: { fade?: number } = {}): Promise<void> {
@@ -212,17 +214,20 @@ export const music = {
   },
 };
 
-/** Plays `source` as the music while mounted (null or `playing: false`: silence). Volume changes fade. */
-export function useMusic(source: SoundSource | null, options: { volume?: number; playing?: boolean; fade?: number } = {}): void {
-  const { volume = 1, playing = true, fade = 1 } = options;
+/**
+ * Plays `source` as the music while mounted (null or `playing: false`: silence). Volume changes fade.
+ * `background: true` goes on when the phone is locked, and with the silent switch on.
+ */
+export function useMusic(source: SoundSource | null, options: { volume?: number; playing?: boolean; fade?: number; background?: boolean } = {}): void {
+  const { volume = 1, playing = true, fade = 1, background = false } = options;
   const on = source != null && playing;
   useEffect(() => {
     if (!on) return;
-    music.play(source!, { volume, fade }).catch((error) => console.warn(String(error?.message ?? error)));
+    music.play(source!, { volume, fade, background }).catch((error) => console.warn(String(error?.message ?? error)));
     return () => void music.stop({ fade: Math.min(fade, 0.5) });
     // Volume changes fade without restarting.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [on, source]);
+  }, [on, source, background]);
   const first = useRef(true);
   useEffect(() => {
     if (first.current) { first.current = false; return; }

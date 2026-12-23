@@ -70,6 +70,9 @@ struct LibraryView: View {
         .sheet(item: $library.addingToHomeScreen) { app in
             AddToHomeScreenSheet(app: app)
         }
+        .sheet(item: $library.addingWidget) { app in
+            AddWidgetSheet(library: library, app: app)
+        }
         .sheet(item: $library.gadgetSheet) { subject in
             GadgetSheet(subject: subject, account: library.account) { library.installed($0) }
         }
@@ -93,6 +96,21 @@ struct LibraryView: View {
         }
         .fullScreenCover(item: $library.editor) { editor in
             CreateView(editor: editor)
+        }
+        .sheet(item: $library.settingUp, onDismiss: {
+            let next = library.afterSetup
+            library.afterSetup = nil
+            next?()
+        }) { reason in
+            AgentSetupView(library: library, reason: reason)
+        }
+        .alert(library.deleting.map { "Delete “\($0.manifest.name)”?" } ?? "", isPresented: Binding { library.deleting != nil } set: { if !$0 { library.deleting = nil } },
+               presenting: library.deleting) { app in
+            Button("Cancel", role: .cancel) {}
+            Button("Delete", role: .destructive) { withAnimation(.snappy) { library.delete(app) } }
+        } message: { _ in
+            Text(account.isSignedIn ? "The gadget and everything saved in it are deleted, here and in your account. This can't be undone."
+                                    : "The gadget and everything saved in it are deleted. This can't be undone.")
         }
         .failureAlert(library)
     }
@@ -199,7 +217,7 @@ struct LibraryView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Make your first gadget")
                         .font(.system(.headline, design: .rounded, weight: .bold))
-                    Text("Say what you want and it's built right here on your phone.")
+                    Text("Say what you want. It's built right here on your phone.")
                         .font(.subheadline)
                         .foregroundStyle(Brand.muted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -416,7 +434,7 @@ private struct GadgetPreview: View {
     }
 }
 
-/// A gadget's icon: its glyph on its color, with a soft sheen, outlined in ink on a hard
+/// A gadget's icon: its glyph on its color, outlined in ink on a hard
 /// shadow like the site's tiles (`flat`: just the face, for small icons in rows and bars).
 struct AppIcon: View {
     let icon: MiniAppManifest.Icon
@@ -429,16 +447,11 @@ struct AppIcon: View {
             let face = side - lift
             let color = Color(manifest: icon.color ?? "blue")
             let shape = RoundedRectangle(cornerRadius: face * 0.26, style: .continuous)
-            let art = shape.fill(color.gradient)
-                .overlay {
-                    // Light from above.
-                    shape.fill(LinearGradient(colors: [.white.opacity(0.3), .white.opacity(0)], startPoint: .top, endPoint: .center))
-                }
+            let art = shape.fill(color)
                 .overlay {
                     Image(systemName: icon.symbol ?? "app")
                         .font(.system(size: face * 0.44, weight: .semibold))
                         .foregroundStyle(color.glyph)
-                        .shadow(color: .black.opacity(color.glyph == .white ? 0.15 : 0), radius: 1, y: 1)
                 }
                 .frame(width: face, height: face)
             if flat {
@@ -480,7 +493,7 @@ extension View {
     /// A prominent toolbar button in `color` (Liquid Glass's tinted button on iOS 26).
     @ViewBuilder func prominent(_ color: Color) -> some View {
         if #available(iOS 26, *) {
-            buttonStyle(.glassProminent).tint(color)
+            foregroundStyle(color.luminance > 0.25 ? Brand.onColor : .white).buttonStyle(.glassProminent).tint(color)
         } else {
             tint(color)
         }
@@ -497,41 +510,5 @@ private struct AccountSheet: View {
                     agent: .init(detail: library.agentSettings.model?.name ?? "Not set up") { showSettings = true },
                     opensGadgetsFullScreen: $library.opensGadgetsFullScreen)
             .sheet(isPresented: $showSettings) { SettingsView(library: library) }
-    }
-}
-
-extension Color {
-    /// A manifest color: a color name or "#rrggbb". The names the site uses come in
-    /// gadg.at's own shades.
-    init(manifest name: String) {
-        let named: [String: Color] = [
-            "red": .red, "orange": Brand.orange, "yellow": Brand.yellow, "green": .green, "mint": .mint, "teal": Brand.teal,
-            "cyan": .cyan, "blue": Brand.blue, "indigo": .indigo, "purple": Brand.purple, "pink": Brand.pink, "brown": .brown,
-            "gray": .gray, "black": .black, "lime": Brand.lime,
-        ]
-        if let color = named[name.lowercased()] {
-            self = color
-        } else if name.hasPrefix("#"), name.count == 7, let value = UInt32(name.dropFirst(), radix: 16) {
-            self = Color(hex: value)
-        } else {
-            self = Brand.blue
-        }
-    }
-}
-
-/// Reporting a shared gadget: an email to support@gadg.at with its link (gadg.at's
-/// takedown list is how a report becomes a takedown, site/README.md).
-enum Report {
-    static let address = "support@gadg.at"
-
-    static func mail(name: String, url: URL) -> URL {
-        var parts = URLComponents()
-        parts.scheme = "mailto"
-        parts.path = address
-        parts.queryItems = [
-            URLQueryItem(name: "subject", value: "Report: \(name)"),
-            URLQueryItem(name: "body", value: "Gadget: \(url.absoluteString)\n\nWhat's wrong with it:\n"),
-        ]
-        return parts.url ?? URL(string: "mailto:\(address)")!
     }
 }

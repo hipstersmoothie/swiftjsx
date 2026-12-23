@@ -81,7 +81,7 @@ AIGC declaration and a security assessment).
 
 > - Open the gadgets that come with it: Beat Pad, Starfall, Lens, Sketchbook, Recipes,
 >   Todos, and the rest. Do they open quickly and feel right?
-> - Add an AI key (Account > Agent Settings) and ask for something new. Then ask for changes.
+> - Add an AI key (Account > AI Model) and ask for something new. Then ask for changes.
 > - Add a gadget's widget to your Home Screen, or run one of its actions from Shortcuts.
 > - Sign in with a Bluesky account, share a gadget with a friend, and open their link.
 > - With a friend nearby, open Odd One Out on both phones and play a round.
@@ -104,8 +104,12 @@ AIGC declaration and a security assessment).
 >
 > No sign-in is needed. On first launch, tap Skip, then Not Now. To try it: open any gadget
 > under "Made with gadg.at" in the library. Making a new gadget (+) uses the person's own AI
-> key (Account > Agent Settings), so none is included; the bundled gadgets show what the app
+> key (Account > AI Model), so none is included; the bundled gadgets show what the app
 > runs.
+>
+> Background audio: gadgets can play sound that goes on with the phone locked (white noise,
+> rain, a meditation). To hear it, open Beat Pad, scroll to Room Tone, tap Rain and lock the
+> phone: it keeps playing. Tap Dry to stop it.
 
 Decided (Dec 2026): no reviewer key; review runs on the bundled gadgets. The same notes go
 in the version's App Review Information. Contact: Andrew Lisowski, support@gadg.at

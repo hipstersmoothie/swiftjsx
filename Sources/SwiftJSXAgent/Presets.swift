@@ -120,7 +120,12 @@ public struct ModelPreset: Codable, Sendable, Hashable, Identifiable {
     /// What the eval set (evals/agent) measured, by model id: "great" makes
     /// every app; "good" makes most, cheaply. Unmeasured models have none.
     public static let evalRatings: [String: String] = [
+        "claude-opus-5-6": "great",
         "claude-opus-5-5": "great",
+        "anthropic/claude-opus-5.6": "great",
+        "anthropic/claude-opus-5.5": "great",
+        "claude-haiku-5-5": "good",
+        "anthropic/claude-haiku-5.5": "good",
         "deepseek/deepseek-v4.1-flash": "good",
     ]
 
@@ -137,18 +142,27 @@ public struct ModelPreset: Codable, Sendable, Hashable, Identifiable {
     // MARK: Known models
 
     public static let claudeOpus = ModelPreset(
-        id: "claude-opus-5-5", name: "Claude Opus 5.5", provider: .anthropic, contextTokens: 1_000_000,
+        id: "claude-opus-5-6", name: "Claude Opus 5.6", provider: .anthropic, contextTokens: 1_000_000,
         maxOutputTokens: 64_000, vision: true, nativeTools: true, caching: true, effort: "medium",
         refusalFallback: true, prices: ModelPrices(input: 4, output: 20, cacheRead: 0.20, cacheWrite: 5),
         rating: "great")
     public static let claudeSonnet = ModelPreset(
-        id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", provider: .anthropic, contextTokens: 1_000_000,
+        id: "claude-sonnet-5-6", name: "Claude Sonnet 5.6", provider: .anthropic, contextTokens: 1_000_000,
         maxOutputTokens: 64_000, vision: true, nativeTools: true, caching: true, effort: "medium",
         refusalFallback: true, prices: ModelPrices(input: 2, output: 10, cacheRead: 0.10, cacheWrite: 2.5))
     public static let claudeHaiku = ModelPreset(
         id: "claude-haiku-5-5", name: "Claude Haiku 5.5", provider: .anthropic, contextTokens: 1_000_000,
         maxOutputTokens: 64_000, vision: true, nativeTools: true, caching: true, effort: "medium",
         prices: ModelPrices(input: 0.10, output: 0.50, cacheRead: 0.01, cacheWrite: 0.125))
+
+    /// The same model through OpenRouter, for picking one before (or without) its catalog.
+    public var onOpenRouter: ModelPreset {
+        // "claude-opus-5-6" there is "anthropic/claude-opus-5.6".
+        let parts = id.split(separator: "-")
+        let slug = "anthropic/" + parts.dropLast(2).joined(separator: "-") + "-" + parts.suffix(2).joined(separator: ".")
+        return ModelPreset(id: slug, name: "Anthropic: \(name)", provider: .openRouter, contextTokens: contextTokens,
+                           maxOutputTokens: 32_000, vision: vision, nativeTools: nativeTools, prices: prices, rating: rating)
+    }
 
     // Gemini (prices from Google's pricing page, 2026-12-15; Flash's double on 2027-01-01).
     public static let geminiHydrogen = ModelPreset(

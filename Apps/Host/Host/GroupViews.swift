@@ -72,14 +72,14 @@ struct GroupCard: View {
     }
 }
 
-/// The group's banner picture, or a gradient in its own color while there's none.
+/// The group's banner picture, or its own color while there's none.
 struct GroupBanner: View {
     let group: AtmosphereGroup
     let account: GadgatAccount
 
     var body: some View {
         // The picture fills whatever size it's given, without setting that size.
-        LinearGradient(colors: [group.color, group.color.opacity(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        group.color
             .overlay {
                 if let cid = group.profile.banner, let image = account.groupImages[cid] {
                     Image(uiImage: image).resizable().scaledToFill()
@@ -99,7 +99,7 @@ struct GroupAvatar: View {
 
     var body: some View {
         Circle()
-            .fill(group.color.gradient)
+            .fill(group.color)
             .overlay {
                 if let cid = group.profile.avatar, let image = account.groupImages[cid] {
                     Image(uiImage: image).resizable().scaledToFill().clipShape(Circle())
@@ -124,7 +124,7 @@ struct PersonAvatar: View {
             Image(uiImage: image).resizable().scaledToFill().clipShape(Circle())
                 .accessibilityIdentifier("avatar-picture")
         } else {
-            Circle().fill(color.gradient)
+            Circle().fill(color)
                 .overlay {
                     Text(initial).font(.system(size: 100, weight: .semibold)).minimumScaleFactor(0.01).foregroundStyle(.white).padding(6)
                 }
@@ -199,13 +199,9 @@ struct GroupView: View {
                 Button {
                     library.create(for: group)
                 } label: {
-                    Label(group.name.count <= 18 ? "Make a Gadget for \(group.name)" : "Make a Gadget for the Group", systemImage: "sparkles")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
+                    PillLabel(title: group.name.count <= 18 ? "Make a Gadget for \(group.name)" : "Make a Gadget for the Group", systemImage: "sparkles")
                 }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
+                .buttonStyle(.sticker)
                 .padding(.horizontal, 20)
                 .padding(.top, 18)
                 gadgetsSection.padding(.horizontal, 20).padding(.top, 28)

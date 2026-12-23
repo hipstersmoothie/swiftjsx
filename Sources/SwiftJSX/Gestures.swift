@@ -675,8 +675,10 @@ struct AppearModifier: ViewModifier {
             let number = { (key: String, fallback: Double) in (initial[key] as? NSNumber)?.doubleValue ?? fallback }
             content
                 .opacity(appeared ? 1 : number("opacity", 1))
-                .scaleEffect(appeared ? 1 : number("scale", 1))
-                .rotationEffect(.degrees(appeared ? 0 : number("rotation", 0)))
+                // Only the ones it has: a scale or rotation, even of nothing, keeps SwiftUI from
+                // rounding the content to pixels, and a label came out too narrow ("Pl…").
+                .modifier(Turned(scale: initial["scale"] == nil ? nil : appeared ? 1 : number("scale", 1),
+                                 degrees: initial["rotation"] == nil ? nil : appeared ? 0 : number("rotation", 0)))
                 .offset(x: appeared ? 0 : number("x", 0), y: appeared ? 0 : number("y", 0))
                 .onAppear {
                     let animation = parseAnimation(node.prop("initialAnimation")) ?? parseAnimation(node.prop("animation")) ?? .smooth
@@ -686,6 +688,23 @@ struct AppearModifier: ViewModifier {
                 }
         } else {
             content
+        }
+    }
+
+    private struct Turned: ViewModifier {
+        let scale: Double?
+        let degrees: Double?
+
+        func body(content: Content) -> some View {
+            if let scale, let degrees {
+                content.scaleEffect(scale).rotationEffect(.degrees(degrees))
+            } else if let scale {
+                content.scaleEffect(scale)
+            } else if let degrees {
+                content.rotationEffect(.degrees(degrees))
+            } else {
+                content
+            }
         }
     }
 }

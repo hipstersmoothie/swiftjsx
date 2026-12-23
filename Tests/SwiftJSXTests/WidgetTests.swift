@@ -28,11 +28,80 @@ import SwiftJSXHost
         let text = small.entries[0].tree.allText
         // The seed: two todos due today and one overdue.
         #expect(text.contains("Today") && text.contains("3"), "\(text)")
-        #expect(text.contains("1 more"), "\(text)")
+        #expect(text.contains("2 more"), "\(text)")
         let large = try await WidgetRenderer.render(app, widget: "today", family: "large", compiler: compiler, storage: storage)
         #expect(large.entries[0].tree.allText.contains("Buy groceries"))
-        #expect(!large.entries[0].tree.allText.contains("1 more"))
+        #expect(!large.entries[0].tree.allText.contains { $0.hasSuffix("more") })
         print("todos widget: first render \(elapsed) (build + run)")
+    }
+
+    /// A chart's dates are still dates in a widget (they were text, and the axis showed it).
+    @Test func datesSurviveTheTimelinesFile() throws {
+        let date = Date(timeIntervalSince1970: 1_797_000_000.25)
+        let saved = try JSONEncoder().encode(JSONValue(any: ["x": date, "values": [date], "label": "date: soon"] as [String: Any]))
+        let props = try #require(JSONDecoder().decode(JSONValue.self, from: saved).propValue as? [String: Any])
+        #expect(props["x"] as? Date == date)
+        #expect((props["values"] as? [Any])?.first as? Date == date)
+        #expect(props["label"] as? String == "date: soon")
+    }
+
+    /// Every example's widgets, in every size they declare, draw something from a first launch.
+    /// WIDGET_SHOTS=<folder> saves their pictures there; WIDGET_APPS=todos,habits only those.
+    @Test func theExamplesWidgetsDraw() async throws {
+        let environment = ProcessInfo.processInfo.environment
+        let only = environment["WIDGET_APPS"].map { Set($0.split(separator: ",").map(String.init)) }
+        let storage = HostStorage(root: root.appendingPathComponent("examples"))
+        let compiler = GuestCompiler(mode: .production, cacheDirectory: storage.buildCache)
+        for name in try FileManager.default.contentsOfDirectory(atPath: MiniAppTests.folder.path).sorted() where only?.contains(name) ?? true {
+            guard let app = try? MiniApp.load(from: MiniAppTests.folder.appendingPathComponent(name)) else { continue }
+            for widget in app.manifest.widgets {
+                for family in widget.families {
+                    let timeline = try await WidgetRenderer.render(app, widget: widget.id, family: family, compiler: compiler, storage: storage)
+                    let entry = try #require(timeline.entries.first, "\(name) \(widget.id) \(family)")
+                    #expect(!entry.tree.allText.isEmpty, "\(name) \(widget.id) \(family)")
+                    guard let folder = environment["WIDGET_SHOTS"] else { continue }
+                    let size = WidgetDeclaration.size(family: family, screenWidth: 402)
+                    try Toolbox.widgetImage(entry, images: timeline.images, width: size.width, height: size.height, scale: 2)?
+                        .write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(name)-\(widget.id)-\(family).png"))
+                }
+            }
+        }
+    }
+
+    /// The examples' widget buttons, as taps would run them: a habit checked in, a card
+    /// turned over and answered.
+    @Test func theExamplesWidgetButtonsWork() async throws {
+        let storage = HostStorage(root: root.appendingPathComponent("buttons"))
+        let compiler = GuestCompiler(mode: .production, cacheDirectory: storage.buildCache)
+        func example(_ name: String) throws -> MiniApp { try MiniApp.load(from: MiniAppTests.folder.appendingPathComponent(name)) }
+        func texts(_ app: MiniApp, _ widget: String) async throws -> [String] {
+            let timeline = try await WidgetRenderer.render(app, widget: widget, family: "medium", compiler: compiler, storage: storage)
+            if let folder = ProcessInfo.processInfo.environment["WIDGET_SHOTS"], let entry = timeline.entries.first {
+                shots += 1
+                try Toolbox.widgetImage(entry, images: timeline.images, width: 364, height: 170, scale: 2)?
+                    .write(to: URL(fileURLWithPath: folder).appendingPathComponent("tapped-\(shots).png"))
+            }
+            return try #require(timeline.entries.first).tree.allText
+        }
+        var shots = 0
+
+        let habits = try example("habits")
+        #expect(try await texts(habits, "today").contains("3/8"))
+        try await WidgetRenderer.perform(habits, widget: "today", action: "check", argsJSON: #"{"id":"water"}"#, compiler: compiler, storage: storage)
+        try await WidgetRenderer.perform(habits, widget: "today", action: "check", argsJSON: #"{"id":"read"}"#, compiler: compiler, storage: storage)
+        let checked = try await texts(habits, "today")
+        #expect(checked.contains("4/8"), "\(checked)")
+
+        let cards = try example("flashcards")
+        let front = try await texts(cards, "study")
+        #expect(front.contains("Hello") && !front.contains("Hola"), "\(front)")
+        try await WidgetRenderer.perform(cards, widget: "study", action: "flip", compiler: compiler, storage: storage)
+        let back = try await texts(cards, "study")
+        #expect(back.contains("Hola") && back.contains("Got it"), "\(back)")
+        try await WidgetRenderer.perform(cards, widget: "study", action: "answer", argsJSON: #"{"knew":true}"#, compiler: compiler, storage: storage)
+        let next = try await texts(cards, "study")
+        #expect(next.contains("Thank you") && !next.contains("Got it"), "\(next)")
+        #expect(next.contains("1 day"), "\(next)")
     }
 
     @Test func aWidgetReadsTheGadgetsOwnStorage() async throws {
@@ -255,6 +324,28 @@ import SwiftJSXHost
         #expect(shelf.choice("old/today") == .gone)
     }
 
+    /// Every gadget can be a widget in every size: with none of its own, its icon is one, until
+    /// it gets a widget. A size its chosen widget lacks shows another of its widgets, or the icon.
+    @Test func everyGadgetFitsAWidget() throws {
+        let shelf = WidgetShelf(root: root.appendingPathComponent("tiles"))
+        func item(_ widget: String, _ families: [String]) -> WidgetShelf.Item {
+            .init(appID: "a", appName: "A", widget: widget, title: widget, families: families, symbol: "leaf", color: "green")
+        }
+        let tile = WidgetShelf.Item.tile(appID: "a", appName: "A", symbol: "leaf", color: "green")
+        let other = WidgetShelf.Item.tile(appID: "b", appName: "B", symbol: nil, color: nil)
+        try shelf.setItems([other, tile])
+        #expect(shelf.choice(tile.id) == .item(tile))
+        #expect(shelf.fitting(tile, family: "large") == tile)
+        // It got widgets of its own: the icon on the Home Screen gives way to one that fits.
+        let (small, wide) = (item("next", ["small"]), item("table", ["medium"]))
+        try shelf.setItems([other, small, wide])
+        #expect(shelf.choice(tile.id) == .item(small))
+        #expect(shelf.fitting(small, family: "small") == small)
+        #expect(shelf.fitting(small, family: "medium") == wide)
+        #expect(shelf.fitting(small, family: "large") == tile)
+        #expect(shelf.choice("c/@icon") == .gone)
+    }
+
     @Test func theNextRefreshIsWhenATimelineRunsOut() throws {
         let shelf = WidgetShelf(root: root.appendingPathComponent("refresh"))
         let now = Date(timeIntervalSince1970: 1_000_000)
@@ -377,6 +468,58 @@ import SwiftJSXHost
             #expect(entry.background?.all(where: { $0.props["effectStill"] != nil }).count == 1)
             #expect(Toolbox.widgetImage(entry, images: timeline.images, width: size.width, height: size.height, scale: 3) != nil)
         }
+    }
+
+    /// The page's second example, in every size: it compiles, and a tap checks a thing off.
+    @Test func theDocsWidgetWithEverySizeWorks() async throws {
+        let page = try #require(Docs.topics["widgets"])
+        let blocks = page.matches(of: /```tsx\n([\s\S]*?)```/)
+        let code = String(try #require(blocks.dropFirst().first?.output.1))
+        var manifest = MiniAppManifest(id: "dev.test.due", name: "Due", widgets: [WidgetDeclaration(id: "due", title: "Due", families: ["small", "medium", "large"])])
+        manifest.data = ["thing": JSONValue(any: ["type": "object", "required": ["name", "every", "done"], "properties": [
+            "name": ["type": "string"], "every": ["type": "integer"], "done": ["type": "array", "items": ["type": "string"]],
+        ]] as [String: Any])]
+        // The seed: as the app would have saved it.
+        let source = code.replacingOccurrences(of: "    actions: {\n", with: """
+            actions: {
+              seed: () => {
+                const ago = (n: number) => key(addDays(new Date(), -n));
+                const put = (id: string, name: string, every: number, done: string[]) => collection("thing").put(id, { name, every, done });
+                put("a", "Monstera", 3, [ago(6), ago(4)]);
+                put("b", "Fiddle leaf fig", 2, [ago(5), ago(4), ago(2)]);
+                put("c", "Snake plant", 6, [ago(4), ago(0)]);
+                put("d", "Basil", 1, [ago(6), ago(5), ago(4), ago(3), ago(1)]);
+              },
+
+        """) + "\nexport default function App() { return <Text>app</Text>; }\n"
+        let session = EditSession(app: MiniApp(manifest: manifest, sources: ["App.tsx": "export default function App() { return null; }\n"]),
+                                  storage: HostStorage(root: root.appendingPathComponent("due-edit")))
+        defer { session.close() }
+        _ = await session.start()
+        let report = await session.apply([.write("App.tsx", source)])
+        #expect(report.errors.isEmpty, "\(report.summary)")
+
+        let app = MiniApp(manifest: manifest, sources: ["App.tsx": source])
+        let storage = HostStorage(root: root.appendingPathComponent("due"))
+        let compiler = GuestCompiler(mode: .production)
+        func texts(_ family: String, _ size: CGSize, _ name: String) async throws -> String {
+            let timeline = try await WidgetRenderer.render(app, widget: "due", family: family, compiler: compiler, storage: storage)
+            let entry = try #require(timeline.entries.first)
+            let png = try #require(Toolbox.widgetImage(entry, images: timeline.images, width: size.width, height: size.height, scale: 3))
+            if let shots = ProcessInfo.processInfo.environment["WIDGET_SHOTS"] {
+                try? FileManager.default.createDirectory(atPath: shots, withIntermediateDirectories: true)
+                try png.write(to: URL(fileURLWithPath: shots).appendingPathComponent("\(name)-\(family).png"))
+            }
+            return entry.tree.allText.joined(separator: " | ")
+        }
+        let medium = CGSize(width: 364, height: 170)
+        #expect(try await texts("medium", medium, "docs-empty").contains("Add your first"))
+        try await WidgetRenderer.perform(app, widget: "due", action: "seed", compiler: compiler, storage: storage)
+        #expect(try await texts("small", CGSize(width: 170, height: 170), "docs-due").contains("3 | due today"))
+        #expect(try await texts("large", CGSize(width: 364, height: 382), "docs-due").contains("Done this week"))
+        #expect(try await texts("medium", medium, "docs-due").contains("Monstera"))
+        try await WidgetRenderer.perform(app, widget: "due", action: "toggle", argsJSON: #"{"id":"a"}"#, compiler: compiler, storage: storage)
+        #expect(try await texts("medium", medium, "docs-tapped").hasPrefix("2 |"))
     }
 
     /// In the background iOS doesn't let an app use the GPU: pictures already made are kept,

@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import {
   Navigator, Screen, ToolbarItem, ScrollView, VStack, HStack, ZStack, Text, Image, Button, Spacer, ShareLink,
-  RoundedRectangle, MeshGradient, ParticleView, ProgressView, Toggle,
+  RoundedRectangle, Rectangle, ParticleView, ProgressView, Toggle,
   pickPhoto, takePhoto, savePhoto, classifyImage, recognizeText, detectFaces, removeBackground, useAIAvailability,
   usePersistentState, withAnimation, haptic, toast, celebrate, type ImageRegion,
 } from "swiftjsx";
@@ -204,7 +204,7 @@ function Start({ onChoose, onShoot, onSample }: { onChoose: () => void; onShoot:
   return (
     <VStack spacing={20}>
       <ZStack frame={{ maxWidth: "infinity", height: 300 }} cornerRadius={28}>
-        <MeshGradient columns={3} rows={3} animated colors={["#0f766e", "#14b8a6", "#0e7490", "#4338ca", "#2dd4bf", "#6366f1", "#134e4a", "#1e3a8a", "#312e81"]} />
+        <Rectangle fill={{ gradient: ["#0f4f4a", "#11746b"] }} />
         <ParticleView preset="sparkles" birthRate={0.6} colors={["#ffffff", "#a5f3fc"]} />
         <VStack spacing={14} padding={24}>
           <Image systemName="camera.viewfinder" font={{ size: 64, weight: "light" }} foregroundStyle="white" symbolEffect={{ type: "breathe", active: true }} />

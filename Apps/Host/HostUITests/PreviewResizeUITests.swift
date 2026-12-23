@@ -10,6 +10,9 @@ import XCTest
         let new = app.buttons["New Gadget"].firstMatch
         XCTAssertTrue(new.waitForExistence(timeout: 15), app.debugDescription)
         new.tap()
+        let demo = app.buttons["Watch a Demo First"].firstMatch
+        XCTAssertTrue(demo.waitForExistence(timeout: 10), app.debugDescription)
+        demo.tap()
         // A gadget in the preview and a conversation under it, as when it's really dragged.
         let send = app.buttons["Send: Make me a tip calculator."].firstMatch
         XCTAssertTrue(send.waitForExistence(timeout: 20), app.debugDescription)

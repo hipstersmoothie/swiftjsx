@@ -9,7 +9,7 @@ export default function App() {
   return (
     <ScrollView>
       <VStack alignment="leading" spacing={16} padding={16}>
-        <HStack spacing={12} padding={16} background={{ gradient: ["indigo", "purple"] }} cornerRadius={20} shadow={{ radius: 8, y: 4 }}>
+        <HStack spacing={12} padding={16} background="indigo" cornerRadius={20} shadow={{ radius: 8, y: 4 }}>
           <Image systemName="cup.and.saucer.fill" font="largeTitle" foregroundStyle="white" />
           <VStack alignment="leading" spacing={2}>
             <Text font="headline" foregroundStyle="white">Good morning</Text>

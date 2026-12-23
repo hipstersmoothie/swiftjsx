@@ -168,11 +168,14 @@ struct TextFieldHost: View {
 
     private struct FieldStyle: ViewModifier {
         let node: Node
+        @Environment(\.inList) private var inList
         func body(content: Content) -> some View {
             switch (node.type, node.string("textFieldStyle")) {
             case ("TextEditor", _): content
             case (_, "plain"): content.textFieldStyle(.plain)
             case (_, "automatic"): content.textFieldStyle(.automatic)
+            // A row is already a box: a border inside it isn't how iOS looks.
+            case (_, nil) where inList: content.textFieldStyle(.plain)
             default: content.textFieldStyle(.roundedBorder)
             }
         }
@@ -434,12 +437,17 @@ struct ButtonHost: View {
     /// all of it is the button (see `BoxModifier`).
     private var label: some View {
         Group {
-            if let title = node.string("title") {
+            let title = node.string("title") ?? ""
+            if !title.isEmpty {
                 if let icon = node.string("systemImage") { Label(title, systemImage: icon) } else { Text(title) }
+            } else if let icon = node.string("systemImage"), !node.children.contains(where: { !$0.isAttachment }) {
+                // Only a symbol, like the ‹ and › around a month.
+                Image(systemName: icon)
             } else {
                 Children(node: node)
             }
         }
+        .modifier(ProminentLabel(node: node))
         .modifier(BoxModifier(node: node, active: node.decorated && BoxModifier.inLabel(node)))
     }
 
@@ -529,28 +537,51 @@ extension UIView {
 }
 #endif
 
-/// `<ShareLink url | text, subject, message>`: a button that opens the share
-/// sheet; its children are the label (default: "Share" with the icon).
+/// The label of a borderedProminent button: white, as the system draws it, unless its own
+/// `tint` is so pale that white can't be read on it. Then it's black.
+struct ProminentLabel: ViewModifier {
+    let node: Node
+    @Environment(\.self) private var environment
+
+    func body(content: Content) -> some View {
+        if node.string("buttonStyle") == "borderedProminent", !node.has("foregroundStyle"), let tint = color(node.prop("tint")),
+           Self.isPale(tint.resolve(in: environment)) {
+            content.foregroundStyle(Color.black.opacity(0.85))
+        } else {
+            content
+        }
+    }
+
+    /// White on it has a contrast under 1.8:1.
+    static func isPale(_ c: Color.Resolved) -> Bool {
+        0.2126 * Double(c.linearRed) + 0.7152 * Double(c.linearGreen) + 0.0722 * Double(c.linearBlue) > 0.53
+    }
+}
+
+/// `<ShareLink url | text, subject, message>`: a button that opens the share sheet; its
+/// label is its children, or `title` (and `systemImage`), or "Share" with the icon. Styled
+/// like a Button (`buttonStyle`, `tint`).
 struct ShareLinkHost: View {
     let node: Node
 
     var body: some View {
         let subject = node.string("subject").map { Text($0) }
         let message = node.string("message").map { Text($0) }
-        let hasLabel = node.children.contains { !$0.isAttachment }
-        if let url = node.string("url").flatMap(URL.init(string:)) {
-            if hasLabel {
-                ShareLink(item: url, subject: subject, message: message) { Children(node: node) }
+        Group {
+            if let url = node.string("url").flatMap(URL.init(string:)) {
+                ShareLink(item: url, subject: subject, message: message) { label.modifier(ProminentLabel(node: node)) }
             } else {
-                ShareLink(item: url, subject: subject, message: message)
+                ShareLink(item: node.string("text") ?? "", subject: subject, message: message) { label.modifier(ProminentLabel(node: node)) }
             }
+        }
+        .modifier(ButtonStyleModifier(node: node))
+    }
+
+    @ViewBuilder private var label: some View {
+        if node.children.contains(where: { !$0.isAttachment }) {
+            Children(node: node)
         } else {
-            let text = node.string("text") ?? ""
-            if hasLabel {
-                ShareLink(item: text, subject: subject, message: message) { Children(node: node) }
-            } else {
-                ShareLink(item: text, subject: subject, message: message)
-            }
+            Label(node.string("title") ?? "Share", systemImage: node.string("systemImage") ?? "square.and.arrow.up")
         }
     }
 }

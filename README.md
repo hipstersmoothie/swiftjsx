@@ -357,7 +357,7 @@ has a key for:
 The eval set runs the same code on a Mac with a real model:
 
 ```sh
-ANTHROPIC_API_KEY=… swift run AgentEval --model claude-opus-5-5 --budget 5
+ANTHROPIC_API_KEY=… swift run AgentEval --model claude-opus-5-6 --budget 5
 OPENROUTER_API_KEY=… swift run AgentEval --openrouter deepseek/deepseek-v4.1-flash
 ```
 

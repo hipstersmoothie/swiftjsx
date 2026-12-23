@@ -14,13 +14,13 @@ struct WelcomeView: View {
 
     private static let pages: [Page] = [
         Page(title: "Say it.\nIt gets built.",
-             text: "Describe a little app (a habit tracker, a party game, a recipe box) and it's built right on your phone.",
+             text: "Describe a little app, like a habit tracker or a party game, and it's built right on your phone.",
              art: .make),
         Page(title: "Yours, all over\nyour phone.",
              text: "Gadgets work offline, and show up as widgets, in Shortcuts and in Control Center.",
              art: .use),
         Page(title: "Share it with\nyour people.",
-             text: "Send a gadget to friends or a group. Everyone's data stays in their own atproto account.",
+             text: "Send a gadget to friends or a group. Everyone's data stays in their own account.",
              art: .share),
     ]
     private var last: Int { Self.pages.count }
@@ -62,6 +62,7 @@ struct WelcomeView: View {
                 PillLabel(title: "Continue", systemImage: "arrow.right", trailing: true)
             }
             .buttonStyle(.sticker)
+            .frame(maxWidth: 440)
             .padding(.horizontal, 28)
             .padding(.bottom, 12)
             .opacity(page < last ? 1 : 0)
@@ -70,6 +71,7 @@ struct WelcomeView: View {
             .animation(.easeOut(duration: 0.2), value: page)
         }
         .background { DotGrid() }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .sensoryFeedback(.selection, trigger: page)
     }
 
@@ -84,14 +86,17 @@ struct WelcomeView: View {
         let page: Page
 
         var body: some View {
-            VStack(spacing: 28) {
-                Spacer(minLength: 0)
+            CenteredScroll { VStack(spacing: 28) {
                 art.frame(height: 260)
+                    .dynamicTypeSize(.large)
+                    .accessibilityHidden(true)
                 VStack(spacing: 14) {
                     Text(page.title)
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
+                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
                         .multilineTextAlignment(.center)
                         .foregroundStyle(Brand.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
                     Text(page.text)
                         .font(.system(.body, design: .rounded))
                         .multilineTextAlignment(.center)
@@ -99,8 +104,7 @@ struct WelcomeView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, 32)
-                Spacer(minLength: 0)
-            }
+            }.padding(.vertical, 8) }
         }
 
         @ViewBuilder private var art: some View {
@@ -201,14 +205,15 @@ private struct WelcomeSignIn: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        VStack(spacing: 20) {
-            Spacer(minLength: 0)
+        CenteredScroll { VStack(spacing: 20) {
             BrandMark().frame(width: 76, height: 76).rotationEffect(.degrees(-6))
             VStack(spacing: 10) {
                 Text("Keep it in your\nown account.")
-                    .font(.system(size: 32, weight: .bold, design: .rounded))
+                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Brand.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
                 Text("Sign in to sync your gadgets' data across your devices and share with friends. Until then, everything stays on this phone.")
                     .font(.system(.subheadline, design: .rounded))
                     .multilineTextAlignment(.center)
@@ -254,11 +259,11 @@ private struct WelcomeSignIn: View {
                 Button("Not Now", action: done)
                     .font(.system(.body, design: .rounded, weight: .semibold))
                     .foregroundStyle(Brand.muted)
-                    .padding(.top, 4)
+                    .frame(minHeight: 44)
             }
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 28)
+        .padding(.horizontal, 28).padding(.vertical, 8) }
+        .scrollDismissesKeyboard(.interactively)
         .onChange(of: account.isSignedIn) { if account.isSignedIn { done() } }
     }
 
@@ -274,7 +279,7 @@ private struct WelcomeSignIn: View {
             } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
                 return
             } catch {
-                account.error = "\(error)"
+                account.error = readable(error)
             }
         }
     }

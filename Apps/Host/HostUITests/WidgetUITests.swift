@@ -34,8 +34,11 @@ import XCTest
         sleep(8)
         app.terminate()
         XCUIDevice.shared.press(.home)
-        let widget = springboard.icons.matching(NSPredicate(format: "identifier BEGINSWITH 'gadg.at' AND value == 'Widget'")).firstMatch
-        if !widget.waitForExistence(timeout: 5) { try addWidget(named: "gadg.at") }
+        // One of its own, last on the page: others there may show other gadgets.
+        try addWidget(named: "gadg.at", choosing: "Todos")
+        let widgets = springboard.icons.matching(NSPredicate(format: "identifier BEGINSWITH 'gadg.at' AND value == 'Widget'"))
+        let widget = widgets.containing(NSPredicate(format: "elementType == %d AND label == 'Today'", XCUIElement.ElementType.staticText.rawValue)).firstMatch
+        XCTAssertTrue(widget.waitForExistence(timeout: 10), springboard.debugDescription)
         // On the next page: what's in it only shows once it's on screen.
         if widget.frame.minX >= springboard.frame.width { springboard.swipeLeft(); sleep(1) }
         let count = widget.staticTexts["3"]
@@ -45,10 +48,35 @@ import XCTest
         let start = Date()
         button.tap()
         XCTAssertTrue(widget.staticTexts["2"].waitForExistence(timeout: 20), springboard.debugDescription)
+        attach("tapped")
         print("widget button: count updated after \(String(format: "%.1f", Date().timeIntervalSince(start))) s")
     }
 
-    private func addWidget(named name: String) throws {
+    /// Two widgets, a different gadget in each: a new one asks which gadget it's for.
+    /// GADGAT_WIDGET_GADGET names the first (one with no widget of its own shows its icon);
+    /// the second is Todos.
+    func testEachWidgetAsksForItsGadget() throws {
+        guard let first = ProcessInfo.processInfo.environment["GADGAT_WIDGET_GADGET"] else {
+            throw XCTSkip("Set TEST_RUNNER_GADGAT_WIDGET_GADGET to a gadget's name (it edits the simulator's Home Screen)")
+        }
+        let app = XCUIApplication()
+        app.launch()
+        sleep(8)
+        XCUIDevice.shared.press(.home)
+        for (index, name) in [first, "Todos"].enumerated() {
+            try addWidget(named: "gadg.at", choosing: name)
+            attach("home-\(index)")
+        }
+    }
+
+    private func attach(_ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    private func addWidget(named name: String, choosing gadget: String? = nil) throws {
         let icon = springboard.icons.firstMatch
         XCTAssertTrue(icon.waitForExistence(timeout: 10))
         // Long-press an empty spot to edit the Home Screen; then Edit → Add Widget → gadg.at.
@@ -71,8 +99,30 @@ import XCTest
         sleep(2)
         let addWidget = springboard.buttons[" Add Widget"]
         XCTAssertTrue(addWidget.waitForExistence(timeout: 5), springboard.debugDescription)
+        attach("gallery")
         addWidget.tap()
-        sleep(2)
+        sleep(3)
+        attach("added")
+        if let gadget {
+            // It asks which gadget: the row's button opens the list.
+            let row = springboard.buttons.matching(NSPredicate(format: "label == 'Choose' OR label == 'Gadget'")).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 5), springboard.debugDescription)
+            row.tap()
+            sleep(2)
+            attach("choices")
+            let choice = springboard.staticTexts.matching(NSPredicate(format: "label == %@", gadget)).firstMatch
+            XCTAssertTrue(choice.waitForExistence(timeout: 5), springboard.debugDescription)
+            choice.tap()
+            sleep(2)
+            attach("chosen")
+            // Tapping outside closes it.
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
+            sleep(2)
+        } else {
+            // Leave it with what it has.
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
+            sleep(1)
+        }
         let done = springboard.buttons["Done"]
         if done.waitForExistence(timeout: 5) { done.tap() }
         // Time for the extension to draw (it writes widgets/extension.json).

@@ -37,7 +37,9 @@ export default function App() {
   - The classic 8-bit band: a pulse lead, a triangle bass, a noise or drums beat. Loops are seamless, up to 90 s.
 - Sounds work from game-loop worklets too (Canvas `update`, `useFrameCallback`): `playSound`, `playSfx`, `playNote`, `playNotes`.
 - **Sound files**: `playSound("https://…/boom.mp3")` works if the host is in `network`; call `preloadSounds([...])` first to avoid a delay. Prefer built-ins.
-- Sounds follow the silent switch and mix with the person's music. Up to 16 play at once.
+- **Several beds at once** (a sound mixer: rain with waves and wind): `useMusic` is one track, so give each its own looping sound, and keep it to change its volume: `const rain = playSound("rain", { loop: true, volume: 0.6, background: true })`, `rain.setVolume(0.3)`, `rain.stop()`. Stop them in an effect's cleanup.
+- Sounds follow the silent switch, stop when the phone locks, and mix with the person's music. For something people listen to with the phone locked (white noise, a meditation, a practice track), pass `background: true` to `playSound`, `useMusic`, `useSong` or `music.play`: it goes on with the phone locked and ignores the silent switch, and timers (`setTimeout`, to turn it off after 30 minutes) run on while it plays. Not for effects and games. A timer that's silent until it beeps can't beep on a locked phone: schedule a notification for the end (docs "notifications").
+- Up to 16 play at once. Loops go on by themselves after a call or when headphones come out.
 
 ## Microphone ("microphone" permission)
 

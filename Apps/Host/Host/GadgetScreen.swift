@@ -105,6 +105,8 @@ private struct GadgetBar: View {
                     .font(.system(size: 14, weight: .bold))
                     .frame(width: 32, height: 32)
                     .background(.fill.tertiary, in: Circle())
+                    // Room for a fingertip around it.
+                    .padding(6).contentShape(Circle()).padding(-6)
             }
             .accessibilityLabel("Close")
             .accessibilityIdentifier("closeGadget")
@@ -126,6 +128,8 @@ private struct GadgetBar: View {
                     .font(.system(size: 15, weight: .bold))
                     .frame(width: 32, height: 32)
                     .background(.fill.tertiary, in: Circle())
+                    // Room for a fingertip around it.
+                    .padding(6).contentShape(Circle()).padding(-6)
             }
             .accessibilityLabel("More")
         }
@@ -251,7 +255,7 @@ struct GadgetSplash: View {
     var body: some View {
         let color = Color(manifest: app.manifest.icon.color ?? "blue")
         ZStack {
-            Rectangle().fill(color.gradient).ignoresSafeArea()
+            Rectangle().fill(color).ignoresSafeArea()
             VStack(spacing: 18) {
                 Image(systemName: app.manifest.icon.symbol ?? "app")
                     .font(.system(size: 76, weight: .semibold))
@@ -271,7 +275,6 @@ struct GadgetSplash: View {
                         .background(.black.opacity(0.15), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         Button(action: retry) {
                             PillLabel(title: "Try Again", systemImage: "arrow.clockwise", color: Brand.card)
-                                .foregroundStyle(Brand.ink)
                         }
                         .buttonStyle(.sticker)
                         .frame(maxWidth: 220)
@@ -319,6 +322,7 @@ struct GadgetActions: View {
             }
         }
         Button("Add to Home Screen", systemImage: "plus.app") { after { library.addingToHomeScreen = app } }
+        Button("Add Widget", systemImage: "widget.small.badge.plus") { after { library.addingWidget = app } }
         if isInstalled, let link = library.account.link(of: app) {
             ShareLink(item: link.url) { Label("Share Link", systemImage: "square.and.arrow.up") }
             // A like is a notice in the author's inbox about a list's gadget; public ones have none.
@@ -337,7 +341,7 @@ struct GadgetActions: View {
             Button("Update to v\(update.manifest.version)…", systemImage: "arrow.down.circle") { after { library.gadgetSheet = .gadget(update) } }
         }
         if !inGadget, isMine || isInstalled {
-            Button("Delete", systemImage: "trash", role: .destructive) { library.delete(app) }
+            Button("Delete…", systemImage: "trash", role: .destructive) { library.deleting = app }
         }
     }
 

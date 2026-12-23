@@ -119,6 +119,8 @@ final class Library {
     var gadgetSheet: GadgetSheet.Subject?
     /// A gadget being put on the Home Screen (what happens in Safari, then Safari).
     var addingToHomeScreen: MiniApp?
+    /// A gadget whose widget is being added (how to, in `AddWidgetSheet`).
+    var addingWidget: MiniApp?
     /// Automation: the publish sheet takes its picture right away.
     var publishTakesPicture = false
     /// The gadget on screen: up as soon as it's tapped (its splash while it builds), then
@@ -251,6 +253,23 @@ final class Library {
     private(set) var launching: String?
     var alert: String?
     var showSettings = false
+    /// Making or changing a gadget, held until an AI is connected (`AgentSetupView`).
+    var settingUp: SetupReason?
+    enum SetupReason: Identifiable {
+        case create, createFor(AtmosphereGroup), edit(MiniApp)
+        var id: String {
+            switch self {
+            case .create: "create"
+            case .createFor(let group): "group:\(group.id)"
+            case .edit(let app): "edit:\(app.id)"
+            }
+        }
+        var isNew: Bool { if case .edit = self { false } else { true } }
+    }
+    /// What to do once the setup sheet is gone.
+    @ObservationIgnored var afterSetup: (() -> Void)?
+    /// A gadget waiting for a yes to delete it.
+    var deleting: MiniApp?
     /// The agent's provider and model (the key is in the Keychain).
     var agentSettings = AgentSettings.load() {
         didSet { agentSettings.save(); refreshAgentReadiness() }
@@ -413,7 +432,11 @@ final class Library {
         let folder = Bundle.main.resourceURL!.appendingPathComponent("miniapps")
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
         examples = names.compactMap { try? MiniApp.load(from: folder.appendingPathComponent($0)) }
-            .sorted { $0.manifest.name.localizedStandardCompare($1.manifest.name) == .orderedAscending }
+            .sorted {
+                let (a, b) = (ExampleShots.rank($0.id), ExampleShots.rank($1.id))
+                return a == b ? $0.manifest.name.localizedStandardCompare($1.manifest.name) == .orderedAscending : a < b
+            }
+        widgets.examples = Set(examples.map(\.id))
         let apps = storage.installedApps()
         let fromOthers = Set(apps.filter { GadgetMeta.load(storage, $0.id).installedFrom != nil }.map(\.id))
         mine = apps.filter { !fromOthers.contains($0.id) }
@@ -561,22 +584,60 @@ final class Library {
 
     /// A new app, from the blank starting point.
     func create() {
+        guard canBuild else { settingUp = .create; return }
         // A new app that was never saved, from a launch that ended mid-edit.
         if let draft = storage.unsavedDrafts().first {
             editor = Editor(app: draft.app, library: self, script: [])
             return
         }
-        editor = Editor(app: .blank(), library: self, script: agentReady == nil && !demoAgent ? ScriptStep.tipSplitter : [])
+        editor = Editor(app: .blank(), library: self, script: [])
+    }
+
+    /// The scripted demo: a tip calculator made in four turns, with no AI and no key.
+    func createDemo() {
+        editor = Editor(app: .blank(), library: self, script: ScriptStep.demo)
+    }
+
+    /// Whether there's something to build with: a model and its key (or the automation's script).
+    private var canBuild: Bool { agentReady != nil || demoAgent }
+
+    /// The setup sheet is done: it goes, then what the person was after happens (or the demo).
+    func finishSetup(demo: Bool = false) {
+        let reason = settingUp
+        afterSetup = { [weak self] in
+            guard let self else { return }
+            if demo { return createDemo() }
+            guard canBuild else { return }
+            switch reason {
+            case .create, nil: create()
+            case .createFor(let group): create(for: group)
+            case .edit(let app): edit(app)
+            }
+        }
+        settingUp = nil
+    }
+
+    /// The demo's last button: out of it, into connecting an AI.
+    func setUpAfterDemo() {
+        editor?.close()
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(600))  // after the create screen has gone
+            settingUp = .create
+        }
     }
 
     /// A new app for an atmosphere group: the agent knows who it's for, and Save offers
     /// to publish it to the group.
     func create(for group: AtmosphereGroup) {
-        editor = Editor(app: .blank(), library: self, script: agentReady == nil && !demoAgent ? ScriptStep.tipSplitter : [], group: group)
+        guard canBuild else { settingUp = .createFor(group); return }
+        editor = Editor(app: .blank(), library: self, script: [], group: group)
     }
 
     /// Edits one of the user's apps, or a copy of an example.
-    func edit(_ app: MiniApp) {
+    /// `asking`: a message to start with, in the message box.
+    func edit(_ app: MiniApp, asking: String? = nil) {
+        guard canBuild else { settingUp = .edit(app); return }
+        defer { editor?.starting = asking }
         if mine.contains(where: { $0.id == app.id }) {
             editor = Editor(app: app, library: self, script: [])
         } else {
@@ -670,14 +731,16 @@ final class Library {
             return
         }
         guard editor == nil else { return }
-        let inTheWay = showWelcome || showAccount || showSettings || publishing != nil || gadgetSheet != nil
-            || addingToHomeScreen != nil || shown != nil
+        let inTheWay = showWelcome || showAccount || showSettings || settingUp != nil || publishing != nil || gadgetSheet != nil
+            || addingToHomeScreen != nil || addingWidget != nil || shown != nil
         showWelcome = false
         showAccount = false
         showSettings = false
+        settingUp = nil
         publishing = nil
         gadgetSheet = nil
         addingToHomeScreen = nil
+        addingWidget = nil
         let go: () -> Void = { [weak self] in self?.startStandalone(app) }
         if shown != nil {
             closeThen(go)

@@ -18,6 +18,11 @@ public enum JSONValue: Codable, Sendable, Hashable {
     case array([JSONValue])
     case object([String: JSONValue])
 
+    /// A date (a chart's `x`) is text with this before it, so a tree drawn from data
+    /// (a widget) has a date again and not its description.
+    static let dateMark = "date:"
+    static let dateFormat = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+
     /// A JSON value from Foundation's (`JSONSerialization`'s) types.
     public init(any value: Any?) { self.init(value) }
 
@@ -43,6 +48,7 @@ public enum JSONValue: Codable, Sendable, Hashable {
         case let dict as [String: Any]:
             // Worklets travel as code plus captured values: just say what it is.
             self = dict["__worklet"] != nil ? .string("worklet") : .object(dict.mapValues { JSONValue($0) })
+        case let date as Date: self = .string(Self.dateMark + date.formatted(Self.dateFormat))
         default: self = .string(String(describing: value!))
         }
     }

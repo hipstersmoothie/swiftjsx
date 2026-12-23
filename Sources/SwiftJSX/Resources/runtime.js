@@ -40822,11 +40822,11 @@ ${error.stack}` : String(error));
   }
   function useSong(song, t0) {
     const $ = (0, import_compiler_runtime18.c)(5);
-    if ($[0] !== "b6725099732c3b2cd38d6ac9af3f18ca1a27200c59ac3158b0996c7a54fd9957") {
+    if ($[0] !== "266e3b8b8fdca8e2eb9dca7af39078806a10d706fcda6a48c7f08b5783bf43f3") {
       for (let $i = 0; $i < 5; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "b6725099732c3b2cd38d6ac9af3f18ca1a27200c59ac3158b0996c7a54fd9957";
+      $[0] = "266e3b8b8fdca8e2eb9dca7af39078806a10d706fcda6a48c7f08b5783bf43f3";
     }
     let t1;
     if ($[1] !== t0) {
@@ -40883,19 +40883,21 @@ ${error.stack}` : String(error));
     const {
       volume = 1,
       playing: playing2 = true,
-      fade = 1
+      fade = 1,
+      background = false
     } = options;
     const on2 = source != null && playing2;
     (0, import_react18.useEffect)(() => {
       if (!on2) return;
       music.play(source, {
         volume,
-        fade
+        fade,
+        background
       }).catch((error) => console.warn(String(error?.message ?? error)));
       return () => void music.stop({
         fade: Math.min(fade, 0.5)
       });
-    }, [on2, source]);
+    }, [on2, source, background]);
     const first = (0, import_react18.useRef)(true);
     (0, import_react18.useEffect)(() => {
       if (first.current) {
@@ -40913,11 +40915,11 @@ ${error.stack}` : String(error));
   };
   function useMicrophone(t0) {
     const $ = (0, import_compiler_runtime18.c)(10);
-    if ($[0] !== "b6725099732c3b2cd38d6ac9af3f18ca1a27200c59ac3158b0996c7a54fd9957") {
+    if ($[0] !== "266e3b8b8fdca8e2eb9dca7af39078806a10d706fcda6a48c7f08b5783bf43f3") {
       for (let $i = 0; $i < 10; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "b6725099732c3b2cd38d6ac9af3f18ca1a27200c59ac3158b0996c7a54fd9957";
+      $[0] = "266e3b8b8fdca8e2eb9dca7af39078806a10d706fcda6a48c7f08b5783bf43f3";
     }
     let t1;
     if ($[1] !== t0) {
@@ -40983,11 +40985,11 @@ ${error.stack}` : String(error));
   }
   function useRecorder() {
     const $ = (0, import_compiler_runtime18.c)(11);
-    if ($[0] !== "b6725099732c3b2cd38d6ac9af3f18ca1a27200c59ac3158b0996c7a54fd9957") {
+    if ($[0] !== "266e3b8b8fdca8e2eb9dca7af39078806a10d706fcda6a48c7f08b5783bf43f3") {
       for (let $i = 0; $i < 11; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "b6725099732c3b2cd38d6ac9af3f18ca1a27200c59ac3158b0996c7a54fd9957";
+      $[0] = "266e3b8b8fdca8e2eb9dca7af39078806a10d706fcda6a48c7f08b5783bf43f3";
     }
     const [recording, setRecording] = (0, import_react18.useState)(false);
     const [seconds, setSeconds] = (0, import_react18.useState)(0);
@@ -41436,108 +41438,108 @@ ${error.stack}` : String(error));
   var themes = {
     ocean: {
       ...dark,
-      background: ["#4338ca", "#1e3a8a", "#075985"],
-      shape: ["#1c86c4", "#075985"],
-      soft: "#7dd3fc",
-      number: ["#ffffff", "#bae6fd"],
+      background: ["#0a2747", "#0e4272", "#14609b"],
+      shape: ["#186aa4", "#0b3a66"],
+      soft: "#8fd0f5",
+      number: ["#ffffff", "#dff2fd"],
       accent: "#ffffff",
-      ink: "#0c4a6e",
+      ink: "#0b3a66",
       highlight: "#ffd23f"
     },
     sunset: {
       ...dark,
-      background: ["#4c1d95", "#9d174d", "#c2410c"],
-      shape: ["#9f1239", "#4c0519"],
-      soft: "#fdba74",
-      number: ["#ffffff", "#fed7aa"],
-      accent: "#fff7ed",
-      ink: "#9d174d",
-      highlight: "#fde047"
+      background: ["#4a1d3f", "#8a2c4c", "#b3443b"],
+      shape: ["#7d2440", "#3d1230"],
+      soft: "#ffb58a",
+      number: ["#ffffff", "#ffe9dc"],
+      accent: "#fff4ea",
+      ink: "#8a2c4c",
+      highlight: "#ffd166"
     },
     forest: {
       ...dark,
-      background: ["#115e59", "#14532d", "#052e16"],
-      shape: ["#15803d", "#14532d"],
-      soft: "#86efac",
-      number: ["#ffffff", "#bbf7d0"],
-      accent: "#f7fee7",
-      ink: "#14532d",
-      highlight: "#fde047"
+      background: ["#0d2a22", "#143f32", "#1f5c46"],
+      shape: ["#2a7457", "#0f3328"],
+      soft: "#9fdcbd",
+      number: ["#ffffff", "#e2f6ea"],
+      accent: "#f3faee",
+      ink: "#143f32",
+      highlight: "#ffd95a"
     },
     midnight: {
       ...dark,
-      background: ["#0f172a", "#1e1b4b", "#3730a3"],
-      shape: ["#312e81", "#1e1b4b"],
-      soft: "#a5b4fc",
-      number: ["#ffffff", "#c7d2fe"],
+      background: ["#090d1c", "#111832", "#1d2850"],
+      shape: ["#2a3868", "#0f1630"],
+      soft: "#aab8ee",
+      number: ["#ffffff", "#e3e8fb"],
       accent: "#fde68a",
-      ink: "#1e1b4b",
+      ink: "#111832",
       highlight: "#fde68a"
     },
     ember: {
       ...dark,
-      background: ["#1c1917", "#7f1d1d", "#9a3412"],
-      shape: ["#b91c1c", "#450a0a"],
-      soft: "#fdba74",
-      number: ["#ffffff", "#fed7aa"],
-      accent: "#ffedd5",
-      ink: "#7f1d1d",
-      highlight: "#fbbf24"
+      background: ["#1f0f0b", "#4a1a10", "#86301a"],
+      shape: ["#9c3a1f", "#32110b"],
+      soft: "#ffb27a",
+      number: ["#ffffff", "#ffe8d6"],
+      accent: "#ffedd9",
+      ink: "#6b2414",
+      highlight: "#ffb938"
     },
     candy: {
       ...dark,
-      background: ["#be185d", "#a21caf", "#6d28d9"],
-      shape: ["#9333ea", "#581c87"],
-      soft: "#f9a8d4",
-      number: ["#ffffff", "#fbcfe8"],
+      background: ["#8f1650", "#b32365", "#c23571"],
+      shape: ["#a01c5a", "#6f0f3d"],
+      soft: "#ffb3d3",
+      number: ["#ffffff", "#ffe4f0"],
       accent: "#ffffff",
-      ink: "#a21caf",
-      highlight: "#fde047"
+      ink: "#a01c5a",
+      highlight: "#ffe066"
     },
     lavender: {
       ...light,
-      background: ["#f5f3ff", "#ddd6fe", "#c4b5fd"],
-      shape: ["#c4b5fd", "#a78bfa"],
+      background: ["#f8f6ff", "#efeaff", "#dfd6ff"],
+      shape: ["#cbbdfb", "#b3a0f5"],
       soft: "#ffffff",
-      text: "#2e1065",
-      secondary: "#2e1065/90",
-      number: ["#4c1d95", "#6d28d9"],
-      accent: "#5b21b6",
+      text: "#2a1758",
+      secondary: "#2a1758/90",
+      number: ["#2a1758", "#3f2a8c"],
+      accent: "#5b3fc4",
       ink: "#ffffff",
-      highlight: "#db2777"
+      highlight: "#c92a78"
     },
     lemon: {
       ...light,
-      background: ["#fefce8", "#fef08a", "#fcd34d"],
-      shape: ["#fbbf24", "#f59e0b"],
+      background: ["#fffbea", "#fff3c4", "#ffe694"],
+      shape: ["#ffd84f", "#fcc419"],
       soft: "#ffffff",
-      text: "#451a03",
-      secondary: "#451a03/90",
-      number: ["#451a03", "#7c2d12"],
-      accent: "#451a03",
-      ink: "#fef3c7",
-      highlight: "#dc2626"
+      text: "#43230a",
+      secondary: "#43230a/90",
+      number: ["#43230a", "#5c3210"],
+      accent: "#43230a",
+      ink: "#fff3c4",
+      highlight: "#d3321d"
     },
     mint: {
       ...light,
-      background: ["#f0fdfa", "#a7f3d0", "#6ee7b7"],
-      shape: ["#5eead4", "#2dd4bf"],
+      background: ["#f3fbf8", "#def5ec", "#c0ead9"],
+      shape: ["#93dcc2", "#66c9a8"],
       soft: "#ffffff",
-      text: "#022c22",
-      secondary: "#022c22/90",
-      number: ["#064e3b", "#115e59"],
-      accent: "#064e3b",
-      ink: "#ecfdf5",
-      highlight: "#e11d48"
+      text: "#0a332a",
+      secondary: "#0a332a/90",
+      number: ["#0a332a", "#0f5a48"],
+      accent: "#0f5a48",
+      ink: "#f3fbf8",
+      highlight: "#d92e5b"
     },
     mono: {
       ...dark,
-      background: ["#27272a", "#18181b", "#09090b"],
-      shape: ["#3f3f46", "#18181b"],
-      soft: "#d4d4d8",
-      number: ["#ffffff", "#d4d4d8"],
+      background: ["#1f1f22", "#17171a", "#0e0e10"],
+      shape: ["#34343a", "#1a1a1d"],
+      soft: "#c9c9d0",
+      number: ["#ffffff", "#e8e8ec"],
       accent: "#fafafa",
-      ink: "#18181b",
+      ink: "#17171a",
       highlight: "#facc15"
     }
   };
@@ -41545,11 +41547,11 @@ ${error.stack}` : String(error));
   var resolve = (theme) => typeof theme === "string" ? themes[theme] ?? themes.ocean : theme;
   function useTheme() {
     const $ = (0, import_compiler_runtime21.c)(1);
-    if ($[0] !== "70d2af14db37e3d7861304a6f62f748e743d9fb4fe21a277984e900ea603ae2a") {
+    if ($[0] !== "309b41c75d5fd27115787661ddbcf9edee78804b0f5a6097c528a4f5235f5310") {
       for (let $i = 0; $i < 1; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "70d2af14db37e3d7861304a6f62f748e743d9fb4fe21a277984e900ea603ae2a";
+      $[0] = "309b41c75d5fd27115787661ddbcf9edee78804b0f5a6097c528a4f5235f5310";
     }
     return (0, import_react22.useContext)(ThemeContext) ?? themes.ocean;
   }
@@ -41649,12 +41651,12 @@ ${error.stack}` : String(error));
     fillBelow
   }));
   function Backdrop(t0) {
-    const $ = (0, import_compiler_runtime21.c)(32);
-    if ($[0] !== "70d2af14db37e3d7861304a6f62f748e743d9fb4fe21a277984e900ea603ae2a") {
-      for (let $i = 0; $i < 32; $i += 1) {
+    const $ = (0, import_compiler_runtime21.c)(33);
+    if ($[0] !== "309b41c75d5fd27115787661ddbcf9edee78804b0f5a6097c528a4f5235f5310") {
+      for (let $i = 0; $i < 33; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "70d2af14db37e3d7861304a6f62f748e743d9fb4fe21a277984e900ea603ae2a";
+      $[0] = "309b41c75d5fd27115787661ddbcf9edee78804b0f5a6097c528a4f5235f5310";
     }
     let props;
     let t1;
@@ -41730,30 +41732,35 @@ ${error.stack}` : String(error));
       t6 = $[14];
     }
     (0, import_react22.useEffect)(t5, t6);
-    const [top, middle, bottom] = colors.background;
     let t7;
-    if ($[15] !== bottom || $[16] !== middle || $[17] !== top) {
-      t7 = [top, top, middle, middle, top, bottom, bottom, middle, bottom];
-      $[15] = bottom;
-      $[16] = middle;
-      $[17] = top;
-      $[18] = t7;
+    if ($[15] !== colors.background) {
+      t7 = /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Rectangle, { fill: {
+        gradient: colors.background
+      }, ignoresSafeArea: true });
+      $[15] = colors.background;
+      $[16] = t7;
     } else {
-      t7 = $[18];
+      t7 = $[16];
     }
-    const t8 = scene === "glow" && !still;
+    let t8;
+    if ($[17] !== colors.scheme || $[18] !== colors.shape || $[19] !== colors.soft || $[20] !== scene) {
+      t8 = scene === "glow" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Rectangle, { fill: {
+        gradient: [colors.scheme === "dark" ? colors.shape[0] : colors.soft, "clear"],
+        type: "radial",
+        center: "top",
+        endRadius: 420
+      }, opacity: colors.scheme === "dark" ? 0.55 : 0.7, ignoresSafeArea: true }) : null;
+      $[17] = colors.scheme;
+      $[18] = colors.shape;
+      $[19] = colors.soft;
+      $[20] = scene;
+      $[21] = t8;
+    } else {
+      t8 = $[21];
+    }
     let t9;
-    if ($[19] !== t7 || $[20] !== t8) {
-      t9 = /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(MeshGradient, { colors: t7, animated: t8, ignoresSafeArea: true });
-      $[19] = t7;
-      $[20] = t8;
-      $[21] = t9;
-    } else {
-      t9 = $[21];
-    }
-    let t10;
     if ($[22] !== colors || $[23] !== scene || $[24] !== shown2 || $[25] !== still || $[26] !== swell) {
-      t10 = scene === "glow" || scene === "plain" ? null : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Canvas, { continuous: !still, ignoresSafeArea: true, draw: globalThis.__swiftjsx_worklet((ctx, size, time) => {
+      t9 = scene === "glow" || scene === "plain" ? null : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Canvas, { continuous: !still, ignoresSafeArea: true, draw: globalThis.__swiftjsx_worklet((ctx, size, time) => {
         "worklet";
         drawScene(ctx, size.width, size.height, scene, colors, shown2.get(), swell.get(), time);
       }, "((ctx,size,time)=>{drawScene(ctx,size.width,size.height,scene,colors,shown.get(),swell.get(),time)})", () => ({
@@ -41768,32 +41775,34 @@ ${error.stack}` : String(error));
       $[24] = shown2;
       $[25] = still;
       $[26] = swell;
-      $[27] = t10;
+      $[27] = t9;
     } else {
-      t10 = $[27];
+      t9 = $[27];
     }
-    let t11;
-    if ($[28] !== props || $[29] !== t10 || $[30] !== t9) {
-      t11 = /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(ZStack, { ignoresSafeArea: true, accessibilityHidden: true, ...props, children: [
-        t9,
-        t10
+    let t10;
+    if ($[28] !== props || $[29] !== t7 || $[30] !== t8 || $[31] !== t9) {
+      t10 = /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(ZStack, { ignoresSafeArea: true, accessibilityHidden: true, ...props, children: [
+        t7,
+        t8,
+        t9
       ] });
       $[28] = props;
-      $[29] = t10;
-      $[30] = t9;
-      $[31] = t11;
+      $[29] = t7;
+      $[30] = t8;
+      $[31] = t9;
+      $[32] = t10;
     } else {
-      t11 = $[31];
+      t10 = $[32];
     }
-    return t11;
+    return t10;
   }
   function Stage(t0) {
     const $ = (0, import_compiler_runtime21.c)(34);
-    if ($[0] !== "70d2af14db37e3d7861304a6f62f748e743d9fb4fe21a277984e900ea603ae2a") {
+    if ($[0] !== "309b41c75d5fd27115787661ddbcf9edee78804b0f5a6097c528a4f5235f5310") {
       for (let $i = 0; $i < 34; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "70d2af14db37e3d7861304a6f62f748e743d9fb4fe21a277984e900ea603ae2a";
+      $[0] = "309b41c75d5fd27115787661ddbcf9edee78804b0f5a6097c528a4f5235f5310";
     }
     let alignment;
     let children;
@@ -41924,11 +41933,11 @@ ${error.stack}` : String(error));
   });
   function BigNumber(t0) {
     const $ = (0, import_compiler_runtime21.c)(31);
-    if ($[0] !== "70d2af14db37e3d7861304a6f62f748e743d9fb4fe21a277984e900ea603ae2a") {
+    if ($[0] !== "309b41c75d5fd27115787661ddbcf9edee78804b0f5a6097c528a4f5235f5310") {
       for (let $i = 0; $i < 31; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "70d2af14db37e3d7861304a6f62f748e743d9fb4fe21a277984e900ea603ae2a";
+      $[0] = "309b41c75d5fd27115787661ddbcf9edee78804b0f5a6097c528a4f5235f5310";
     }
     let label;
     let props;
@@ -41990,9 +41999,9 @@ ${error.stack}` : String(error));
     } else {
       t4 = $[13];
     }
-    const t5 = size / 8;
-    const t6 = size / 18;
-    const t7 = colors.scheme === "dark" ? "#000000/25" : "#000000/10";
+    const t5 = size / 14;
+    const t6 = size / 40;
+    const t7 = colors.scheme === "dark" ? "#000000/18" : "#000000/6";
     let t8;
     if ($[14] !== t5 || $[15] !== t6 || $[16] !== t7) {
       t8 = {
@@ -42050,11 +42059,11 @@ ${error.stack}` : String(error));
   }
   function RoundButton(t0) {
     const $ = (0, import_compiler_runtime21.c)(44);
-    if ($[0] !== "70d2af14db37e3d7861304a6f62f748e743d9fb4fe21a277984e900ea603ae2a") {
+    if ($[0] !== "309b41c75d5fd27115787661ddbcf9edee78804b0f5a6097c528a4f5235f5310") {
       for (let $i = 0; $i < 44; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "70d2af14db37e3d7861304a6f62f748e743d9fb4fe21a277984e900ea603ae2a";
+      $[0] = "309b41c75d5fd27115787661ddbcf9edee78804b0f5a6097c528a4f5235f5310";
     }
     let disabled;
     let intent;
@@ -42217,11 +42226,11 @@ ${error.stack}` : String(error));
   }
   function Pill(t0) {
     const $ = (0, import_compiler_runtime21.c)(26);
-    if ($[0] !== "70d2af14db37e3d7861304a6f62f748e743d9fb4fe21a277984e900ea603ae2a") {
+    if ($[0] !== "309b41c75d5fd27115787661ddbcf9edee78804b0f5a6097c528a4f5235f5310") {
       for (let $i = 0; $i < 26; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "70d2af14db37e3d7861304a6f62f748e743d9fb4fe21a277984e900ea603ae2a";
+      $[0] = "309b41c75d5fd27115787661ddbcf9edee78804b0f5a6097c528a4f5235f5310";
     }
     let children;
     let label;
@@ -42321,11 +42330,11 @@ ${error.stack}` : String(error));
   }
   function Tally(t0) {
     const $ = (0, import_compiler_runtime21.c)(27);
-    if ($[0] !== "70d2af14db37e3d7861304a6f62f748e743d9fb4fe21a277984e900ea603ae2a") {
+    if ($[0] !== "309b41c75d5fd27115787661ddbcf9edee78804b0f5a6097c528a4f5235f5310") {
       for (let $i = 0; $i < 27; $i += 1) {
         $[$i] = /* @__PURE__ */ Symbol.for("react.memo_cache_sentinel");
       }
-      $[0] = "70d2af14db37e3d7861304a6f62f748e743d9fb4fe21a277984e900ea603ae2a";
+      $[0] = "309b41c75d5fd27115787661ddbcf9edee78804b0f5a6097c528a4f5235f5310";
     }
     let props;
     let t1;

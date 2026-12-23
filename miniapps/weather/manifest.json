@@ -66,5 +66,17 @@
         }
       }
     }
-  }
+  },
+  "widgets": [
+    {
+      "id": "now",
+      "title": "Now",
+      "description": "The sky now and the hours ahead",
+      "families": [
+        "small",
+        "medium",
+        "large"
+      ]
+    }
+  ]
 }
