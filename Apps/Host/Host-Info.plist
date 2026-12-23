@@ -22,6 +22,9 @@
 		<string>at.gadg.app.widgets.refresh</string>
 		<string>at.gadg.app.build.*</string>
 	</array>
+	<!-- The commit this was built from, for the engine in exported apps (ExportApp.swift). -->
+	<key>SwiftJSXRevision</key>
+	<string>$(SWIFTJSX_REVISION)</string>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

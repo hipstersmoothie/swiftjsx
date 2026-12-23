@@ -336,6 +336,9 @@ declares (`data`, in lexicon syntax), or over existing atproto lexicons (`lexico
 in. `usePublicRecords` reads anyone's public records (a Bluesky feed); `publishRecord`
 posts publicly, only with the user's grant. See VISION.md §8.
 
+A mini-app can leave the host: `StandaloneExport` writes it as an Xcode project of its own,
+which runs on `SwiftJSXStandalone` (gadg.at's Export as an App; see `Apps/Host/README.md`).
+
 ### The agent
 
 `SwiftJSXAgent` is the agent that builds mini-apps on the phone, on any model the user

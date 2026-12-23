@@ -28,6 +28,8 @@ Served from `public/` by Caddy (`Caddyfile`, `Dockerfile`) on Railway.
 | `https://gadg.at/` | `public/index.html` | The marketing page: one self-contained file (styles, scripts and the Fredoka font inlined; it loads nothing else). The phone demo is a web imitation of five gadgets. Further down, one of them (water) is shown everywhere it goes: widgets, Control Center, Siri, the Dynamic Island and the `at.gadg.record` it writes, all sharing one count; keep that record's shape in step with `lexicons/at/gadg/record.json`. |
 | `https://gadg.at/privacy` | `public/privacy.html` (a rewrite) | The privacy policy: what stays on the phone and what goes where (AI providers, the user's PDS, n0's relays, this site). App Store Connect and the app's Settings link it. |
 | `https://gadg.at/support` | `public/support.html` (a rewrite) | Help and the support address (support@gadg.at): AI keys, accounts, deleting data, reporting a gadget. App Store Connect's support URL. |
+| `https://gadg.at/guides` | `public/guides.html` (a rewrite) | The guides for people who use gadg.at. |
+| `https://gadg.at/guides/<name>` | `public/guides/<name>.html` (a rewrite) | One guide: `first-gadget`, `connect-ai`, `home-screen`, `sharing`, `your-data`, `standalone`. Plain HTML on `/gadgets.css` and `/guides/guides.css`; the pictures in `guides/img` are screenshots of the app at 640 px wide. A new one also needs a card in `guides.html` and a place in the "Next guide" chain. **`/guides/standalone` is linked from the app's Export as an App and from every project exported with it: don't move it**, and deploy it before or with the app version that has the export. |
 | `https://gadg.at/og.png` | `public/og.png` | The link-preview picture the home page names (1200×630). |
 
 ## Hosting
@@ -35,7 +37,7 @@ Served from `public/` by Caddy (`Caddyfile`, `Dockerfile`) on Railway.
 - **Railway:** project "gadg.at" (`c30c39d0-4552-4f83-9dde-619e9ac7d3d2`) in Andrew's
   personal workspace, service `site`, environment `production`, port 8080. The image is
   `Dockerfile`: Caddy serving `public/` with `Caddyfile`, which sets `application/json` on
-  both JSON files, CORS on the client metadata, and the `/did:`, `/join/`, `/gadgets`, `/homescreen`, `/privacy` and `/support` rewrites. No redirects.
+  both JSON files, CORS on the client metadata, and the `/did:`, `/join/`, `/gadgets`, `/guides`, `/homescreen`, `/privacy` and `/support` rewrites. No redirects (but `/guides/` to `/guides`).
 - **DNS** (at marque.at): `@` CNAME `6v90vvrv.up.railway.app` (flattened), plus Railway's
   `_railway-verify` TXT.
 - Apple's CDN caches the association file
@@ -63,6 +65,7 @@ curl -s https://gadg.at/did:plc:abc123/friends/3kxyz | grep -c "shared a gadget"
 curl -s https://gadg.at/did:plc:abc123/3kxyz | grep -c "gadgets.js"                               # 1 (a public gadget's page)
 curl -s https://gadg.at/gadgets | grep -c "Public gadgets"                                         # 2 or more
 curl -sI https://gadg.at/gadgets.js | grep -iE "^HTTP|content-type"                               # 200, text/javascript
+curl -s https://gadg.at/guides/standalone | grep -c "Leave with your gadget"                       # 1 or more
 curl -s https://gadg.at/join/some.gadget | grep -c "invited to join"                              # 1
 curl -sI https://gadg.at/homescreen | grep -iE "^HTTP|cache-control"                              # 200, no-cache
 curl -s https://gadg.at/homescreen | grep -c "apple-mobile-web-app-capable"                       # 1

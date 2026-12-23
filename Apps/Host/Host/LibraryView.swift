@@ -73,6 +73,9 @@ struct LibraryView: View {
         .sheet(item: $library.addingWidget) { app in
             AddWidgetSheet(library: library, app: app)
         }
+        .sheet(item: $library.exporting) { app in
+            ExportAppSheet(app: app, storage: library.storage)
+        }
         .sheet(item: $library.gadgetSheet) { subject in
             GadgetSheet(subject: subject, account: library.account) { library.installed($0) }
         }

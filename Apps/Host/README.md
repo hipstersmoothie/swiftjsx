@@ -205,6 +205,29 @@ render in 0.69 s (cached build), and the extension uses 28.7 MB before drawing a
 after; a plain widget extension already uses 18.2 MB there (simulator footprints run
 high).
 
+## Export as an App
+
+Leaving gadg.at: ⋯ > Export as an App… (`ExportAppSheet`, or `--export-app <gadget id>`) hands
+over a zip with an Xcode project that runs the gadget as an app of its own. It's there for the
+person's own gadgets and the ready-made ones; someone else's has to be remixed first.
+
+- `StandaloneExport` (SwiftJSXHost) writes the project: the gadget, a little generated Swift
+  (its widgets, toggles, Shortcuts actions), the icon, Info.plists (a purpose for
+  every permission, since the engine's code refers to them all), a README and an AGENTS.md. `XcodeProject` writes the `.xcodeproj`, so nobody needs
+  XcodeGen. `leavesBehind(_:)` says what needs gadg.at and won't work there.
+- The project's Swift is small because the rest is in two products of this package:
+  `SwiftJSXStandalone` (the app) and `SwiftJSXStandaloneWidgets` (its widget extension).
+  **Their public API, and the package's name and URL, are what exported apps build against.**
+- **The engine comes from GitHub at the commit the app was built from** (`SWIFTJSX_REVISION`,
+  set by `scripts/testflight.sh`, which won't upload a commit that isn't on GitHub). Upload from
+  `main`: a commit that only a deleted or squashed branch had can disappear, and then the
+  projects exported by that version no longer build. Debug builds follow `main`.
+- Include My Data adds `MyData/` (left out of Release builds) and `Records.json`.
+- `scripts/check-standalone.sh [gadget…]` exports gadgets and builds them in Release against this
+  checkout. Run it after changing any of the above.
+- The app and every exported README link https://gadg.at/guides/standalone
+  (`site/public/guides/standalone.html`). Keep that page there and in step with the sheet.
+
 ## Measuring on a device
 
 Launch arguments run the app by themselves and write `Documents/host.log` (and HOST

@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Leave with your gadget · gadg.at</title>
+  <meta name="description" content="Turn a gadget into a real app of its own that runs without gadg.at.">
+  <link rel="canonical" href="https://gadg.at/guides/standalone">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://gadg.at/guides/standalone">
+  <meta property="og:title" content="Leave with your gadget · gadg.at">
+  <meta property="og:description" content="Turn a gadget into a real app of its own that runs without gadg.at.">
+  <meta property="og:image" content="https://gadg.at/og.png">
+  <meta name="theme-color" content="#FDF6E9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1E1A2A" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='3' y='3' width='58' height='58' rx='16' fill='%23FF5C8A' stroke='%2317141F' stroke-width='4'/%3E%3Crect x='13' y='13' width='16' height='16' rx='4.5' fill='%232EC4B6' stroke='%2317141F' stroke-width='3'/%3E%3Crect x='35' y='13' width='16' height='16' rx='4.5' fill='%23FFD23F' stroke='%2317141F' stroke-width='3'/%3E%3Crect x='13' y='35' width='16' height='16' rx='4.5' fill='%23A78BFA' stroke='%2317141F' stroke-width='3'/%3E%3Crect x='35' y='35' width='16' height='16' rx='4.5' fill='rgba(255,255,255,.22)' stroke='%2317141F' stroke-width='2.8' stroke-dasharray='0 6.1' stroke-linecap='round'/%3E%3Cpath d='M43.00 38.40C43.46 41.16 44.84 42.54 47.60 43.00C44.84 43.46 43.46 44.84 43.00 47.60C42.54 44.84 41.16 43.46 38.40 43.00C41.16 42.54 42.54 41.16 43.00 38.40Z' fill='%23FFD23F' stroke='%2317141F' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/fredoka.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/gadgets.css">
+  <link rel="stylesheet" href="/guides/guides.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="nav">
+      <a class="logo" href="/" aria-label="gadg.at home">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="16" fill="#FF5C8A" stroke="#17141F" stroke-width="4"/><rect x="13" y="13" width="16" height="16" rx="4.5" fill="#2EC4B6" stroke="#17141F" stroke-width="3"/><rect x="35" y="13" width="16" height="16" rx="4.5" fill="#FFD23F" stroke="#17141F" stroke-width="3"/><rect x="13" y="35" width="16" height="16" rx="4.5" fill="#A78BFA" stroke="#17141F" stroke-width="3"/><rect x="35" y="35" width="16" height="16" rx="4.5" fill="rgba(255,255,255,.22)" stroke="#17141F" stroke-width="2.8" stroke-dasharray="0 6.1" stroke-linecap="round"/><path d="M43.00 38.40C43.46 41.16 44.84 42.54 47.60 43.00C44.84 43.46 43.46 44.84 43.00 47.60C42.54 44.84 41.16 43.46 38.40 43.00C41.16 42.54 42.54 41.16 43.00 38.40Z" fill="#FFD23F" stroke="#17141F" stroke-width="1.6" stroke-linejoin="round"/></svg>
+        gadg.at
+      </a>
+      <div class="navr">
+        <a class="text" href="/guides">Guides</a>
+        <a class="pill" href="https://apps.apple.com/app/id6847933126"><i></i>Get it on the App Store</a>
+      </div>
+    </header>
+
+    <main>
+<article class="article">
+  <a class="back" href="/guides">← All guides</a>
+  <h1 class="display">Leave with your gadget</h1>
+  <p class="lede">Your gadgets are yours. Any gadget you made can become an app of its own, with its own icon, that runs without gadg.at, an account or an AI key.</p>
+<div class="box sticker">
+  <h2>What you need</h2>
+  <ul>
+    <li><b>A gadget you made, or one of the ready-made ones.</b> For one somebody shared with you, choose Remix first (that needs <a href="/guides/connect-ai">an AI connected</a>).</li>
+    <li><b>A Mac with Xcode 26 or newer.</b> Xcode is Apple's free app for making apps, in the Mac App Store. No Mac? <a href="#no-mac">See below</a>.</li>
+    <li><b>An Apple Account.</b> The one you already have works.</li>
+  </ul>
+</div>
+<section>
+  <h2>Export it</h2>
+  <div class="withshot">
+    <ol class="steps">
+      <li><h3>Touch and hold the gadget, then Export as an App…</h3><p>Don't see it? Update gadg.at in the App Store.</p></li>
+      <li><h3>Decide about your data</h3><p>Leave <b>Include My Data</b> on if the app is for you. Turn it off if you're giving the project to someone else.</p></li>
+      <li><h3>Send it to your Mac</h3><p>Tap <b>Export</b>, then use AirDrop, or save the zip to Files.</p></li>
+      <li><h3>Keep using it here, or don't</h3><p>Exporting makes a copy. The gadget stays in gadg.at until you delete it.</p></li>
+    </ol>
+    <figure class="phone"><img src="/guides/img/export.webp" width="640" height="1390" alt="The Export as an App screen for a gadget called Tip Splitter" loading="lazy"></figure>
+  </div>
+</section>
+<section>
+  <h2>Put it on your iPhone</h2>
+  <ol class="steps">
+    <li><h3>Open the project</h3><p>On the Mac, double-click the zip, then the file ending in <code>.xcodeproj</code>. Choose <b>Trust and Open</b> if Xcode asks. The first time, it downloads the part that runs your gadget.</p></li>
+    <li><h3>Sign in to Xcode</h3><p>In Xcode's settings, under <b>Apple Accounts</b>, add your Apple Account.</p></li>
+    <li><h3>Say it's yours</h3><p>Click the project's name at the top of the list on the left. Under <b>Targets</b>, choose <b>App</b>, then <b>Signing &amp; Capabilities</b>, and pick your name under <b>Team</b>. If there's a <b>Widgets</b> target, do the same there.</p></li>
+    <li><h3>Run it</h3><p>Connect your iPhone, choose it at the top of the window and press <b>Run</b> (▶). The first time, your iPhone asks you to turn on Developer Mode (Settings, Privacy &amp; Security) and to trust your account (Settings, General, VPN &amp; Device Management).</p></li>
+  </ol>
+  <p style="margin-top:28px">That's it: it's an app on your phone now.</p>
+  <div class="pair">
+    <figure class="phone"><img src="/guides/img/standalone-app.webp" width="640" height="1391" alt="A water tracker filling the whole screen, five of eight glasses" loading="lazy"><figcaption>Water as its own app, with the data it had in gadg.at.</figcaption></figure>
+    <figure class="phone"><img src="/guides/img/standalone-widget.webp" width="460" height="540" alt="The water tracker's widget on a Home Screen, named Water" loading="lazy"><figcaption>Its widget came along too.</figcaption></figure>
+  </div>
+</section>
+<section>
+  <h2>Free or paid?</h2>
+  <p>Apple decides how long an app you build yourself keeps working. These are Apple's terms and prices, not ours.</p>
+  <div class="scroll"><table>
+    <thead><tr><th></th><th>Free Apple Account</th><th>Apple Developer Program</th></tr></thead>
+    <tbody>
+      <tr><th>Price</th><td>Nothing</td><td>99 USD a year (it varies by region)</td></tr>
+      <tr><th>On your iPhone</th><td>7 days, then press Run again. What's in the app stays.</td><td>Up to a year at a time</td></tr>
+      <tr><th>TestFlight and App Store</th><td>No</td><td>Yes</td></tr>
+    </tbody>
+  </table></div>
+</section>
+<section>
+  <h2>What comes along</h2>
+  <ul>
+    <li>The whole gadget: its screens, icon, name and code.</li>
+    <li>Widgets, Live Activities, Control Center buttons, and its Siri and Shortcuts actions.</li>
+    <li>What you kept in it, if you included your data.</li>
+  </ul>
+  <h3>What stays behind</h3>
+  <p>A few things need gadg.at. The export screen tells you which ones your gadget uses:</p>
+  <ul>
+    <li>Playing together across phones.</li>
+    <li>Syncing between your devices. The app keeps its data on the phone it's on.</li>
+    <li>Reading or posting to Bluesky through your sign-in, and knowing who's in your group.</li>
+    <li>Sending things to it from other apps' share sheets.</li>
+  </ul>
+</section>
+<section>
+  <h2>Keep building it</h2>
+  <p>Your gadget's code is in the <code>Gadget</code> folder. Change it, press Run, and you see the change. If you'd rather keep asking, open the folder with a coding agent such as Claude Code, Codex or Cursor: <code>AGENTS.md</code> explains the project to it.</p>
+  <p>From here on there are two copies. Changes you make to one don't show up in the other.</p>
+</section>
+<section>
+  <h2>Put it on the App Store</h2>
+  <p>This needs the Apple Developer Program.</p>
+  <ol>
+    <li>Open <code>App.xcconfig</code> in the project and set <code>APP_ID</code> to one of your own, like <code>com.yourname.water</code>. You can't change it after you publish.</li>
+    <li>Make a new app with that ID in <a href="https://appstoreconnect.apple.com">App Store Connect</a>. You'll need screenshots, a description and a privacy policy.</li>
+    <li>In Xcode, choose <b>Any iOS Device</b> at the top, then <b>Product</b>, <b>Archive</b>, and <b>Distribute App</b>.</li>
+    <li>Try it with TestFlight, then send it to Apple for review. Apple decides what gets in, and very simple apps are sometimes turned down.</li>
+  </ol>
+  <p style="margin-top:14px">Your own data is left out of the version you send to Apple, even if you exported with it.</p>
+</section>
+<section id="no-mac">
+  <h2>If you don't have a Mac</h2>
+  <ul>
+    <li><b>Export it anyway and keep the zip.</b> It's your code and data in ordinary files, ready for when you do.</li>
+    <li><b>Ask someone who has one.</b> They can put it on your iPhone with the steps above. Your data can be read by anyone with the zip, so leave it out if it's private.</li>
+    <li><b>Rent one online.</b> Several companies rent Macs by the hour or month. You can't plug your phone into those, so you'd install through TestFlight, which needs the paid program.</li>
+    <li><b>If you only want an icon,</b> <a href="/guides/home-screen">Add to Home Screen</a> takes a minute. That one still needs gadg.at.</li>
+  </ul>
+</section>
+<section>
+  <h2>What if gadg.at goes away?</h2>
+  <p>Your exported app keeps working. It never talks to us. The part that runs it, SwiftJSX, is <a href="https://github.com/hipstersmoothie/swiftjsx">open source</a> under the MIT license, and your project uses one exact version of it. Xcode downloads it from GitHub, so if you want to depend on nobody, fork it and point the project at your copy.</p>
+</section>
+<section>
+  <h2>Leaving for good</h2>
+  <ol>
+    <li>Export every gadget you want to keep, one at a time.</li>
+    <li>For any you shared, open <b>Share…</b> and choose <b>Stop Sharing</b>.</li>
+    <li>Delete your gadgets in the app. If you're signed in, that deletes them and their data from your account too.</li>
+    <li>Sign out, then delete gadg.at.</li>
+    <li>Delete your key on your AI provider's website.</li>
+  </ol>
+  <p style="margin-top:14px">There's no gadg.at account to close, and nothing of yours on a server of ours. If you used Bluesky to sign in, that account is still yours.</p>
+</section>
+<section>
+  <h2>If something goes wrong</h2>
+  <h3>“Bundle identifier is not available”</h3>
+  <p>Someone already uses that ID. Change <code>APP_ID</code> in <code>App.xcconfig</code> to one of your own and press Run.</p>
+  <h3>“Untrusted Developer” on your iPhone</h3>
+  <p>Go to Settings, General, VPN &amp; Device Management, tap your account and trust it.</p>
+  <h3>The app stopped opening after a week</h3>
+  <p>That's the free account's 7 days. Connect your iPhone and press Run again. Don't delete the app first, or what's in it goes too.</p>
+  <h3>Anything else</h3>
+  <p>Write to <a href="mailto:support@gadg.at">support@gadg.at</a> with a screenshot. We'll help you leave.</p>
+</section>
+  <a class="next sticker" href="/guides/first-gadget"><div><span>Next guide</span><b>Make your first gadget</b></div><i aria-hidden="true">→</i></a>
+</article>
+    </main>
+
+    <footer>
+      <span>© 2026 gadg.at · <a href="/">Home</a> · <a href="/guides">Guides</a> · <a href="/gadgets">Public gadgets</a> · <a href="/privacy">Privacy</a> · <a href="/support">Support</a></span>
+      <span>Still stuck? Write to <a href="mailto:support@gadg.at">support@gadg.at</a>.</span>
+    </footer>
+  </div>
+</body>
+</html>

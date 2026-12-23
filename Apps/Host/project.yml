@@ -77,6 +77,9 @@ targets:
         MARKETING_VERSION: 1.0.2
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1,2"
+        # The commit exported apps get the engine at (ExportApp.swift). scripts/testflight.sh
+        # sets it; without it they follow main.
+        SWIFTJSX_REVISION: ""
         GENERATE_INFOPLIST_FILE: YES
         # Merged with the generated keys (Debug's adds local networking).
         INFOPLIST_FILE: Host-Info.plist

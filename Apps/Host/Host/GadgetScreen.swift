@@ -323,6 +323,11 @@ struct GadgetActions: View {
         }
         Button("Add to Home Screen", systemImage: "plus.app") { after { library.addingToHomeScreen = app } }
         Button("Add Widget", systemImage: "widget.small.badge.plus") { after { library.addingWidget = app } }
+        // Yours, or a ready-made one (your data may be in it). Someone else's is theirs to
+        // publish: Remix makes one that's yours.
+        if isMine || !isInstalled {
+            Button("Export as an App…", systemImage: "shippingbox") { after { library.exporting = app } }
+        }
         if isInstalled, let link = library.account.link(of: app) {
             ShareLink(item: link.url) { Label("Share Link", systemImage: "square.and.arrow.up") }
             // A like is a notice in the author's inbox about a list's gadget; public ones have none.

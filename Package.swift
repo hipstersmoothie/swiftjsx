@@ -25,6 +25,10 @@ let package = Package(
         .library(name: "SwiftJSXAtproto", targets: ["SwiftJSXAtproto"]),
         // Multiplayer rooms over iroh: only the app links it (`SwiftJSXMultiplayer.install()`).
         .library(name: "SwiftJSXMultiplayer", targets: ["SwiftJSXMultiplayer"]),
+        // One gadget as an app of its own, for the Xcode projects gadg.at exports
+        // (`StandaloneExport`): running it, and drawing its widgets in the extension.
+        .library(name: "SwiftJSXStandalone", targets: ["SwiftJSXStandalone"]),
+        .library(name: "SwiftJSXStandaloneWidgets", targets: ["SwiftJSXStandaloneWidgets"]),
     ],
     dependencies: [
         // Lottie animations (`<Lottie>`): the prebuilt xcframework, so it resolves fast.
@@ -42,10 +46,13 @@ let package = Package(
             .copy("Resources/compiler.js"), .copy("Resources/typescript.js"), .copy("Resources/checker.js"),
             .copy("Resources/guest-libs.json"), .copy("Resources/swiftjsx-types.json"),
         ]),
-        .target(name: "SwiftJSXHost", dependencies: ["SwiftJSX", "SwiftJSXCompiler"], resources: [.copy("Resources/lexicons")]),
+        .target(name: "SwiftJSXHost", dependencies: ["SwiftJSX", "SwiftJSXCompiler"], resources: [.copy("Resources/lexicons"), .copy("Resources/standalone")]),
         .target(name: "SwiftJSXAgent", dependencies: ["SwiftJSX", "SwiftJSXCompiler", "SwiftJSXHost"], resources: [.copy("Resources/agent")]),
         .target(name: "SwiftJSXAtproto", dependencies: ["SwiftJSXHost"]),
         .target(name: "SwiftJSXMultiplayer", dependencies: ["SwiftJSX"] + gadgetNet),
+        // The extension's half links no compiler and never starts JavaScript.
+        .target(name: "SwiftJSXStandaloneWidgets", dependencies: ["SwiftJSX"]),
+        .target(name: "SwiftJSXStandalone", dependencies: ["SwiftJSXHost", "SwiftJSXCompiler", "SwiftJSXStandaloneWidgets"]),
         .executableTarget(name: "Demo", dependencies: ["SwiftJSX"]),
         // The agent's eval set, run on a Mac with a real model: `swift run AgentEval --help`.
         .executableTarget(name: "AgentEval", dependencies: ["SwiftJSX", "SwiftJSXHost", "SwiftJSXAgent", "SwiftJSXAtproto"]),

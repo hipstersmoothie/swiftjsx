@@ -13,7 +13,8 @@
 #
 # The upload needs the app in App Store Connect first (Apps > + > New App, bundle ID
 # at.gadg.app; the archive step registers it). The build number is the time, so every
-# run uploads a new build of MARKETING_VERSION (project.yml).
+# run uploads a new build of MARKETING_VERSION (project.yml). An upload has to be a commit
+# that's on GitHub: "Export as an App" points the projects it makes at it.
 set -eu
 cd "$(dirname "$0")/../Apps/Host"
 
@@ -21,6 +22,15 @@ TEAM=PP9G8NL7E7
 BUILD=$(date -u +%Y%m%d%H%M)
 OUT=build/testflight
 ARCHIVE=$OUT/gadgat.xcarchive
+
+# Apps that people export get the engine from GitHub at this commit, so it has to be there,
+# and has to be what's being built.
+REVISION=$(git rev-parse HEAD)
+if [ "${1:-}" != "--archive" ]; then
+  [ -z "$(git status --porcelain)" ] || { echo "commit first: exported apps use the engine at HEAD, without your changes"; exit 1; }
+  git fetch -q origin
+  [ -n "$(git branch -r --contains "$REVISION")" ] || { echo "push first: exported apps get the engine from GitHub at $REVISION"; exit 1; }
+fi
 
 AUTH=""
 if [ -n "${ASC_KEY_PATH:-}" ]; then
@@ -34,7 +44,7 @@ mkdir -p "$OUT"
 xcodebuild archive -project Host.xcodeproj -scheme Host -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" -derivedDataPath "$OUT/dd" \
   -allowProvisioningUpdates $AUTH \
-  DEVELOPMENT_TEAM=$TEAM CURRENT_PROJECT_VERSION="$BUILD" \
+  DEVELOPMENT_TEAM=$TEAM CURRENT_PROJECT_VERSION="$BUILD" SWIFTJSX_REVISION="$REVISION" \
   GADGAT_ENTITLEMENTS=Host.entitlements GADGAT_WIDGET_ENTITLEMENTS=Widgets/Widgets.entitlements \
   GADGAT_SHARE_ENTITLEMENTS=Share/Share.entitlements > "$OUT/archive.log" 2>&1 \
   || { grep -E "error:" "$OUT/archive.log" | head -20; echo "archive failed: $OUT/archive.log"; exit 1; }

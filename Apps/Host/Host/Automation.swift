@@ -87,7 +87,7 @@ enum Automation {
         guard args.contains(where: { ["--open", "--create-demo", "--new", "--demo", "--setup", "--cycle", "--agent-demo", "--agent", "--agent-eval", "--settings",
                                       "--atproto-dev", "--publish", "--request-access", "--approve-requests", "--install-shared", "--widgets", "--show-groups", "--publish-group",
                                       "--background-refresh", "--run-action", "--spotlight", "--gallery", "--live-activity", "--share", "--share-sheet", "--toggle", "--background", "--example-shots", "--show", "--welcome", "--account",
-                                      "--opens-full-screen", "--forget-full-screen", "--demo-agent", "--demo-agent-slow", "--home-screen", "--add-widget"].contains($0) }) else { return }
+                                      "--opens-full-screen", "--forget-full-screen", "--demo-agent", "--demo-agent-slow", "--home-screen", "--add-widget", "--export-app"].contains($0) }) else { return }
         try? FileManager.default.removeItem(at: logURL)
         // A locked phone suspends the app mid-run.
         UIApplication.shared.isIdleTimerDisabled = true
@@ -170,6 +170,10 @@ enum Automation {
         if let id = values(after: "--add-widget").first, let app = library.allApps.first(where: { $0.id == id }) {
             await library.widgets.finish()
             library.addingWidget = app
+        }
+        // The Export as an App sheet: --export-app <gadget id>.
+        if let id = values(after: "--export-app").first, let app = library.allApps.first(where: { $0.id == id }) {
+            library.exporting = app
         }
         if let words = values(after: "--spotlight").first {
             try? await Task.sleep(for: .seconds(3))  // the library indexes after launch

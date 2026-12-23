@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your data · gadg.at</title>
+  <meta name="description" content="Where it's kept, who can see it, how to get it out and how to delete it.">
+  <link rel="canonical" href="https://gadg.at/guides/your-data">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://gadg.at/guides/your-data">
+  <meta property="og:title" content="Your data · gadg.at">
+  <meta property="og:description" content="Where it's kept, who can see it, how to get it out and how to delete it.">
+  <meta property="og:image" content="https://gadg.at/og.png">
+  <meta name="theme-color" content="#FDF6E9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1E1A2A" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='3' y='3' width='58' height='58' rx='16' fill='%23FF5C8A' stroke='%2317141F' stroke-width='4'/%3E%3Crect x='13' y='13' width='16' height='16' rx='4.5' fill='%232EC4B6' stroke='%2317141F' stroke-width='3'/%3E%3Crect x='35' y='13' width='16' height='16' rx='4.5' fill='%23FFD23F' stroke='%2317141F' stroke-width='3'/%3E%3Crect x='13' y='35' width='16' height='16' rx='4.5' fill='%23A78BFA' stroke='%2317141F' stroke-width='3'/%3E%3Crect x='35' y='35' width='16' height='16' rx='4.5' fill='rgba(255,255,255,.22)' stroke='%2317141F' stroke-width='2.8' stroke-dasharray='0 6.1' stroke-linecap='round'/%3E%3Cpath d='M43.00 38.40C43.46 41.16 44.84 42.54 47.60 43.00C44.84 43.46 43.46 44.84 43.00 47.60C42.54 44.84 41.16 43.46 38.40 43.00C41.16 42.54 42.54 41.16 43.00 38.40Z' fill='%23FFD23F' stroke='%2317141F' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/fredoka.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/gadgets.css">
+  <link rel="stylesheet" href="/guides/guides.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="nav">
+      <a class="logo" href="/" aria-label="gadg.at home">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="16" fill="#FF5C8A" stroke="#17141F" stroke-width="4"/><rect x="13" y="13" width="16" height="16" rx="4.5" fill="#2EC4B6" stroke="#17141F" stroke-width="3"/><rect x="35" y="13" width="16" height="16" rx="4.5" fill="#FFD23F" stroke="#17141F" stroke-width="3"/><rect x="13" y="35" width="16" height="16" rx="4.5" fill="#A78BFA" stroke="#17141F" stroke-width="3"/><rect x="35" y="35" width="16" height="16" rx="4.5" fill="rgba(255,255,255,.22)" stroke="#17141F" stroke-width="2.8" stroke-dasharray="0 6.1" stroke-linecap="round"/><path d="M43.00 38.40C43.46 41.16 44.84 42.54 47.60 43.00C44.84 43.46 43.46 44.84 43.00 47.60C42.54 44.84 41.16 43.46 38.40 43.00C41.16 42.54 42.54 41.16 43.00 38.40Z" fill="#FFD23F" stroke="#17141F" stroke-width="1.6" stroke-linejoin="round"/></svg>
+        gadg.at
+      </a>
+      <div class="navr">
+        <a class="text" href="/guides">Guides</a>
+        <a class="pill" href="https://apps.apple.com/app/id6847933126"><i></i>Get it on the App Store</a>
+      </div>
+    </header>
+
+    <main>
+<article class="article">
+  <a class="back" href="/guides">← All guides</a>
+  <h1 class="display">Your data</h1>
+  <p class="lede">What you keep in your gadgets stays on your phone, unless you decide otherwise. We don't have a copy.</p>
+<section>
+  <h2>Where it is</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>If you</th><th>It's kept</th></tr></thead>
+    <tbody>
+      <tr><th>Don't sign in</th><td>On your phone, and nowhere else.</td></tr>
+      <tr><th>Sign in</th><td>On your phone and in private storage in your own Bluesky (atproto) account, so it's on your other devices too. It isn't encrypted there: whoever runs your account's server could read it.</td></tr>
+      <tr><th>Share a gadget's data</th><td>Also with the people you picked.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+<section>
+  <h2>What the AI sees</h2>
+  <p>When you make or change a gadget, your request and the gadget's code go to the AI provider you chose. Nothing goes to an AI when you're just using it.</p>
+</section>
+<section>
+  <h2>What a gadget can reach</h2>
+  <p>Before you install someone's gadget, gadg.at shows what it wants to use, like your camera, and which websites it can talk to. It can't do anything that isn't on that list. Be picky with a gadget that asks for something private and also goes online.</p>
+</section>
+<section id="export">
+  <h2>Get your data out</h2>
+  <p>Touch and hold the gadget, choose <b>Export as an App…</b>, and leave <b>Include My Data</b> on. In the zip, <code>Records.json</code> has the records the gadget kept, in a plain format other tools can read. Everything else it saved is in the <code>MyData</code> folder.</p>
+  <p>You don't need a Mac for this part: save the zip to Files and tap it to open it. The one exception is a gadget somebody shared with you: you can only export a remix of it, and a remix starts out empty.</p>
+  <p>The rest of the zip is the gadget itself, as <a href="/guides/standalone">an app you can run without us</a>.</p>
+</section>
+<section>
+  <h2>Delete it</h2>
+  <ul>
+    <li><b>One gadget:</b> touch and hold it and choose <b>Delete</b>. What you kept in it goes too, from your phone and from your account if you're signed in.</li>
+    <li><b>Everything on your phone:</b> delete the app. If you're signed in, delete your gadgets first, so they go from your account as well.</li>
+  </ul>
+  <p>The full story is in the <a href="/privacy">privacy policy</a>.</p>
+</section>
+  <a class="next sticker" href="/guides/standalone"><div><span>Next guide</span><b>Leave with your gadget</b></div><i aria-hidden="true">→</i></a>
+</article>
+    </main>
+
+    <footer>
+      <span>© 2026 gadg.at · <a href="/">Home</a> · <a href="/guides">Guides</a> · <a href="/gadgets">Public gadgets</a> · <a href="/privacy">Privacy</a> · <a href="/support">Support</a></span>
+      <span>Still stuck? Write to <a href="mailto:support@gadg.at">support@gadg.at</a>.</span>
+    </footer>
+  </div>
+</body>
+</html>

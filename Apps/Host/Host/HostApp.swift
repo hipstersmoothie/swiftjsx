@@ -121,6 +121,8 @@ final class Library {
     var addingToHomeScreen: MiniApp?
     /// A gadget whose widget is being added (how to, in `AddWidgetSheet`).
     var addingWidget: MiniApp?
+    /// A gadget being exported as an app of its own (`ExportAppSheet`).
+    var exporting: MiniApp?
     /// Automation: the publish sheet takes its picture right away.
     var publishTakesPicture = false
     /// The gadget on screen: up as soon as it's tapped (its splash while it builds), then
@@ -732,7 +734,7 @@ final class Library {
         }
         guard editor == nil else { return }
         let inTheWay = showWelcome || showAccount || showSettings || settingUp != nil || publishing != nil || gadgetSheet != nil
-            || addingToHomeScreen != nil || addingWidget != nil || shown != nil
+            || addingToHomeScreen != nil || addingWidget != nil || exporting != nil || shown != nil
         showWelcome = false
         showAccount = false
         showSettings = false
@@ -741,6 +743,7 @@ final class Library {
         gadgetSheet = nil
         addingToHomeScreen = nil
         addingWidget = nil
+        exporting = nil
         let go: () -> Void = { [weak self] in self?.startStandalone(app) }
         if shown != nil {
             closeThen(go)

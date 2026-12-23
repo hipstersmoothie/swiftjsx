@@ -26,10 +26,14 @@
 	rewrite @join /join.html
 
 	# The privacy policy and support pages, at /privacy and /support (App Store Connect links
-	# them), the public gadgets, at /gadgets, and /homescreen, a gadget's Home Screen
-	# icon (/homescreen#id=…&name=…&icon=…: the gadget stays in the fragment).
-	@pages path /privacy /support /gadgets /homescreen
+	# them), the public gadgets, at /gadgets, the guides, at /guides, and /homescreen, a
+	# gadget's Home Screen icon (/homescreen#id=…&name=…&icon=…: the gadget stays in the fragment).
+	@pages path /privacy /support /gadgets /guides /homescreen
 	rewrite @pages {path}.html
+	# One guide: /guides/<name>. The app and exported projects link /guides/standalone.
+	@guide path_regexp ^/guides/[a-z-]+$
+	rewrite @guide {path}.html
+	redir /guides/ /guides 308
 	# The Home Screen page and its service worker are checked each time they're online, so a
 	# fix reaches icons already on Home Screens.
 	header /homescreen Cache-Control no-cache

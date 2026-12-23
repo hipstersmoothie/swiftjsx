@@ -526,6 +526,12 @@ public final class GadgetDataStore: GuestBridge, @unchecked Sendable {
         try? data.write(to: file, options: .atomic)
     }
 
+    /// `gadget-data.json` for an app outside gadg.at (`StandaloneExport`): the records, and
+    /// nothing about the space they synced with or the group they were shared in.
+    func portableJSON() throws -> Data {
+        try lock.withLock { try JSONEncoder().encode(State(items: state.items)) }
+    }
+
     /// Forgets everything (the gadget was deleted, or tests).
     public func reset() {
         lock.withLock { state = State() }
