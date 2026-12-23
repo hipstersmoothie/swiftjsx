@@ -250,9 +250,11 @@ final class GalleryTests: XCTestCase {
         app.buttons["Done"].tap()
         // Toolbar menu with a submenu.
         app.buttons["More"].tap()
-        XCTAssert(app.buttons["Share"].waitForExistence(timeout: 5))
+        // The menu's, not the ShareLink further down the screen.
+        let share = app.buttons.matching(NSPredicate(format: "label == 'Share' AND identifier != 'share-link'")).firstMatch
+        XCTAssert(share.waitForExistence(timeout: 5))
         snapshot("controls-menu")
-        app.buttons["Share"].tap()
+        share.tap()
         XCTAssert(app.buttons["Copy link"].waitForExistence(timeout: 5))
         app.buttons["Copy link"].tap()
         // A Menu with a custom label: a tap runs onPress, a hold opens it.

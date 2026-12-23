@@ -1,3 +1,4 @@
+import "./host";
 import { useState, type ReactElement } from "react";
 import { render, Navigator, useNavigation, Screen, List, Section, Button, HStack, VStack, Text, Image, Sheet } from "swiftjsx";
 import { HackerNewsApp } from "../miniapps/hacker-news/source/App";
