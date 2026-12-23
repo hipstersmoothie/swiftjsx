@@ -120,7 +120,7 @@ extension JSEngine {
             urlRequest.httpBody = body.isString ? Data(body.toString().utf8) : Self.bytes(of: body)
         }
         // Streamed: the headers, then each chunk, then the end.
-        let task = fetchSession.dataTask(with: urlRequest)
+        guard let task = fetchTask(with: urlRequest) else { return }
         let stream = FetchStream(id: id, requested: url, host: self, network: guest?.network)
         stream.reportsUpload = request.objectForKeyedSubscript("uploadProgress")?.toBool() == true
         task.delegate = stream
