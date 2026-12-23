@@ -43,8 +43,9 @@ jobs:
           git diff --exit-code -- Sources/SwiftJSX/Resources
 
       - name: Swift tests
-        # The native backend's tests are skipped without the NativeScript add-on.
-        run: swift test
+        # The native backend's tests are skipped without the NativeScript add-on. One at a
+        # time: together, 300 tests starve the runner's few cores and time out waiting.
+        run: swift test --no-parallel
 
       - name: Package and template
         run: |

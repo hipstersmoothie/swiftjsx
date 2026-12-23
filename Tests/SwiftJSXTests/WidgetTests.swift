@@ -438,8 +438,11 @@ import SwiftJSXHost
         #expect(picture.at(79, 3).b > 150 && picture.at(79, 3).r < 110, "\(picture.at(79, 3))")
         let grain = Set((10..<150).map { picture.at($0, 152).b })
         #expect(grain.count > 5, "no noise on the background: \(grain)")
-        // The circle is pixelated: its 8-point blocks are one color inside.
-        #expect(picture.at(41, 87) == picture.at(43, 87), "\(picture.at(41, 87)) \(picture.at(43, 87))")
+        // The circle is pixelated: down its gradient the color goes in a few big steps, one per
+        // 8-point block (without the effect every row differs a little, and none by this much).
+        let reds = (72..<96).map { picture.at(50, $0).r }
+        let steps = zip(reds, reds.dropFirst()).map { abs($0 - $1) }.filter { $0 > 8 }
+        #expect((2...4).contains(steps.count), "\(reds)")
     }
 
     /// The agent copies the docs' example, so it has to check, draw and work.
