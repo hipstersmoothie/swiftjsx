@@ -755,7 +755,7 @@ public final class JSXRuntime {
     /// The engine, for tests that check it's released (hold it weakly).
     var engineForTests: AnyObject { engine }
     /// The session its `fetch` uses (tests).
-    var fetchSessionForTests: URLSession { engine.fetchSession }
+    var fetchSessionForTests: URLSession { engine.fetchSessionForTests }
     /// Whether the JS thread has exited (tests).
     var jsThreadFinished: Bool { engine.threadFinished }
 

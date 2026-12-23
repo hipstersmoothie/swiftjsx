@@ -101,6 +101,8 @@ final class ImageLoader: @unchecked Sendable {
     private let cache = NSCache<NSURL, PlatformImage>()
     private let session: URLSession
     private let lock = NSLock()
+    /// After `close()` (under `lock`): nothing more loads.
+    private var closed = false
     private var inFlight: [URL: Task<PlatformImage, Error>] = [:]
 
     private let inlineLimit: Int
@@ -120,7 +122,7 @@ final class ImageLoader: @unchecked Sendable {
     func close() {
         cache.removeAllObjects()
         let tasks = lock.withLock { () -> [Task<PlatformImage, Error>] in
-            defer { inFlight = [:] }
+            defer { inFlight = [:]; closed = true }
             return Array(inFlight.values)
         }
         tasks.forEach { $0.cancel() }
@@ -151,12 +153,29 @@ final class ImageLoader: @unchecked Sendable {
         return Data(base64Encoded: String(text[text.index(after: comma)...]), options: .ignoreUnknownCharacters)
     }
 
+    /// The URL's bytes. The task is made under the lock `close()` takes first: a session that's
+    /// been invalidated throws an Objective-C exception when asked for one, ending the app.
+    private func download(_ url: URL) async throws -> (Data, URLResponse) {
+        try await withCheckedThrowingContinuation { continuation in
+            let task = lock.withLock {
+                closed ? nil : session.dataTask(with: url) { data, response, error in
+                    if let data, let response {
+                        continuation.resume(returning: (data, response))
+                    } else {
+                        continuation.resume(throwing: error ?? URLError(.unknown))
+                    }
+                }
+            }
+            if let task { task.resume() } else { continuation.resume(throwing: CancellationError()) }
+        }
+    }
+
     func load(_ url: URL) async throws -> PlatformImage {
         if let image = cached(url) { return image }
         let task = lock.withLock {
             if let task = inFlight[url] { return task }
-            let task = Task.detached(priority: .userInitiated) { [cache, session] in
-                let (data, response) = try await session.data(from: url)
+            let task = Task.detached(priority: .userInitiated) { [self, cache] in
+                let (data, response) = try await download(url)
                 if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                     throw URLError(.badServerResponse)
                 }

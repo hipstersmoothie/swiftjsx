@@ -162,6 +162,32 @@ import Testing
         #expect(await eventually { engine == nil })
     }
 
+    /// A gadget closed as its JS starts a request: URLSession throws (and the whole app goes
+    /// down) if it's asked for a task after it's invalidated.
+    @Test func closingInTheMiddleOfAFetchIsSafe() async throws {
+        useMockServer()
+        for i in 0..<10 {
+            let runtime = try guest("FetchOnClose", policy("fetch.close"))
+            #expect(await eventually { runtime.texts() == ["ready"] })
+            try await Task.sleep(for: .milliseconds(35 + i * 3))
+            runtime.close()
+            #expect(await eventually { runtime.jsThreadFinished })
+        }
+    }
+
+    /// An image asked for as (or after) the gadget closes fails; it doesn't crash.
+    @Test func loadingAnImageAfterClosingIsSafe() async throws {
+        useMockServer()
+        let pixel = URL(string: "https://mock.test/pixel.png")!
+        for _ in 0..<50 {
+            let images = ImageLoader.guest()
+            async let racing = try? images.load(pixel)
+            images.close()
+            _ = await racing
+            await #expect(throws: (any Error).self) { try await images.load(pixel) }
+        }
+    }
+
     /// Open and close 50 guests: every runtime, engine and JS thread goes
     /// away, and memory comes back to where it was. (Other suites run at the
     /// same time, so the process-wide numbers get a margin; run this suite

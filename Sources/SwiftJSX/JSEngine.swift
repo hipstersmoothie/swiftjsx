@@ -234,15 +234,23 @@ final class JSEngine: @unchecked Sendable {
     /// A guest's own session for `fetch` (its cookies and cache), made on
     /// its first request; the host's app uses `WebHost.session`.
     private var guestFetchSession: URLSession?
-    var fetchSession: URLSession {
-        guard guest != nil else { return WebHost.session }
-        return lock.withLock {
-            if let session = guestFetchSession { return session }
-            let session = URLSession(configuration: WebHost.guestConfiguration())
-            guestFetchSession = session
-            return session
+    /// A task for one `fetch`; nil once the engine stopped. Made under the lock `stop()` marks
+    /// it stopped with: JS can still be running then, and asking an invalidated session for a
+    /// task throws an Objective-C exception, which ends the whole app.
+    func fetchTask(with request: URLRequest) -> URLSessionDataTask? {
+        lock.withLock {
+            stopped ? nil : lockedFetchSession().dataTask(with: request)
         }
     }
+
+    /// The session `fetch` uses (under `lock`).
+    private func lockedFetchSession() -> URLSession {
+        guard guest != nil else { return WebHost.session }
+        let session = guestFetchSession ?? URLSession(configuration: WebHost.guestConfiguration())
+        guestFetchSession = session
+        return session
+    }
+    var fetchSessionForTests: URLSession { lock.withLock { lockedFetchSession() } }
     /// What this engine's app may do (nil: it's the host's own app, which may do anything).
     let guest: GuestPolicy?
     /// Stops runaway JS (guests with a `hangTimeout`, and `terminate()`).
