@@ -98,19 +98,39 @@ final class HapticPlayer {
     private var engine: CHHapticEngine?
     #endif
 
+    // Built from typed pieces: as one literal of [String: Any], older compilers (Xcode 26) give
+    // up type-checking it, and with it every app exported with SwiftJSXStandalone.
     static let presets: [String: [[String: Any]]] = [
-        "heartbeat": [["time": 0, "intensity": 0.9, "sharpness": 0.3], ["time": 0.14, "intensity": 0.6, "sharpness": 0.2],
-                      ["time": 0.8, "intensity": 0.9, "sharpness": 0.3], ["time": 0.94, "intensity": 0.6, "sharpness": 0.2]],
-        "drumroll": (0..<12).map { ["time": Double($0) * 0.05, "intensity": 0.4 + Double($0) * 0.05, "sharpness": 0.6] }
-            + [["time": 0.7, "intensity": 1, "sharpness": 0.9]],
-        "rumble": [["time": 0, "type": "buzz", "duration": 0.6, "intensity": 0.8, "sharpness": 0.1]],
-        "dice": [["time": 0, "intensity": 0.7, "sharpness": 0.8], ["time": 0.09, "intensity": 0.5, "sharpness": 0.9],
-                 ["time": 0.16, "intensity": 0.35, "sharpness": 0.9], ["time": 0.21, "intensity": 0.2, "sharpness": 1]],
-        "levelUp": [["time": 0, "intensity": 0.4, "sharpness": 0.5], ["time": 0.1, "intensity": 0.6, "sharpness": 0.6],
-                    ["time": 0.2, "intensity": 0.8, "sharpness": 0.7],
-                    ["time": 0.3, "type": "buzz", "duration": 0.25, "intensity": 1, "sharpness": 0.8]],
-        "sparkle": (0..<8).map { ["time": Double($0) * 0.045, "intensity": [0.3, 0.6, 0.4, 0.8, 0.3, 0.5, 0.2, 0.4][$0], "sharpness": 1] },
+        "heartbeat": [tap(0, 0.9, 0.3), tap(0.14, 0.6, 0.2), tap(0.8, 0.9, 0.3), tap(0.94, 0.6, 0.2)],
+        "drumroll": drumroll,
+        "rumble": [buzz(0, 0.6, 0.8, 0.1)],
+        "dice": [tap(0, 0.7, 0.8), tap(0.09, 0.5, 0.9), tap(0.16, 0.35, 0.9), tap(0.21, 0.2, 1)],
+        "levelUp": [tap(0, 0.4, 0.5), tap(0.1, 0.6, 0.6), tap(0.2, 0.8, 0.7), buzz(0.3, 0.25, 1, 0.8)],
+        "sparkle": sparkle,
     ]
+
+    private static var drumroll: [[String: Any]] {
+        var events: [[String: Any]] = []
+        for i in 0..<12 {
+            let step = Double(i) * 0.05
+            events.append(tap(step, 0.4 + step, 0.6))
+        }
+        events.append(tap(0.7, 1, 0.9))
+        return events
+    }
+
+    private static var sparkle: [[String: Any]] {
+        let intensities: [Double] = [0.3, 0.6, 0.4, 0.8, 0.3, 0.5, 0.2, 0.4]
+        return intensities.enumerated().map { i, intensity in tap(Double(i) * 0.045, intensity, 1) }
+    }
+
+    private static func tap(_ time: Double, _ intensity: Double, _ sharpness: Double) -> [String: Any] {
+        ["time": time, "intensity": intensity, "sharpness": sharpness]
+    }
+
+    private static func buzz(_ time: Double, _ duration: Double, _ intensity: Double, _ sharpness: Double) -> [String: Any] {
+        ["time": time, "type": "buzz", "duration": duration, "intensity": intensity, "sharpness": sharpness]
+    }
 
     /// Events from a preset name or an array; nil with a message when invalid.
     static func events(_ pattern: Any?) -> Result<[[String: Any]], DeviceServices.DeviceError> {
