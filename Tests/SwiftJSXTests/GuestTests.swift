@@ -41,12 +41,19 @@ import Testing
 
     @Test func eachGuestHasItsOwnImageCacheAndSessions() async throws {
         useMockServer()
-        let runtime = try guest("GuestImages", policy("guest.images"))
+        let pixel = URL(string: "https://mock.test/pixel.png")!
+        var runtime = try guest("GuestImages", policy("guest.images"))
+        // The system may empty an NSCache at any moment when memory is short (seen in the
+        // full run), so a guest that lost its image gets another try, from the start.
+        for attempt in 1...3 {
+            let settled = await eventually { runtime.texts() == ["mine true tracker refused"] }
+            #expect(settled, "\(runtime.texts()) \(runtime.error ?? "")")
+            if runtime.images.cached(pixel) != nil || attempt == 3 { break }
+            runtime.close()
+            runtime = try guest("GuestImages", policy("guest.images"))
+        }
         let other = JSXRuntime(guest: policy("guest.other"))
         defer { other.close() }
-        let pixel = URL(string: "https://mock.test/pixel.png")!
-        let settled = await eventually { runtime.texts() == ["mine true tracker refused"] }
-        #expect(settled, "\(runtime.texts()) \(runtime.error ?? "")")
         // Its own cache: nothing another guest (or the host) can see or time.
         #expect(runtime.images !== ImageLoader.shared && runtime.images !== other.images)
         #expect(runtime.images.cached(pixel) != nil)

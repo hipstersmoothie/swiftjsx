@@ -702,11 +702,11 @@ final class InputTap: @unchecked Sendable {
 
     func process(_ buffer: AVAudioPCMBuffer) {
         let (file, request): (AVAudioFile?, AnyObject?) = lock.withLock {
-            if file != nil, recordedFrames >= maxFrames { file = nil }
+            if self.file != nil, recordedFrames >= maxFrames { self.file = nil }
             #if canImport(Speech)
-            return (file, self.request)
+            return (self.file, self.request)
             #else
-            return (file, nil)
+            return (self.file, nil)
             #endif
         }
         if let file {

@@ -101,16 +101,32 @@ final class HapticPlayer {
     static let presets: [String: [[String: Any]]] = [
         "heartbeat": [["time": 0, "intensity": 0.9, "sharpness": 0.3], ["time": 0.14, "intensity": 0.6, "sharpness": 0.2],
                       ["time": 0.8, "intensity": 0.9, "sharpness": 0.3], ["time": 0.94, "intensity": 0.6, "sharpness": 0.2]],
-        "drumroll": (0..<12).map { ["time": Double($0) * 0.05, "intensity": 0.4 + Double($0) * 0.05, "sharpness": 0.6] }
-            + [["time": 0.7, "intensity": 1, "sharpness": 0.9]],
+        "drumroll": drumroll,
         "rumble": [["time": 0, "type": "buzz", "duration": 0.6, "intensity": 0.8, "sharpness": 0.1]],
         "dice": [["time": 0, "intensity": 0.7, "sharpness": 0.8], ["time": 0.09, "intensity": 0.5, "sharpness": 0.9],
                  ["time": 0.16, "intensity": 0.35, "sharpness": 0.9], ["time": 0.21, "intensity": 0.2, "sharpness": 1]],
         "levelUp": [["time": 0, "intensity": 0.4, "sharpness": 0.5], ["time": 0.1, "intensity": 0.6, "sharpness": 0.6],
                     ["time": 0.2, "intensity": 0.8, "sharpness": 0.7],
                     ["time": 0.3, "type": "buzz", "duration": 0.25, "intensity": 1, "sharpness": 0.8]],
-        "sparkle": (0..<8).map { ["time": Double($0) * 0.045, "intensity": [0.3, 0.6, 0.4, 0.8, 0.3, 0.5, 0.2, 0.4][$0], "sharpness": 1] },
+        "sparkle": sparkle,
     ]
+
+    // Built apart from `presets`: older compilers give up on one big literal.
+    private static let drumroll: [[String: Any]] = {
+        var events: [[String: Any]] = (0..<12).map { (i: Int) -> [String: Any] in
+            let step = Double(i) * 0.05
+            return ["time": step, "intensity": 0.4 + step, "sharpness": 0.6]
+        }
+        events.append(["time": 0.7, "intensity": 1, "sharpness": 0.9])
+        return events
+    }()
+
+    private static let sparkle: [[String: Any]] = {
+        let intensities: [Double] = [0.3, 0.6, 0.4, 0.8, 0.3, 0.5, 0.2, 0.4]
+        return intensities.enumerated().map { (i: Int, intensity: Double) -> [String: Any] in
+            ["time": Double(i) * 0.045, "intensity": intensity, "sharpness": 1]
+        }
+    }()
 
     /// Events from a preset name or an array; nil with a message when invalid.
     static func events(_ pattern: Any?) -> Result<[[String: Any]], DeviceServices.DeviceError> {
