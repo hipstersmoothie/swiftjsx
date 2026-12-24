@@ -38,9 +38,15 @@ struct AddWidgetSheet: View {
                             .multilineTextAlignment(.center)
                     }
                     VStack(alignment: .leading, spacing: 12) {
+                        if Device.isMac {
+                            Step(number: 1, text: "Control-click your desktop and choose **Edit Widgets**.")
+                            Step(number: 2, text: "Find **gadg.at** and drag a size to the desktop.")
+                            Step(number: 3, text: "Control-click the widget, choose **Edit**, then pick **\(app.manifest.name)**.")
+                        } else {
                         Step(number: 1, text: "On your Home Screen, hold an empty spot, then tap **Edit** and **Add Widget**.")
                         Step(number: 2, text: "Find **gadg.at**, swipe to a size and tap **Add Widget**.")
                         Step(number: 3, text: "It asks which gadget to show. Tap **Choose**, then **\(app.manifest.name)**.")
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if !hasOwn, isMine {

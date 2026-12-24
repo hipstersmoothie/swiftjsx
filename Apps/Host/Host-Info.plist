@@ -25,6 +25,13 @@
 	<!-- The commit this was built from, for the engine in exported apps (ExportApp.swift). -->
 	<key>SwiftJSXRevision</key>
 	<string>$(SWIFTJSX_REVISION)</string>
+	<!-- One window: the library, the open gadget and the create screen are the app's, so a
+	     second window would fight the first over them. -->
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+	</dict>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

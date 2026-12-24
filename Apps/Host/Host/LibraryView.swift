@@ -10,6 +10,9 @@ struct LibraryView: View {
     @Bindable var library: Library
     @Namespace private var zoom
     @State private var pastTitle = false
+    /// Room for bigger cards and wider margins (an iPad, a Mac; not a slim window).
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var roomy: Bool { sizeClass == .regular }
 
     private var account: GadgatAccount { library.account }
 
@@ -32,8 +35,11 @@ struct LibraryView: View {
                     }
                     gallerySection
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, roomy ? 32 : 20)
                 .padding(.bottom, 40)
+                // A very wide window: the page keeps to the middle.
+                .frame(maxWidth: 1240)
+                .frame(maxWidth: .infinity)
             }
             .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 52 } action: { _, past in
                 withAnimation(.easeOut(duration: 0.18)) { pastTitle = past }
@@ -84,6 +90,8 @@ struct LibraryView: View {
             GadgetScreen(library: library, shown: shown)
                 .zoomed(from: shown.source, in: zoom)
                 .presentationDragIndicator(.visible)
+                // On an iPad or a Mac, a page: room for a gadget's columns, not a small form.
+                .presentationSizing(.page)
         }
         // Full screen: the person's setting, or it's full screen from the start.
         .fullScreenCover(item: shownGadget(covers: true), onDismiss: { library.gadgetDismissed() }) { shown in
@@ -160,6 +168,9 @@ struct LibraryView: View {
         Array(library.recents.ids.compactMap { id in library.allApps.first { $0.id == id } }.prefix(8))
     }
 
+    /// Wider where gadgets are: their pictures are the shape of the page they were in.
+    private var recentWidth: CGFloat { roomy ? 160 : 124 }
+
     private var recentSection: some View {
         VStack(alignment: .leading, spacing: 14) {
             SectionTitle("Jump Back In")
@@ -170,7 +181,7 @@ struct LibraryView: View {
                         Button { open(app, from: source) } label: {
                             VStack(alignment: .leading, spacing: 0) {
                                 GadgetShot(app: app, image: library.recents.shots[app.id])
-                                    .frame(width: 124, height: 188)
+                                    .frame(width: recentWidth, height: roomy ? 206 : 188)
                                     .matchedTransitionSource(id: source, in: zoom)
                                 Rectangle().fill(Brand.ink).frame(height: 2)
                                 HStack(spacing: 6) {
@@ -182,7 +193,7 @@ struct LibraryView: View {
                                 }
                                 .padding(.horizontal, 9).padding(.vertical, 8)
                             }
-                            .frame(width: 124)
+                            .frame(width: recentWidth)
                             .sticker(cornerRadius: 18)
                         }
                         .buttonStyle(.sticker)
@@ -220,7 +231,7 @@ struct LibraryView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Make your first gadget")
                         .font(.system(.headline, design: .rounded, weight: .bold))
-                    Text("Say what you want. It's built right here on your phone.")
+                    Text("Say what you want. It's built right here on your \(Device.noun).")
                         .font(.subheadline)
                         .foregroundStyle(Brand.muted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -268,12 +279,14 @@ struct LibraryView: View {
                     .font(.system(.footnote, design: .rounded, weight: .medium))
                     .foregroundStyle(Brand.muted)
             }
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12, alignment: .top), GridItem(.flexible(), spacing: 12, alignment: .top)],
-                      spacing: 16) {
+            // Two on a phone; as many as fit where there's room.
+            LazyVGrid(columns: roomy ? [GridItem(.adaptive(minimum: 200, maximum: 300), spacing: 18, alignment: .top)]
+                                     : [GridItem(.flexible(), spacing: 12, alignment: .top), GridItem(.flexible(), spacing: 12, alignment: .top)],
+                      spacing: roomy ? 22 : 16) {
                 ForEach(library.examples) { app in
                     let source = "example:\(app.id)"
                     Button { open(app, from: source) } label: {
-                        GalleryCard(app: app, zoom: zoom, source: source)
+                        GalleryCard(app: app, zoom: zoom, source: source, shotHeight: roomy ? 260 : 188)
                     }
                     .buttonStyle(.sticker)
                     .accessibilityLabel(app.manifest.name)
@@ -382,11 +395,12 @@ private struct GalleryCard: View {
     let app: MiniApp
     let zoom: Namespace.ID
     let source: String
+    let shotHeight: CGFloat
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             GadgetShot(app: app)
-                .frame(height: 188)
+                .frame(height: shotHeight)
                 .frame(maxWidth: .infinity)
                 .matchedTransitionSource(id: source, in: zoom)
             Rectangle().fill(Brand.ink).frame(height: 2)

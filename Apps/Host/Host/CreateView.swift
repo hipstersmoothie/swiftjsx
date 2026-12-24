@@ -67,12 +67,18 @@ final class Editor: Identifiable {
         self.script = agent == nil ? script : []
         let isNew = app.sources.count <= 1 && app.manifest.forkedFrom == nil && !library.mine.contains { $0.id == app.id }
         if let group, let agent { agent.addNote(Self.note(for: group)) }
+        if !Device.isPhone, let agent { agent.addNote(Self.roomNote) }
         // Its preview shows the real group (`useGroup`).
         if let group { library.account.setGroup(group, for: session.app) }
         messages = [Message(role: .agent, text: agent != nil
             ? (isNew ? (group.map { "What would you like to make for \($0.name)?" } ?? "What would you like to make?")
                      : "What would you like to change in \(app.manifest.name)?")
             : "Here's how it works. Tap the message below to send it, and watch a tip calculator get made.")]
+    }
+
+    /// What the agent is told when the app's on an iPad or a Mac.
+    static var roomNote: String {
+        "(The person is on \(Device.isMac ? "a Mac" : "an iPad"): there the app opens in a window anywhere from 400 to 1200 points wide, and on phones it's about 400. Make it look right at both: let it fill the width, keep a single column of text or controls to a readable width, and use the room when useEnvironment().horizontalSizeClass is \"regular\" (more columns in a grid, a list beside its detail). On a Mac there's a pointer and a keyboard, no tilt or touch gestures with several fingers.)"
     }
 
     /// What the agent is told about the group it's making an app for. The group's own words
@@ -204,6 +210,10 @@ final class Editor: Identifiable {
         }
     }
 
+    /// Still the empty starting point: nothing made yet.
+    var isBlank: Bool { session.app.sources == MiniApp.blank().sources }
+    var canSave: Bool { session.running != nil && agent?.isRunning != true && !isBlank }
+
     func save() {
         do {
             try session.save()
@@ -247,12 +257,16 @@ struct CreateView: View {
     /// How much of the screen the preview takes; the handle under it drags it.
     @State private var previewShare: CGFloat = 0.54
     @State private var fullScreen = false
-    /// The phone's screen, which the preview is a scaled copy of.
-    private var screenSize: CGSize {
-        let bounds = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.screen.bounds.size ?? CGSize(width: 402, height: 874)
-        return CGSize(width: min(bounds.width, bounds.height), height: max(bounds.width, bounds.height))
-    }
+    /// Side by side: how wide the conversation is (the handle drags it too), and what the
+    /// preview is drawn as.
+    @AppStorage("gadgat.create.chatWidth") private var chatWidth = 400.0
+    @AppStorage("gadgat.create.codeWidth") private var codeWidth = 460.0
+    @AppStorage("gadgat.create.device") private var pickedDevice = PreviewDevice.phone
+    /// The message box's height, which the preview's share doesn't count.
+    @State private var composerHeight: CGFloat = 0
     @State private var dragStart: CGFloat?
+    /// The keyboard on the screen covers the bottom of it.
+    @State private var keyboardUp = false
     @State private var sent = 0
     @State private var confirmingClose = false
     @State private var shining = false
@@ -266,22 +280,48 @@ struct CreateView: View {
     var body: some View {
         // No NavigationStack here: the gadget's own Navigator in the preview has to be the
         // outermost one, or its titles and toolbar land in this screen's bar.
-        VStack(spacing: 0) {
-            topBar
-            GeometryReader { geometry in
-                VStack(spacing: 0) {
-                    preview(screen: screenSize)
-                        .frame(height: max(140, geometry.size.height * previewShare))
-                    handle(height: geometry.size.height)
-                    chat
+        GeometryReader { geometry in
+            let panes = Panes(width: geometry.size.width, chat: chatWidth, code: codeWidth, showsCode: showDetails)
+            let wide = panes.wide
+            VStack(spacing: 0) {
+                if wide { wideBar(panes) } else { topBar }
+                HStack(spacing: 0) {
+                    GeometryReader { area in
+                        CreateLayout(wide: wide, previewShare: previewShare, chatWidth: panes.chat) {
+                            preview(device: wide ? pickedDevice : .phone, wide: wide)
+                                // Beside the chat, the keyboard has no business squeezing it.
+                                .ignoresSafeArea(.keyboard, edges: wide ? .bottom : [])
+                            handle(panes, height: area.size.height - composerHeight)
+                                .zIndex(1)
+                            conversation(wide: wide)
+                            composer(wide: wide)
+                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { composerHeight = $0 }
+                        }
+                    }
+                    if panes.code > 0 {
+                        DetailPanel(session: session, title: editor.title, detail: $detail, isPane: true) { showDetails = false }
+                            .frame(width: panes.code)
+                            .overlay(alignment: .leading) {
+                                PaneHandle(label: "Resize the code", width: panes.code, paneIsTrailing: true) {
+                                    codeWidth = min(max(Panes.narrowestCode, $0), max(Panes.narrowestCode, geometry.size.width - panes.chat - Panes.narrowestCanvas))
+                                }
+                                .offset(x: -PaneHandle.grab / 2)
+                            }
+                            // Not slid in: on a Mac it stopped halfway.
+                            .transition(.identity)
+                    }
                 }
             }
+            // A Mac leaves room for a status bar it doesn't have.
+            .ignoresSafeArea(.container, edges: wide && Device.isMac ? .top : [])
+            .background { DotGrid(color: wide ? Brand.canvas : Brand.background) }
+            .sheet(isPresented: Binding { showDetails && !panes.fitsCode } set: { if !$0, !panes.fitsCode { showDetails = false } }) {
+                DetailPanel(session: session, title: editor.title, detail: $detail) { showDetails = false }
+                    .presentationDetents([.medium, .large])
+            }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { composer }
-        .background { DotGrid() }
         .fontDesign(.rounded)
         .tint(Brand.accent)
-        .sheet(isPresented: $showDetails) { DetailSheet(session: session, title: editor.title, detail: $detail) }
         .sheet(isPresented: $shining) {
             ShineSheet { request in
                 sent += 1
@@ -290,6 +330,12 @@ struct CreateView: View {
         }
         .fullScreenCover(isPresented: $fullScreen) { FullScreenPreview(session: session) }
         .task { await editor.start() }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+            // With a hardware keyboard, there's at most a small bar of suggestions.
+            guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
+                  let screen = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.screen else { return }
+            keyboardUp = screen.bounds.maxY - frame.minY > 160
+        }
         .onDisappear { editor.session.close() }
         .sensoryFeedback(.impact(weight: .light), trigger: sent)
         // A request ending: success when it did what was asked, an error when it fell short
@@ -304,41 +350,19 @@ struct CreateView: View {
         }
     }
 
-    private var canSave: Bool { session.running != nil && editor.agent?.isRunning != true && !isBlank }
-
-    /// Still the empty starting point: nothing made yet.
-    private var isBlank: Bool { session.app.sources == MiniApp.blank().sources }
+    private var canSave: Bool { editor.canSave }
+    private var isBlank: Bool { editor.isBlank }
 
     /// Like the top of a conversation in Messages: back on the left, the gadget as the
     /// contact in the middle (its details behind it), and Save on the right.
     private var topBar: some View {
         ZStack {
             HStack {
-                Button("Close", systemImage: "chevron.left") {
-                    if editor.hasUnsavedWork { confirmingClose = true } else { editor.close() }
-                }
-                .labelStyle(.iconOnly)
-                .font(.system(size: 17, weight: .semibold))
-                .modifier(BarButton(circle: true))
-                .confirmationDialog("Close without saving?", isPresented: $confirmingClose, titleVisibility: .visible) {
-                    if canSave { Button("Save") { editor.save() } }
-                    Button(editor.agent?.isRunning == true ? "Stop and Discard" : "Discard Changes", role: .destructive) { editor.close() }
-                } message: {
-                    Text(editor.agent?.isRunning == true
-                         ? "It's still being built. Closing stops that, and the changes and conversation are lost."
-                         : canSave ? "The changes and conversation are lost unless you save."
-                         : "It isn't working yet, so it can't be saved. Closing loses the changes and conversation.")
-                }
+                closeButton
                 Spacer()
-                Button("Save") { editor.save() }
-                    .fontWeight(.semibold)
-                    .modifier(BarButton(prominent: true))
-                    .disabled(!canSave)
+                saveButton
             }
-            Button {
-                detail = session.problems.isEmpty ? .files : .problems
-                showDetails = true
-            } label: {
+            Button(action: openDetails) {
                 ChatHeader(icon: session.app.manifest.icon, name: editor.title, problems: session.problems.count)
                     .frame(maxWidth: 190)
             }
@@ -346,21 +370,134 @@ struct CreateView: View {
         }
         .padding(.horizontal, 14)
         .padding(.bottom, 4)
+        .clearOfWindowControls()
         // Three things share one line: bigger text than this runs them into each other.
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+
+    /// With room: a bar whose parts are over the panes they're about. The gadget being made is
+    /// over the conversation, how it's shown is over it, and the code and Save are at the end.
+    private func wideBar(_ panes: Panes) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                HStack(spacing: 10) {
+                    Button("Close", systemImage: "chevron.left", action: askToClose)
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(ToolButtonStyle())
+                        .help("Back to your gadgets")
+                        .modifier(closeDialog)
+                    AppIcon(icon: session.app.manifest.icon, flat: true).frame(width: 32, height: 32)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(editor.title).font(.headline).foregroundStyle(Brand.ink)
+                        if let state { Text(state).font(.caption).foregroundStyle(Brand.muted) }
+                    }
+                    .lineLimit(1)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
+                }
+                .clearOfWindowControls()
+                .padding(.horizontal, 12)
+                .frame(width: panes.chat, alignment: .leading)
+                ZStack {
+                    previewTools(panes)
+                        .frame(width: panes.canvas, alignment: panes.canvas < 620 && panes.code == 0 ? .leading : .center)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack(spacing: 14) {
+                        Spacer(minLength: 0)
+                        Button(action: openDetails) {
+                            HStack(spacing: 6) {
+                                Image(systemName: "chevron.left.forwardslash.chevron.right")
+                                if !session.problems.isEmpty { CountBadge(count: session.problems.count) }
+                            }
+                            .padding(.horizontal, session.problems.isEmpty ? 0 : 8)
+                        }
+                        .buttonStyle(ToolButtonStyle(on: showDetails))
+                        .keyboardShortcut("i", modifiers: [.command, .option])
+                        .help("Code and problems")
+                        .accessibilityLabel("Code and problems")
+                        .accessibilityValue(session.problems.isEmpty ? "" : "\(session.problems.count) problems")
+                        Button("Save") { editor.save() }
+                            .buttonStyle(SaveButtonStyle())
+                            .disabled(!canSave)
+                    }
+                    .padding(.trailing, 16)
+                }
+            }
+            .frame(height: Panes.bar)
+            Rectangle().fill(Brand.ink).frame(height: 2)
+        }
+        .background { Brand.card.ignoresSafeArea(edges: [.top, .horizontal]) }
+        .dynamicTypeSize(...DynamicTypeSize.large)
+    }
+
+    /// How the gadget is shown: as which device, again from the start, and at full size.
+    private func previewTools(_ panes: Panes) -> some View {
+        // With the code open, that button and Save are over the code, not here.
+        let room = panes.canvas - (panes.code > 0 ? 0 : 150)
+        return HStack(spacing: 6) {
+            Segments(options: PreviewDevice.allCases.map { .init(value: $0, title: $0.rawValue, symbol: $0.symbol) },
+                     selection: $pickedDevice, compact: room < 320)
+            Group {
+                if room >= 190 {
+                    Button("Restart the gadget", systemImage: "arrow.clockwise") { Task { await session.restart() } }
+                        .help("Restart the gadget")
+                        .disabled(session.isBusy || session.runtime == nil)
+                }
+                Button("Open full screen", systemImage: "arrow.up.left.and.arrow.down.right") { fullScreen = true }
+                    .help("Full screen")
+                    .disabled(session.runtime == nil)
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(ToolButtonStyle())
+        }
+        .padding(.horizontal, 16)
+    }
+
+    /// Under the gadget's name in the bar.
+    private var state: String? {
+        if let agent = editor.agent, agent.isRunning { return agent.question == nil ? "Building…" : "Waiting for your answer" }
+        return editor.hasUnsavedWork ? "Not saved" : nil
+    }
+
+    /// Opens the details, or closes them where they're a column.
+    private func openDetails() {
+        if !showDetails { detail = session.problems.isEmpty ? .files : .problems }
+        showDetails.toggle()
+    }
+
+    private var closeButton: some View {
+        Button("Close", systemImage: "chevron.left", action: askToClose)
+            .labelStyle(.iconOnly)
+            .font(.system(size: 17, weight: .semibold))
+            .modifier(BarButton(circle: true))
+            .modifier(closeDialog)
+    }
+
+    private func askToClose() {
+        if editor.hasUnsavedWork { confirmingClose = true } else { editor.close() }
+    }
+
+    private var closeDialog: CloseDialog { CloseDialog(editor: editor, isPresented: $confirmingClose) }
+
+    private var saveButton: some View {
+        Button("Save") { editor.save() }
+            .fontWeight(.semibold)
+            .modifier(BarButton(prominent: true))
+            .disabled(!canSave)
     }
 
     // MARK: Preview
 
     /// The app as it looks on the phone, shrunk to fit: laid out at the full screen's size,
     /// so nothing is cut off, and still live to tap. The button opens it full size.
-    private func preview(screen: CGSize) -> some View {
+    private func preview(device: PreviewDevice, wide: Bool) -> some View {
         GeometryReader { area in
-            let scale = min(1, (area.size.height - 12) / screen.height, (area.size.width - 24) / screen.width)
-            let corner = 50.0
+            let screen = device.screen(in: area.size)
+            let scale = min(1, (area.size.height - (wide ? 44 : 12)) / screen.height, (area.size.width - (wide ? 44 : 24)) / screen.width)
+            let corner = device.corner
             ZStack {
                 if let runtime = session.runtime, !fullScreen {
-                    MiniPhone.Screen(runtime: runtime)
+                    MiniPhone.Screen(runtime: runtime, device: device)
                         .id(ObjectIdentifier(runtime))
                 } else if session.isBusy {
                     ProgressView("Getting it ready…").controlSize(.large)
@@ -370,7 +507,7 @@ struct CreateView: View {
             }
             .frame(width: screen.width, height: screen.height)
             .background(Color(.systemBackground))
-            .overlay(alignment: .top) { MiniPhone.StatusBar().frame(height: MiniPhone.statusBar) }
+            .overlay(alignment: .top) { MiniPhone.StatusBar(device: device).frame(height: device.statusBar) }
             .overlay(alignment: .bottom) {
                 Capsule().fill(.primary.opacity(0.85)).frame(width: 140, height: 5).padding(.bottom, 8).allowsHitTesting(false)
             }
@@ -385,7 +522,8 @@ struct CreateView: View {
             .scaleEffect(scale)
             .frame(width: screen.width * scale, height: screen.height * scale)
             .overlay(alignment: .bottomTrailing) {
-                VStack(spacing: 10) {
+                // Beside the chat, full screen is in the bar.
+                if !wide { VStack(spacing: 10) {
                     if session.isBusy && session.runtime != nil { ProgressView() }
                     if session.runtime != nil {
                         Button("Open full screen", systemImage: "arrow.up.left.and.arrow.down.right") { fullScreen = true }
@@ -394,36 +532,49 @@ struct CreateView: View {
                             .modifier(BarButton(circle: true))
                     }
                 }
-                .offset(x: 64)
+                .offset(x: 64) }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Beside the chat it keeps its size when the keyboard comes, but gets out from under it.
+            .padding(.vertical, wide ? 22 : 0)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: wide && keyboardUp ? .top : .center)
+            .animation(.snappy, value: keyboardUp)
+            .overlay(alignment: .topTrailing) {
+                if wide && session.isBusy && session.runtime != nil { ProgressView().padding(16) }
+            }
         }
     }
 
-    /// The grabber between the preview and the conversation.
-    private func handle(height: CGFloat) -> some View {
-        Capsule()
-            .fill(Brand.ink.opacity(0.25))
-            .frame(width: 36, height: 5)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 7)
-            .contentShape(Rectangle())
-            .gesture(
-                // Measured on the screen: the handle moves as it's dragged, so a distance
-                // measured in its own space would shrink by what it just moved, and the
-                // preview would jump back and forth.
-                DragGesture(minimumDistance: 0, coordinateSpace: .global)
-                    .onChanged { value in
-                        let start = dragStart ?? previewShare
-                        dragStart = start
-                        previewShare = min(0.78, max(0.18, start + value.translation.height / max(height, 1)))
-                    }
-                    .onEnded { _ in dragStart = nil }
-            )
-            .accessibilityLabel("Resize the preview")
-            .accessibilityAdjustableAction { direction in
-                previewShare = min(0.78, max(0.18, previewShare + (direction == .increment ? 0.1 : -0.1)))
+    /// Between the preview and the conversation, to resize them.
+    @ViewBuilder private func handle(_ panes: Panes, height: CGFloat) -> some View {
+        if panes.wide {
+            PaneHandle(label: "Resize the chat", width: panes.chat) {
+                chatWidth = CreateLayout.chatWidth($0, in: panes.chat + panes.canvas)
             }
+        } else {
+            Capsule()
+                .fill(Brand.ink.opacity(0.25))
+                .frame(width: 36, height: 5)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 7)
+                .contentShape(Rectangle())
+                .hoverEffect(.highlight)
+                .gesture(
+                    // Measured on the screen: the handle moves as it's dragged, so a distance
+                    // measured in its own space would shrink by what it just moved, and the
+                    // preview would jump back and forth.
+                    DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                        .onChanged { value in
+                            let start = dragStart ?? previewShare
+                            dragStart = start
+                            previewShare = min(0.78, max(0.18, start + value.translation.height / max(height, 1)))
+                        }
+                        .onEnded { _ in dragStart = nil }
+                )
+                .accessibilityLabel("Resize the preview")
+                .accessibilityAdjustableAction { direction in
+                    previewShare = min(0.78, max(0.18, previewShare + (direction == .increment ? 0.1 : -0.1)))
+                }
+        }
     }
 
     // MARK: Conversation
@@ -434,25 +585,51 @@ struct CreateView: View {
                        choices: editor.agent?.question?.choices ?? [])
     }
 
-    private var chat: some View {
+    /// Nothing said yet, by either side, and an agent to say it to.
+    private var isStart: Bool {
+        guard let agent = editor.agent else { return false }
+        return agent.transcript.isEmpty && !agent.isRunning
+    }
+
+    /// The conversation; with room, a pane of its own, which begins with ideas.
+    private func conversation(wide: Bool) -> some View {
+        ZStack {
+            if wide && isStart {
+                StartPanel(icon: isBlank ? nil : session.app.manifest.icon, title: editor.messages.first?.text ?? "",
+                           starters: isBlank ? Starter.new : Starter.change(session.app), shine: canShine ? { shining = true } : nil) { idea in
+                    draft = idea
+                    composing = true
+                }
+            } else {
+                chat(wide: wide)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { if wide { Brand.background.ignoresSafeArea(edges: .leading) } }
+    }
+
+    private func chat(wide: Bool) -> some View {
         let items = items
         return ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {
-                    VStack(spacing: 1) {
-                        Text(editor.agent?.model.name ?? "Demo").fontWeight(.medium)
-                        Text("Today \(editor.startedAt.formatted(date: .omitted, time: .shortened))")
+                    // With room, whose model it is and what it cost are under the message box.
+                    if !wide {
+                        VStack(spacing: 1) {
+                            Text(editor.agent?.model.name ?? "Demo").fontWeight(.medium)
+                            Text("Today \(editor.startedAt.formatted(date: .omitted, time: .shortened))")
+                        }
+                        .font(.caption2)
+                        .foregroundStyle(Brand.muted)
+                        .padding(.top, 4)
+                        .padding(.bottom, 10)
                     }
-                    .font(.caption2)
-                    .foregroundStyle(Brand.muted)
-                    .padding(.top, 4)
-                    .padding(.bottom, 10)
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                         row(item, next: index + 1 < items.count ? items[index + 1] : nil)
                             .padding(.top, spacing(before: item, after: index > 0 ? items[index - 1] : nil))
                             .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
                     }
-                    if let agent = editor.agent, !agent.isRunning, agent.usage.total > 0 {
+                    if !wide, let agent = editor.agent, !agent.isRunning, agent.usage.total > 0 {
                         Text(usageLine(agent))
                             .font(.caption2)
                             .foregroundStyle(Brand.muted)
@@ -461,13 +638,16 @@ struct CreateView: View {
                     }
                     Color.clear.frame(height: 1).id("end")
                 }
-                .padding(.horizontal, 14)
+                .padding(.horizontal, wide ? 18 : 14)
+                .padding(.top, wide ? 18 : 0)
                 .padding(.bottom, 8)
                 .animation(.spring(duration: 0.35, bounce: 0.15), value: items.map(\.id))
             }
             .scrollDismissesKeyboard(.interactively)
             .defaultScrollAnchor(.bottom)
             .defaultScrollAnchor(.bottom, for: .sizeChanges)
+            // A short conversation starts at the top of a pane, not at the bottom of it.
+            .defaultScrollAnchor(wide ? .top : .bottom, for: .alignment)
             .onChange(of: items.map(\.id)) {
                 withAnimation(.spring(duration: 0.35)) { proxy.scrollTo("end", anchor: .bottom) }
             }
@@ -524,76 +704,103 @@ struct CreateView: View {
     // MARK: Composer
 
     @State private var draft = ""
+    /// The Return being typed is a new line, not Send (Shift was held).
+    @State private var newLine = false
 
-    @ViewBuilder private var composer: some View {
+    private func composer(wide: Bool) -> some View {
         VStack(spacing: 8) {
             if let agent = editor.agent {
                 if let question = agent.question, !question.choices.isEmpty {
-                    ChipRow(chips: question.choices) { choice in
+                    ChipRow(chips: question.choices, wraps: wide) { choice in
                         sent += 1
                         agent.answer(choice)
                     }
                 } else if let retry = editor.retry, draft.isEmpty {
-                    ChipRow(chips: [retry], symbol: "arrow.clockwise", label: "Send") { retry in
+                    ChipRow(chips: [retry], symbol: "arrow.clockwise", label: "Send", wraps: wide) { retry in
                         sent += 1
                         editor.send(retry)
                     }
+                } else if wide && isStart {
+                    // The ideas are in the pane above.
                 } else if isNew(agent), draft.isEmpty {
-                    ChipRow(chips: Self.starters, symbol: "lightbulb", label: "Idea") { idea in
+                    ChipRow(chips: Starter.new.map(\.text), symbol: "lightbulb", label: "Idea") { idea in
                         draft = idea
                         composing = true
                     }
                 } else if !agent.isRunning, draft.isEmpty, canShine || !editor.ideas.isEmpty {
-                    ChipRow(chips: editor.ideas, symbol: "sparkles", label: "Idea", shine: canShine ? { shining = true } : nil) { idea in draft = idea }
+                    ChipRow(chips: editor.ideas, symbol: "sparkles", label: "Idea", shine: canShine ? { shining = true } : nil, wraps: wide) { idea in draft = idea }
                 }
-                messageField(agent)
+                messageField(agent, wide: wide)
+                if wide { footer(agent) }
             } else {
-                scriptedComposer
+                scriptedComposer(wide: wide)
             }
         }
         .onAppear {
+            // With a real keyboard, type right away.
+            if Device.hasKeyboard, editor.agent != nil { composing = true }
             guard let starting = editor.starting, draft.isEmpty else { return }
             editor.starting = nil
             draft = starting
             composing = true
         }
-        .padding(.top, 8)
-        .padding(.bottom, 8)
+        .padding(.top, wide ? 12 : 8)
+        .padding(.bottom, wide ? 10 : 8)
         .background {
-            Brand.background.ignoresSafeArea()
+            Brand.background.ignoresSafeArea(edges: wide ? [.leading, .bottom] : .all)
                 .overlay(alignment: .top) { Rectangle().fill(Brand.ink.opacity(0.12)).frame(height: 1) }
         }
+    }
+
+    /// Which model it is, and what it has cost or how to type a new line.
+    private func footer(_ agent: Agent) -> some View {
+        HStack(spacing: 8) {
+            Label(agent.model.name, systemImage: "sparkles")
+            Spacer(minLength: 0)
+            if agent.usage.total > 0 {
+                Text(usageLine(agent)).monospacedDigit()
+            } else if Device.hasKeyboard {
+                Text("Shift-Return for a new line")
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(Brand.muted)
+        .lineLimit(1)
+        .padding(.horizontal, 16)
     }
 
     /// Nothing asked for yet.
     private func isNew(_ agent: Agent) -> Bool { agent.turns.isEmpty && !agent.isRunning && isBlank }
 
-    /// Things to ask for, for someone who doesn't know what to make yet: a tap fills them in.
-    private static let starters = [
-        "A habit tracker with streaks",
-        "Split the bill with friends",
-        "A party game for four people",
-        "Count down the days to my trip",
-        "A quiz to learn Spanish words",
-        "Track when I water my plants",
-        "A workout timer with sounds",
-    ]
-
     /// There's an app to restyle (not the blank one it starts from) and it works.
     private var canShine: Bool { !isBlank && session.runtime != nil && session.problems.isEmpty }
 
-    private func messageField(_ agent: Agent) -> some View {
+    private func messageField(_ agent: Agent, wide: Bool) -> some View {
         let empty = draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         return HStack(alignment: .bottom, spacing: 0) {
             TextField(agent.question != nil ? "Your answer" : isNew(agent) ? "Describe your gadget" : "Describe a change",
                       text: $draft, axis: .vertical)
-                .lineLimit(1...6)
+                .lineLimit(wide ? 2...12 : 1...6)
                 .focused($composing)
+                // Return sends; with Shift (or Option), it's a new line, which the field
+                // wouldn't type by itself. (UI tests can't press Return: the simulator drops it.)
+                .onKeyPress(keys: [.return]) { press in
+                    guard !press.modifiers.isDisjoint(with: [.shift, .option]) else { return .ignored }
+                    newLine = true
+                    UIApplication.shared.sendAction(#selector(UITextView.typeNewLine), to: nil, from: nil, for: nil)
+                    // The field submits all the same, which also ends the typing.
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(50))
+                        newLine = false
+                        composing = true
+                    }
+                    return .handled
+                }
                 .padding(.leading, 14)
                 .padding(.trailing, 6)
                 .padding(.vertical, 8)
                 .submitLabel(.send)
-                .onSubmit { submit(agent) }
+                .onSubmit { if !newLine { submit(agent) } }
                 // The key says Send, but in a field that grows to more lines it types a
                 // newline (onSubmit doesn't come): a newline typed sends instead. It may come
                 // with more (the word autocorrect fixed as Return was pressed, keys run
@@ -601,6 +808,7 @@ struct CreateView: View {
                 // A pasted block keeps its lines.
                 .onChange(of: draft) { old, new in
                     guard new.count(where: \.isNewline) == old.count(where: \.isNewline) + 1 else { return }
+                    if newLine { return }
                     if new.last?.isNewline == true {
                         draft = String(new.dropLast())
                     } else if new.count == old.count + 1 {
@@ -638,14 +846,17 @@ struct CreateView: View {
         guard !text.isEmpty, agent.question != nil || !agent.isRunning else { return }
         draft = ""
         sent += 1
+        // Sending ends the typing (a phone's keyboard makes way for the gadget); with a real
+        // keyboard, the next message can be typed straight away.
+        if Device.hasKeyboard { Task { composing = true } }
         if agent.question != nil { agent.answer(text) } else { editor.send(text) }
     }
 
-    private var scriptedComposer: some View {
+    private func scriptedComposer(wide: Bool) -> some View {
         VStack(spacing: 8) {
             if let step = editor.nextStep {
                 HStack(spacing: 8) {
-                    ChipRow(chips: [step.prompt], symbol: "text.bubble", label: "Send") { _ in
+                    ChipRow(chips: [step.prompt], symbol: "text.bubble", label: "Send", wraps: wide) { _ in
                         sent += 1
                         Task { await editor.playNext() }
                     }
@@ -669,122 +880,30 @@ struct CreateView: View {
     }
 }
 
-/// Problems, the view tree and the files, behind the gadget's name at the top of the
-/// create screen (like a contact's details in Messages).
-private struct DetailSheet: View {
-    let session: EditSession
-    let title: String
-    @Binding var detail: CreateView.Detail
-    @Environment(\.dismiss) private var dismiss
-    @State private var openFile: String?
-    @State private var tree = ""
-    @State private var screenshot: UIImage?
+/// Asks before closing loses anything.
+private struct CloseDialog: ViewModifier {
+    let editor: Editor
+    @Binding var isPresented: Bool
 
-    var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                Picker("Panel", selection: $detail) {
-                    ForEach(CreateView.Detail.allCases) { detail in
-                        Text(detail == .problems && !session.problems.isEmpty ? "Problems (\(session.problems.count))" : detail.rawValue).tag(detail)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .padding()
-                switch detail {
-                case .problems: problems
-                case .tree: viewTree
-                case .files: files
-                }
-            }
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-            }
-        }
-        .fontDesign(.rounded)
-        .tint(Brand.accent)
-        .presentationDetents([.medium, .large])
-    }
-
-    private var problems: some View {
-        Group {
-            if session.problems.isEmpty {
-                ContentUnavailableView("No problems", systemImage: "checkmark.circle", description: Text("Your gadget works."))
-            } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        ForEach(Array(session.problems.enumerated()), id: \.offset) { _, problem in
-                            Text(problem)
-                                .font(.system(size: 11, design: .monospaced))
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(8)
-                                .background(.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
-                        }
-                    }
-                    .padding(.horizontal)
-                }
-            }
-        }
-        .frame(maxHeight: .infinity)
-    }
-
-    /// What the agent's tools will see: the view tree as text, and a screenshot.
-    private var viewTree: some View {
-        VStack(spacing: 6) {
-            HStack {
-                Button("Refresh", systemImage: "arrow.clockwise") { captureTree() }
-                Spacer()
-                Button("Screenshot", systemImage: "camera") { screenshot = session.runtime?.screenshot().flatMap(UIImage.init(data:)) }
-            }
-            .font(.footnote)
-            .padding(.horizontal)
-            ScrollView([.vertical, .horizontal]) {
-                Text(tree.isEmpty ? "Tap Refresh." : tree)
-                    .font(.system(size: 10, design: .monospaced))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal)
-            }
-        }
-        .onAppear { captureTree() }
-        .sheet(isPresented: Binding { screenshot != nil } set: { if !$0 { screenshot = nil } }) {
-            if let screenshot {
-                Image(uiImage: screenshot).resizable().scaledToFit().padding().presentationDetents([.large])
-            }
+    func body(content: Content) -> some View {
+        content.confirmationDialog("Close without saving?", isPresented: $isPresented, titleVisibility: .visible) {
+            if editor.canSave { Button("Save") { editor.save() } }
+            Button(editor.agent?.isRunning == true ? "Stop and Discard" : "Discard Changes", role: .destructive) { editor.close() }
+        } message: {
+            Text(editor.agent?.isRunning == true
+                 ? "It's still being built. Closing stops that, and the changes and conversation are lost."
+                 : editor.canSave ? "The changes and conversation are lost unless you save."
+                 : "It isn't working yet, so it can't be saved. Closing loses the changes and conversation.")
         }
     }
-
-    private var files: some View {
-        List(session.app.sources.keys.sorted(), id: \.self) { path in
-            Button {
-                openFile = path
-            } label: {
-                LabeledContent(path, value: "\(session.app.sources[path]!.split(separator: "\n", omittingEmptySubsequences: false).count) lines")
-            }
-        }
-        .listStyle(.plain)
-        .sheet(item: Binding { openFile.map(FileName.init) } set: { openFile = $0?.id }) { file in
-            NavigationStack {
-                ScrollView([.vertical, .horizontal]) {
-                    Text(session.app.sources[file.id] ?? "")
-                        .font(.system(size: 11, design: .monospaced))
-                        .textSelection(.enabled)
-                        .padding()
-                }
-                .navigationTitle(file.id)
-                .navigationBarTitleDisplayMode(.inline)
-            }
-        }
-    }
-
-    private func captureTree() {
-        tree = session.runtime?.viewTree().outline() ?? ""
-    }
-
 }
 
-private struct FileName: Identifiable {
-    let id: String
+extension UITextView {
+    /// Where the cursor is, in the text view being typed in (sent to the first responder).
+    /// Not `insertText`: SwiftUI's field takes a newline from that as Return, and submits.
+    @objc func typeNewLine() {
+        if let selection = selectedTextRange { replace(selection, withText: "\n") }
+    }
 }
 
 /// What the agent has cost, per app (kept on this phone).
@@ -833,9 +952,6 @@ private struct BarButton: ViewModifier {
 
 /// The parts of a phone drawn around the shrunk preview.
 private enum MiniPhone {
-    static let statusBar = 54.0
-    static let homeIndicator = 30.0
-
     /// The gadget with a phone's safe area: the drawn status bar and home indicator,
     /// and none of the real screen's (the preview sits mid-screen, and its layout frame,
     /// before it's shrunk, overlaps the real bars). The keyboard doesn't push it either.
@@ -844,28 +960,34 @@ private enum MiniPhone {
     /// built three times while sliding up, which made them slow to open here.
     struct Screen: View {
         let runtime: JSXRuntime
+        let device: PreviewDevice
 
         var body: some View {
             ReactView(runtime: runtime)
-                .deviceInsets(EdgeInsets(top: MiniPhone.statusBar, leading: 0, bottom: MiniPhone.homeIndicator, trailing: 0))
+                .deviceInsets(EdgeInsets(top: device.statusBar, leading: 0, bottom: device.homeIndicator, trailing: 0))
+                // Its tabs and columns are the drawn device's, not the real screen's.
+                .environment(\.horizontalSizeClass, device.sizeClass)
                 .ignoresSafeArea()
         }
     }
 
     struct StatusBar: View {
+        let device: PreviewDevice
+
         var body: some View {
+            let size: CGFloat = device == .phone ? 17 : 13
             HStack {
-                Text("9:41").font(.system(size: 17, weight: .semibold))
+                Text("9:41").font(.system(size: size, weight: .semibold))
                 Spacer()
                 HStack(spacing: 6) {
-                    Image(systemName: "cellularbars")
+                    if device == .phone { Image(systemName: "cellularbars") }
                     Image(systemName: "wifi")
                     Image(systemName: "battery.100")
                 }
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: size - 2, weight: .semibold))
             }
-            .padding(.horizontal, 34)
-            .padding(.top, 14)
+            .padding(.horizontal, device == .phone ? 34 : 22)
+            .padding(.top, device == .phone ? 14 : 4)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
         }

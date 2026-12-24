@@ -324,46 +324,55 @@ struct ChipRow: View {
     var label: String?
     /// "Make it shine", before the others (it opens the looks).
     var shine: (() -> Void)?
+    /// Onto more lines, instead of scrolling sideways (beside the gadget, maybe with a mouse).
+    var wraps = false
     let action: (String) -> Void
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                if let shine {
-                    Button(action: shine) {
-                        Label("Make it shine", systemImage: "wand.and.stars")
-                            .font(.subheadline.weight(.semibold))
-                            .padding(.horizontal, 13)
-                            .padding(.vertical, 7)
-                            .foregroundStyle(.white)
-                            .background(Look.all[0].gradient, in: Capsule())
-                            .overlay(Capsule().strokeBorder(Brand.ink, lineWidth: 1.5))
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                }
-                ForEach(chips, id: \.self) { chip in
-                    Button { action(chip) } label: {
-                        HStack(spacing: 5) {
-                            if let symbol { Image(systemName: symbol).font(.caption) }
-                            Text(chip).lineLimit(1)
-                        }
-                        .font(.subheadline)
-                        .padding(.horizontal, 13)
-                        .padding(.vertical, 7)
-                        .fontWeight(.medium)
-                        .foregroundStyle(Brand.ink)
-                        .background(Brand.card, in: Capsule())
-                        .overlay(Capsule().strokeBorder(Brand.ink, lineWidth: 1.5))
-                        .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel((label.map { "\($0): " } ?? "") + chip)
-                }
+        if wraps {
+            Flow { buttons }
+                .padding(.horizontal, 14)
+        } else {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) { buttons }
+                    .padding(.horizontal, 16)
             }
-            .padding(.horizontal, 16)
+            .scrollClipDisabled()
         }
-        .scrollClipDisabled()
+    }
+
+    @ViewBuilder private var buttons: some View {
+        if let shine {
+            Button(action: shine) {
+                Label("Make it shine", systemImage: "wand.and.stars")
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 13)
+                    .padding(.vertical, 7)
+                    .foregroundStyle(.white)
+                    .background(Look.all[0].gradient, in: Capsule())
+                    .overlay(Capsule().strokeBorder(Brand.ink, lineWidth: 1.5))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        ForEach(chips, id: \.self) { chip in
+            Button { action(chip) } label: {
+                HStack(spacing: 5) {
+                    if let symbol { Image(systemName: symbol).font(.caption) }
+                    Text(chip).lineLimit(wraps ? 3 : 1).multilineTextAlignment(.leading)
+                }
+                .font(.subheadline)
+                .padding(.horizontal, 13)
+                .padding(.vertical, 7)
+                .fontWeight(.medium)
+                .foregroundStyle(Brand.ink)
+                .background(Brand.card, in: Capsule())
+                .overlay(Capsule().strokeBorder(Brand.ink, lineWidth: 1.5))
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel((label.map { "\($0): " } ?? "") + chip)
+        }
     }
 }
 

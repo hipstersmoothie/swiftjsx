@@ -19,6 +19,14 @@ final class GadgetStage {
         controller.sizingOptions = []
     }
 
+    /// Its sheet (or cover) is still sliding in or out: a picture now would have what's behind
+    /// it in it.
+    var isMoving: Bool {
+        sequence(first: controller as UIViewController, next: \.parent).contains {
+            $0.transitionCoordinator != nil || $0.isBeingPresented || $0.isBeingDismissed
+        }
+    }
+
     /// Puts the gadget in `holder`, taking it from wherever it was.
     fileprivate func mount(in holder: StageHolder) {
         guard controller.parent !== holder else { return }

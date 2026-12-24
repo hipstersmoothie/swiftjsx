@@ -87,7 +87,7 @@ enum Automation {
         guard args.contains(where: { ["--open", "--create-demo", "--new", "--demo", "--setup", "--cycle", "--agent-demo", "--agent", "--agent-eval", "--settings",
                                       "--atproto-dev", "--publish", "--request-access", "--approve-requests", "--install-shared", "--widgets", "--show-groups", "--publish-group",
                                       "--background-refresh", "--run-action", "--spotlight", "--gallery", "--live-activity", "--share", "--share-sheet", "--toggle", "--background", "--example-shots", "--show", "--welcome", "--account",
-                                      "--opens-full-screen", "--forget-full-screen", "--demo-agent", "--demo-agent-slow", "--home-screen", "--add-widget", "--export-app"].contains($0) }) else { return }
+                                      "--opens-full-screen", "--forget-full-screen", "--demo-agent", "--demo-agent-slow", "--home-screen", "--add-widget", "--export-app", "--edit", "--shots"].contains($0) }) else { return }
         try? FileManager.default.removeItem(at: logURL)
         // A locked phone suspends the app mid-run.
         UIApplication.shared.isIdleTimerDisabled = true
@@ -175,6 +175,11 @@ enum Automation {
         if let id = values(after: "--export-app").first, let app = library.allApps.first(where: { $0.id == id }) {
             library.exporting = app
         }
+        // The create screen on a gadget, as Edit (or Remix) opens it: --edit <gadget id>, after --demo-agent.
+        if let id = values(after: "--edit").first, let app = library.allApps.first(where: { $0.id == id }) {
+            library.demoAgent = library.demoAgent || args.contains("--demo-agent")
+            library.edit(app)
+        }
         if let words = values(after: "--spotlight").first {
             try? await Task.sleep(for: .seconds(3))  // the library indexes after launch
             let found = await spotlight(words)
@@ -229,6 +234,13 @@ enum Automation {
         if args.contains("--welcome") { library.showWelcome = true }
         if args.contains("--settings") { library.showSettings = true }
         if args.contains("--account") { library.showAccount = true }
+        // --shots <seconds…>: the window as it looks after each wait, as `SHOT <base64 PNG>` lines
+        // on standard output (scripts/mac.sh: the way to see the app on a Mac without Screen Recording).
+        for wait in values(after: "--shots").compactMap(Double.init) {
+            try? await Task.sleep(for: .seconds(wait))
+            guard let png = windowPNG() else { continue }
+            FileHandle.standardOutput.write(Data("SHOT \(png.base64EncodedString())\n".utf8))
+        }
         log("done")
     }
 
@@ -804,11 +816,14 @@ enum Automation {
 
     /// The whole window (host UI and the app in it).
     private static func saveScreenshot(_ name: String) {
-        guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first?.keyWindow else { return }
-        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+        try? windowPNG()?.write(to: documents.appendingPathComponent(name))
+    }
+
+    private static func windowPNG() -> Data? {
+        guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first?.keyWindow else { return nil }
+        return UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-        }
-        try? image.pngData()?.write(to: documents.appendingPathComponent(name))
+        }.pngData()
     }
 
     static func ms(_ d: Duration) -> String { "\(Int((d / .milliseconds(1)).rounded())) ms" }

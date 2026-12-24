@@ -86,7 +86,8 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: gadg.at
         # Export compliance: HTTPS and iroh's QUIC/TLS, standard algorithms, mass-market exempt (AppStore.md).
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
-        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        # The scene manifest is in Host-Info.plist (one window).
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: NO
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Mini-apps that ask for your location use it while you have them open.
         INFOPLIST_KEY_NSCameraUsageDescription: Gadgets you allow to use the camera take photos and show it live (in 3D for AR gadgets).

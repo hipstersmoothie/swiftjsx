@@ -56,7 +56,7 @@ public struct ProviderConfig: Codable, Sendable, Hashable, Identifiable {
     public static let gemini = ProviderConfig(id: "gemini", name: "Google Gemini", kind: .gemini,
                                               baseURL: URL(string: "https://generativelanguage.googleapis.com/v1beta")!)
     /// Apple Intelligence's model on this phone: no key, no network.
-    public static let onDevice = ProviderConfig(id: "on-device", name: "On this iPhone", kind: .onDevice,
+    public static let onDevice = ProviderConfig(id: "on-device", name: "On this device", kind: .onDevice,
                                                 baseURL: URL(string: "on-device:")!, needsKey: false)
     /// Any OpenAI-compatible server (Ollama: http://<mac>:11434/v1).
     public static func custom(baseURL: URL, needsKey: Bool = false) -> ProviderConfig {
