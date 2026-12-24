@@ -260,13 +260,18 @@ final class GalleryTests: XCTestCase {
         // A Menu with a custom label: a tap runs onPress, a hold opens it.
         let water = element("water-menu")
         for _ in 0..<4 where !water.isHittable { app.swipeUp() }
+        // By its own label: the number in it isn't always a text of its own to UI tests.
+        func waterShows(_ count: String) -> Bool {
+            let shows = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", count), object: water)
+            return XCTWaiter().wait(for: [shows], timeout: 5) == .completed
+        }
         water.tap()
-        XCTAssert(app.staticTexts["1"].waitForExistence(timeout: 3), "onPress didn't run")
+        XCTAssert(waterShows("1"), "onPress didn't run")
         water.press(forDuration: 1)
         XCTAssert(app.buttons["Add two"].waitForExistence(timeout: 3))
         snapshot("controls-custom-menu")
         app.buttons["Add two"].tap()
-        XCTAssert(app.staticTexts["3"].waitForExistence(timeout: 3))
+        XCTAssert(waterShows("3"))
         app.swipeUp()
         app.swipeUp()
         XCTAssert(element("mail-badge").waitForExistence(timeout: 5))
