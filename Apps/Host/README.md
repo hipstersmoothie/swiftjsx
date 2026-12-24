@@ -62,7 +62,7 @@ open Host.xcodeproj                   # set your team to run on a device
 - **AI Model (in Account):**
   - Providers: OpenRouter (its public model catalog, with prices), Anthropic (the Claude presets), OpenAI, or any OpenAI-compatible server by base URL.
   - Keys go in the Keychain, one per provider.
-- **Create (+):** a conversation like Messages, with the live app as a shrunk phone above it (the corner button opens it full screen). The gadget's name at the top opens Problems / View Tree / Files.
+- **Create (+):** a conversation like Messages, with the live app as a shrunk phone above it (the corner button opens it full screen), or beside it where there's room (iPad and Mac, below). The gadget's name at the top opens Problems / View Tree / Files.
   The agent keeps building when you leave the app: on iOS 26 each request is a
   continued-processing task (`BackgroundBuild.swift`, `at.gadg.app.build.*`), shown in a Live
   Activity with what it's doing and how far along it is, where it can be stopped. Earlier
@@ -72,6 +72,42 @@ open Host.xcodeproj                   # set your team to run on a device
   - Under the chat: tokens and cost for this session and for the app.
   - `--demo-agent` plays the scripted tip splitter (`ScriptStep.tipSplitter`), with a type error on purpose in turn 3 that turn 4 fixes; `--new` with it opens the create screen.
   - Save adds the app to the library.
+
+## iPad and Mac
+
+One app for all three. On Apple silicon Macs it's the iPad app ("Designed for iPad"), so what's
+done for an iPad is done for a Mac. Layouts go by the room there is, not by the device
+(`Device.swift` has the few things that do go by it: the words "phone", "iPad" and "Mac", and
+no Add to Home Screen on a Mac).
+
+- **Create, side by side** (`CreateLayout.swift`, `Workspace.swift`): from 700 points wide, the
+  chat is a pane beside the live gadget; narrower, it's under it, as on a phone. It's one
+  layout, so the gadget carries on when a window is resized. One bar runs across the top, its
+  parts over the panes they're about: the gadget's name and whether it's saved; what it's shown
+  as (iPhone or iPad, with that device's size class), restart and full screen; the code and
+  Save. The lines between panes drag, and their widths are kept. Before anything's said, the
+  chat's pane has ideas to start from (`StartPanel`); the model and the cost are under the
+  message box. The agent is told the gadget will be used in wide windows too (`Editor.roomNote`).
+- **Code** (`CodePanel.swift`): a third pane from 1100 points, a sheet below that. Files are tabs,
+  in color with line numbers, and can be selected, copied and searched (⌘F). It's for reading:
+  changes are asked for in the chat.
+- **Gadgets** open as a page (`presentationSizing(.page)`), so they get columns where they have
+  them (Notes). The library's cards are bigger, and as many to a row as fit.
+- **Keyboard:** Return sends, Shift-Return is a new line, and the message box keeps the
+  keyboard. ⌘N new gadget, ⌘S save, ⌘, account, ⌥⌘I code and problems, ⇧⌘F full screen, ⌘R
+  restart the gadget (in Create, too), ⌘. stop building, Escape closes a gadget or leaves full screen. They're in
+  the menu bar (`HostCommands`).
+- **One window:** the open gadget and the create screen belong to the app (`Library.shared`), so
+  a second window would fight the first over them (`UIApplicationSupportsMultipleScenes`).
+
+`scripts/mac.sh [arguments…]` builds it and runs it on this Mac; with `SHOTS=<folder>` and
+`--shots <seconds…>` it saves pictures of the window (they come out of the app itself, so it
+needs no Screen Recording permission). `--demo-agent --edit <gadget id>` opens Create on a gadget. The iPad's UI tests skip themselves on a phone:
+
+```sh
+xcodebuild test -project Host.xcodeproj -scheme Host \
+  -destination 'platform=iOS Simulator,name=iPad Pro 13-inch (M5)' -only-testing:HostUITests/PadUITests
+```
 
 Everything except the SwiftUI lives in `SwiftJSXHost` and `SwiftJSXAgent`, covered by
 `swift test` (`MiniAppTests`, `EditSessionTests`, `AgentTests`, `ProviderTests`).

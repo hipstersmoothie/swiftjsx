@@ -88,7 +88,7 @@ struct SettingsView: View {
                     } header: {
                         Text("Key")
                     } footer: {
-                        Text("Stored in this phone's Keychain. Requests go straight from the phone to \(provider.name); what you make is billed to this key.")
+                        Text("Stored in this \(Device.noun)'s Keychain. Requests go straight from it to \(provider.name); what you make is billed to this key.")
                     }
                 }
 
@@ -137,7 +137,7 @@ struct SettingsView: View {
             Picker("Helper", selection: Binding(
                 get: { library.agentSettings.helperSetting ?? .automatic },
                 set: { library.agentSettings.helperSetting = $0 == .automatic ? nil : $0 })) {
-                Text("On This iPhone").tag(HelperSetting.automatic)
+                Text("On This \(Device.name)").tag(HelperSetting.automatic)
                 Text(ModelPreset.claudeHaiku.name).tag(HelperSetting.model(.claudeHaiku))
                 Text(ModelPreset.geminiFlash.name).tag(HelperSetting.model(.geminiFlash))
                 Text("Off").tag(HelperSetting.off)
@@ -148,7 +148,7 @@ struct SettingsView: View {
             switch library.agentSettings.helperSetting ?? .automatic {
             case .automatic:
                 Text(OnDeviceProvider.isAvailable
-                     ? "Names new apps and suggests what to ask next, with Apple Intelligence on this iPhone: free, and nothing leaves the phone."
+                     ? "Names new apps and suggests what to ask next, with Apple Intelligence on this \(Device.name): free, and nothing leaves it."
                      : "Names new apps and suggests what to ask next. \(OnDeviceProvider.unavailableReason) Pick a model here instead, or leave it: the builder works without a helper.")
             case .off:
                 Text("No names or ideas from a helper: the builder names apps itself.")

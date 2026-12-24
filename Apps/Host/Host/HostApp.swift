@@ -52,6 +52,7 @@ struct HostApp: App {
             AppRoot(library: library)
                 .task { await Automation.runIfRequested(library) }
                 .task { await library.deliverShared() }
+                .onAppear { Device.limitWindows() }
                 // https://gadg.at/<did>/<group>/<rkey>, a universal link.
                 .onOpenURL { library.openLink($0) }
                 // A gadget's own item from Spotlight (`useSearchableItems`).
@@ -74,6 +75,7 @@ struct HostApp: App {
                 library.widgets.drawMissingPictures(apps: library.allApps)
             }
         }
+        .commands { HostCommands(library: library) }
         // Widgets drawn again while the app isn't open (timelines that ran out,
         // data that changes with the date).
         .backgroundTask(.appRefresh(WidgetPublisher.refreshTask)) {
@@ -716,6 +718,12 @@ final class Library {
         }
     }
 
+    /// One of the library's own sheets is up (not a gadget, and not the create screen).
+    var hasSheetUp: Bool {
+        showWelcome || showAccount || showSettings || settingUp != nil || publishing != nil || gadgetSheet != nil
+            || addingToHomeScreen != nil || addingWidget != nil || exporting != nil
+    }
+
     /// A gadget's own Home Screen icon: the gadget as the whole app (`standalone`), with
     /// nothing of gadg.at's around it. Already standalone, it stays as it is (a game carries
     /// on) and gives up the bar it got back; another gadget's icon swaps it for that one.
@@ -733,8 +741,7 @@ final class Library {
             return
         }
         guard editor == nil else { return }
-        let inTheWay = showWelcome || showAccount || showSettings || settingUp != nil || publishing != nil || gadgetSheet != nil
-            || addingToHomeScreen != nil || addingWidget != nil || exporting != nil || shown != nil
+        let inTheWay = hasSheetUp || shown != nil
         showWelcome = false
         showAccount = false
         showSettings = false
@@ -772,7 +779,7 @@ final class Library {
             let name = app.manifest.name
             Task { [account] in
                 do { try await account.dataSync.deleteRemoteData(store) } catch {
-                    alert = "Deleted \(name) from this phone, but couldn't delete its data from your account: \(error.localizedDescription)"
+                    alert = "Deleted \(name) from this \(Device.noun), but couldn't delete its data from your account: \(error.localizedDescription)"
                 }
             }
         }

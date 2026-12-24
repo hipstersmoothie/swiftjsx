@@ -14,9 +14,9 @@ struct WelcomeView: View {
 
     private static let pages: [Page] = [
         Page(title: "Say it.\nIt gets built.",
-             text: "Describe a little app, like a habit tracker or a party game, and it's built right on your phone.",
+             text: "Describe a little app, like a habit tracker or a party game, and it's built right on your \(Device.noun).",
              art: .make),
-        Page(title: "Yours, all over\nyour phone.",
+        Page(title: "Yours, all over\nyour \(Device.noun).",
              text: "Gadgets work offline, and show up as widgets, in Shortcuts and in Control Center.",
              art: .use),
         Page(title: "Share it with\nyour people.",
@@ -214,7 +214,7 @@ private struct WelcomeSignIn: View {
                     .foregroundStyle(Brand.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                Text("Sign in to sync your gadgets' data across your devices and share with friends. Until then, everything stays on this phone.")
+                Text("Sign in to sync your gadgets' data across your devices and share with friends. Until then, everything stays on this \(Device.noun).")
                     .font(.system(.subheadline, design: .rounded))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Brand.muted)

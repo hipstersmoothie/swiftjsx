@@ -224,6 +224,7 @@ struct StickerButtonStyle: ButtonStyle {
             .environment(\.stickerPressed, configuration.isPressed)
             .animation(.snappy(duration: 0.14), value: configuration.isPressed)
             .contentShape(Rectangle())
+            .hoverEffect(.lift)
             .sensoryFeedback(.impact(weight: .light, intensity: 0.7), trigger: configuration.isPressed) { _, pressed in pressed }
     }
 }
@@ -262,9 +263,10 @@ struct PillLabel: View {
 struct DotGrid: View {
     var spacing: CGFloat = 22
     var radius: CGFloat = 1.5
+    var color = Brand.background
 
     var body: some View {
-        Brand.background
+        color
             .overlay {
                 Canvas { context, size in
                     var dots = Path()

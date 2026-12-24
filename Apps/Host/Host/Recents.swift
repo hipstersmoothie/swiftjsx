@@ -136,7 +136,9 @@ struct GadgetShot: View {
 
     var body: some View {
         Color.clear
-            .overlay(alignment: .top) {
+            // One wider than its card (a gadget open on an iPad) keeps its left side, where
+            // titles and lists are.
+            .overlay(alignment: .topLeading) {
                 if let image {
                     Image(uiImage: image).resizable().scaledToFill()
                 } else if ExampleShots.has(app.id) {

@@ -81,13 +81,17 @@ struct GadgetScreen: View {
         }
         guard (try? await Task.sleep(for: .seconds(1.5))) != nil else { return }
         while !Task.isCancelled {
+            if library.stage?.isMoving == true {
+                guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
+                continue
+            }
             record(running)
             guard (try? await Task.sleep(for: .seconds(6))) != nil else { return }
         }
     }
 
     private func record(_ running: RunningMiniApp) {
-        guard running.runtime.error == nil, let png = running.runtime.screenshot(scale: 1.25) else { return }
+        guard running.runtime.error == nil, library.stage?.isMoving != true, let png = running.runtime.screenshot(scale: 1.25) else { return }
         library.recents.record(app.id, png: png)
     }
 }
@@ -110,6 +114,9 @@ private struct GadgetBar: View {
             }
             .accessibilityLabel("Close")
             .accessibilityIdentifier("closeGadget")
+            .hoverEffect(.highlight)
+            // Escape closes it.
+            .keyboardShortcut(.cancelAction)
             Spacer(minLength: 0)
             HStack(spacing: 8) {
                 AppIcon(icon: app.manifest.icon, flat: true).frame(width: 22, height: 22)
@@ -132,11 +139,13 @@ private struct GadgetBar: View {
                     .padding(6).contentShape(Circle()).padding(-6)
             }
             .accessibilityLabel("More")
+            .hoverEffect(.highlight)
         }
         .foregroundStyle(.primary)
         .padding(.horizontal, 14)
         .padding(.top, 14)
         .padding(.bottom, 8)
+        .clearOfWindowControls()
         // Over the splash, just the buttons: its color fills the screen.
         .background(.bar.opacity(ready ? 1 : 0))
         .overlay(alignment: .bottom) { Divider().opacity(ready ? 1 : 0) }
@@ -184,6 +193,12 @@ struct FullScreenControl: View {
                 .padding(.trailing, beside ? 18 : insets.trailing + 4)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 .ignoresSafeArea()
+        }
+        .background {
+            // Escape leaves full screen.
+            Button("Exit Full Screen") { library.setFullScreen(false) }
+                .keyboardShortcut(.cancelAction)
+                .opacity(0).accessibilityHidden(true)
         }
     }
 }
@@ -321,7 +336,10 @@ struct GadgetActions: View {
                 }
             }
         }
-        Button("Add to Home Screen", systemImage: "plus.app") { after { library.addingToHomeScreen = app } }
+        // A Mac has no Home Screen, and Safari there can't make the icon.
+        if !Device.isMac {
+            Button("Add to Home Screen", systemImage: "plus.app") { after { library.addingToHomeScreen = app } }
+        }
         Button("Add Widget", systemImage: "widget.small.badge.plus") { after { library.addingWidget = app } }
         // Yours, or a ready-made one (your data may be in it). Someone else's is theirs to
         // publish: Remix makes one that's yours.

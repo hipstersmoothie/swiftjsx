@@ -202,7 +202,7 @@ private struct ConnectView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .sticker(cornerRadius: 14, fill: Brand.butter, lift: 2, line: 2)
             }
-            Text("Your key stays in this phone's Keychain. gadg.at never sees it: your phone talks to \(provider.name) directly.")
+            Text("Your key stays in this \(Device.noun)'s Keychain. gadg.at never sees it: your \(Device.noun) talks to \(provider.name) directly.")
                 .font(.footnote).foregroundStyle(Brand.muted)
         }
     }
@@ -258,7 +258,7 @@ private struct ConnectView: View {
         switch result {
         case .works:
             guard APIKeys.set(key, for: provider.id) else {
-                problem = "Your key works, but it couldn't be saved on this phone."
+                problem = "Your key works, but it couldn't be saved on this \(Device.noun)."
                 return
             }
             connected = true

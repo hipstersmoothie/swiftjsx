@@ -74,7 +74,7 @@ struct AccountView: View {
         if welcome {
             Section {
                 Text("Sign in with your Bluesky account to keep your gadgets' data in your own account, use it on all your devices, and share gadgets with friends.")
-                Text("You can do this later: until then, everything stays on this phone.").foregroundStyle(.secondary)
+                Text("You can do this later: until then, everything stays on this \(Device.noun).").foregroundStyle(.secondary)
             }
         }
         Section {
@@ -344,7 +344,7 @@ struct GadgetSheet: View {
         }
         Section {
             if manifest.permissions.isEmpty && manifest.network.isEmpty {
-                Label("Nothing: it stays on this phone and can't go online", systemImage: "lock")
+                Label("Nothing: it stays on this \(Device.noun) and can't go online", systemImage: "lock")
             }
             ForEach(manifest.permissions, id: \.self) { permission in
                 Label(Self.describe(permission), systemImage: "hand.raised")
@@ -368,7 +368,7 @@ struct GadgetSheet: View {
                 Label("Share its data with everyone on “\(gadget.link.audience.capitalized)”", systemImage: "person.2")
                     .help(space.description)
             } else if Self.keepsData(manifest) {
-                Label(account.isSignedIn ? "Keep its data in your account's private storage" : "Keep its data on this phone (and in your account once you sign in)",
+                Label(account.isSignedIn ? "Keep its data in your account's private storage" : "Keep its data on this \(Device.noun) (and in your account once you sign in)",
                       systemImage: "externaldrive.badge.person.crop")
             }
             ForEach(manifest.lexicons.keys.sorted(), id: \.self) { nsid in

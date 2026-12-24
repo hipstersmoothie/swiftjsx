@@ -183,6 +183,7 @@ private struct ColumnView: View {
         if let node {
             VStack(spacing: 0) { Children(node: node) }
                 .background { Presenters(node: node) }
+                .modifier(DeviceInsetsForBars())
         }
     }
 }
